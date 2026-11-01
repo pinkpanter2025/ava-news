@@ -13,7 +13,11 @@ class Poll extends Model
 {
     use HasTranslations;
 
-    /** فیلدهای دوزبانه (کلیدهای fa و en) */
+    /**
+     * فیلدهای دوزبانه (کلیدهای fa و en)
+     *
+     * @var list<string>
+     */
     public array $translatable = ['question'];
 
     /** تبدیل نوع ستون‌ها */
@@ -26,13 +30,21 @@ class Poll extends Model
         ];
     }
 
-    /** رابطه options */
+    /**
+     * رابطه options
+     *
+     * @return HasMany<PollOption, $this>
+     */
     public function options(): HasMany
     {
         return $this->hasMany(PollOption::class);
     }
 
-    /** رابطه votes */
+    /**
+     * رابطه votes
+     *
+     * @return HasMany<PollVote, $this>
+     */
     public function votes(): HasMany
     {
         return $this->hasMany(PollVote::class);

@@ -23,7 +23,11 @@ class News extends Model
     /** نام جدول صریح، چون جمع‌بندی خودکار لاراول برای این نام درست نیست */
     protected $table = 'news';
 
-    /** فیلدهای دوزبانه (کلیدهای fa و en) */
+    /**
+     * فیلدهای دوزبانه (کلیدهای fa و en)
+     *
+     * @var list<string>
+     */
     public array $translatable = ['title', 'lead', 'body', 'slug', 'seo_title', 'seo_description'];
 
     /** تبدیل نوع ستون‌ها */
@@ -40,61 +44,101 @@ class News extends Model
         ];
     }
 
-    /** رابطه category */
+    /**
+     * رابطه category
+     *
+     * @return BelongsTo<Category, $this>
+     */
     public function category(): BelongsTo
     {
         return $this->belongsTo(Category::class);
     }
 
-    /** رابطه author */
+    /**
+     * رابطه author
+     *
+     * @return BelongsTo<User, $this>
+     */
     public function author(): BelongsTo
     {
         return $this->belongsTo(User::class, 'author_id');
     }
 
-    /** رابطه featuredMedia */
+    /**
+     * رابطه featuredMedia
+     *
+     * @return BelongsTo<Media, $this>
+     */
     public function featuredMedia(): BelongsTo
     {
         return $this->belongsTo(Media::class, 'featured_media_id');
     }
 
-    /** رابطه rssItem */
+    /**
+     * رابطه rssItem
+     *
+     * @return BelongsTo<RssItem, $this>
+     */
     public function rssItem(): BelongsTo
     {
         return $this->belongsTo(RssItem::class);
     }
 
-    /** رابطه tags */
+    /**
+     * رابطه tags
+     *
+     * @return BelongsToMany<Tag, $this>
+     */
     public function tags(): BelongsToMany
     {
         return $this->belongsToMany(Tag::class, 'news_tag');
     }
 
-    /** رابطه revisions */
+    /**
+     * رابطه revisions
+     *
+     * @return HasMany<Revision, $this>
+     */
     public function revisions(): HasMany
     {
         return $this->hasMany(Revision::class);
     }
 
-    /** رابطه comments */
+    /**
+     * رابطه comments
+     *
+     * @return HasMany<Comment, $this>
+     */
     public function comments(): HasMany
     {
         return $this->hasMany(Comment::class);
     }
 
-    /** رابطه sliderItems */
+    /**
+     * رابطه sliderItems
+     *
+     * @return HasMany<SliderItem, $this>
+     */
     public function sliderItems(): HasMany
     {
         return $this->hasMany(SliderItem::class);
     }
 
-    /** رابطه bookmarks */
+    /**
+     * رابطه bookmarks
+     *
+     * @return HasMany<Bookmark, $this>
+     */
     public function bookmarks(): HasMany
     {
         return $this->hasMany(Bookmark::class);
     }
 
-    /** رابطه aiJobs */
+    /**
+     * رابطه aiJobs
+     *
+     * @return HasMany<AiJob, $this>
+     */
     public function aiJobs(): HasMany
     {
         return $this->hasMany(AiJob::class);

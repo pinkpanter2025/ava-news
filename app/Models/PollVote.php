@@ -12,19 +12,31 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Hidden(['ip'])]
 class PollVote extends Model
 {
-    /** رابطه poll */
+    /**
+     * رابطه poll
+     *
+     * @return BelongsTo<Poll, $this>
+     */
     public function poll(): BelongsTo
     {
         return $this->belongsTo(Poll::class);
     }
 
-    /** رابطه option */
+    /**
+     * رابطه option
+     *
+     * @return BelongsTo<PollOption, $this>
+     */
     public function option(): BelongsTo
     {
         return $this->belongsTo(PollOption::class, 'poll_option_id');
     }
 
-    /** رابطه user */
+    /**
+     * رابطه user
+     *
+     * @return BelongsTo<User, $this>
+     */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

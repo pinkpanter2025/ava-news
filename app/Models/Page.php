@@ -13,7 +13,11 @@ class Page extends Model
 {
     use HasTranslations, SoftDeletes;
 
-    /** فیلدهای دوزبانه (کلیدهای fa و en) */
+    /**
+     * فیلدهای دوزبانه (کلیدهای fa و en)
+     *
+     * @var list<string>
+     */
     public array $translatable = ['title', 'body', 'slug'];
 
     /** تبدیل نوع ستون‌ها */

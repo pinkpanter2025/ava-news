@@ -19,7 +19,11 @@ class SliderItem extends Model
         ];
     }
 
-    /** رابطه news */
+    /**
+     * رابطه news
+     *
+     * @return BelongsTo<News, $this>
+     */
     public function news(): BelongsTo
     {
         return $this->belongsTo(News::class);

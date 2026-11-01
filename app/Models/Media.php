@@ -16,7 +16,11 @@ class Media extends Model
     /** نام جدول صریح، چون جمع‌بندی خودکار لاراول برای این نام درست نیست */
     protected $table = 'media';
 
-    /** فیلدهای دوزبانه (کلیدهای fa و en) */
+    /**
+     * فیلدهای دوزبانه (کلیدهای fa و en)
+     *
+     * @var list<string>
+     */
     public array $translatable = ['alt'];
 
     /** تبدیل نوع ستون‌ها */
@@ -30,7 +34,11 @@ class Media extends Model
         ];
     }
 
-    /** رابطه uploader */
+    /**
+     * رابطه uploader
+     *
+     * @return BelongsTo<User, $this>
+     */
     public function uploader(): BelongsTo
     {
         return $this->belongsTo(User::class, 'uploaded_by');

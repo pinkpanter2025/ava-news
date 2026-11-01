@@ -19,7 +19,11 @@ class NewsletterSubscriber extends Model
         ];
     }
 
-    /** رابطه user */
+    /**
+     * رابطه user
+     *
+     * @return BelongsTo<User, $this>
+     */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

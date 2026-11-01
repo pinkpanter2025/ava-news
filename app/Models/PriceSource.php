@@ -20,7 +20,11 @@ class PriceSource extends Model
         ];
     }
 
-    /** رابطه history */
+    /**
+     * رابطه history
+     *
+     * @return HasMany<PriceHistory, $this>
+     */
     public function history(): HasMany
     {
         return $this->hasMany(PriceHistory::class);

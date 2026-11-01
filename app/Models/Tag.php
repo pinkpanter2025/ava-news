@@ -13,10 +13,18 @@ class Tag extends Model
 {
     use HasTranslations;
 
-    /** فیلدهای دوزبانه (کلیدهای fa و en) */
+    /**
+     * فیلدهای دوزبانه (کلیدهای fa و en)
+     *
+     * @var list<string>
+     */
     public array $translatable = ['name'];
 
-    /** رابطه news */
+    /**
+     * رابطه news
+     *
+     * @return BelongsToMany<News, $this>
+     */
     public function news(): BelongsToMany
     {
         return $this->belongsToMany(News::class, 'news_tag');

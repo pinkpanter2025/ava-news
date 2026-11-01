@@ -13,10 +13,18 @@ class Menu extends Model
 {
     use HasTranslations;
 
-    /** فیلدهای دوزبانه (کلیدهای fa و en) */
+    /**
+     * فیلدهای دوزبانه (کلیدهای fa و en)
+     *
+     * @var list<string>
+     */
     public array $translatable = ['title'];
 
-    /** رابطه items */
+    /**
+     * رابطه items
+     *
+     * @return HasMany<MenuItem, $this>
+     */
     public function items(): HasMany
     {
         return $this->hasMany(MenuItem::class);

@@ -10,13 +10,21 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable(['user_id', 'news_id'])]
 class Bookmark extends Model
 {
-    /** رابطه user */
+    /**
+     * رابطه user
+     *
+     * @return BelongsTo<User, $this>
+     */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
-    /** رابطه news */
+    /**
+     * رابطه news
+     *
+     * @return BelongsTo<News, $this>
+     */
     public function news(): BelongsTo
     {
         return $this->belongsTo(News::class);

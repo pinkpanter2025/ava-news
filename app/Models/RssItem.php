@@ -21,19 +21,31 @@ class RssItem extends Model
         ];
     }
 
-    /** رابطه feed */
+    /**
+     * رابطه feed
+     *
+     * @return BelongsTo<RssFeed, $this>
+     */
     public function feed(): BelongsTo
     {
         return $this->belongsTo(RssFeed::class, 'rss_feed_id');
     }
 
-    /** رابطه news */
+    /**
+     * رابطه news
+     *
+     * @return HasOne<News, $this>
+     */
     public function news(): HasOne
     {
         return $this->hasOne(News::class);
     }
 
-    /** رابطه aiJobs */
+    /**
+     * رابطه aiJobs
+     *
+     * @return HasMany<AiJob, $this>
+     */
     public function aiJobs(): HasMany
     {
         return $this->hasMany(AiJob::class);

@@ -65,6 +65,9 @@ export default defineConfig({
         htmlWhitespaceSensitivity: 'css',
         ignorePatterns: [
             '.github/**',
+            // مستندات و تعریف ایجنت‌ها به‌صورت دستی نوشته می‌شوند و نباید بازفرمت شوند
+            '.claude/**',
+            'CLAUDE.md',
             'composer.json',
             'resources/js/components/ui/*',
             'resources/views/mail/*',

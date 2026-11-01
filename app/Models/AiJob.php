@@ -24,13 +24,21 @@ class AiJob extends Model
         ];
     }
 
-    /** رابطه rssItem */
+    /**
+     * رابطه rssItem
+     *
+     * @return BelongsTo<RssItem, $this>
+     */
     public function rssItem(): BelongsTo
     {
         return $this->belongsTo(RssItem::class);
     }
 
-    /** رابطه news */
+    /**
+     * رابطه news
+     *
+     * @return BelongsTo<News, $this>
+     */
     public function news(): BelongsTo
     {
         return $this->belongsTo(News::class);

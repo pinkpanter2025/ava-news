@@ -21,13 +21,21 @@ class RssFeed extends Model
         ];
     }
 
-    /** رابطه defaultCategory */
+    /**
+     * رابطه defaultCategory
+     *
+     * @return BelongsTo<Category, $this>
+     */
     public function defaultCategory(): BelongsTo
     {
         return $this->belongsTo(Category::class, 'default_category_id');
     }
 
-    /** رابطه items */
+    /**
+     * رابطه items
+     *
+     * @return HasMany<RssItem, $this>
+     */
     public function items(): HasMany
     {
         return $this->hasMany(RssItem::class);

@@ -8,6 +8,8 @@ return new class extends Migration
 {
     /**
      * جدول‌هایی که ستون‌های مجازی slug_fa و slug_en دارند.
+     *
+     * @var list<string>
      */
     private array $tables = ['news', 'categories', 'pages'];
 

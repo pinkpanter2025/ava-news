@@ -15,7 +15,11 @@ class MenuItem extends Model
 {
     use HasTranslations;
 
-    /** فیلدهای دوزبانه (کلیدهای fa و en) */
+    /**
+     * فیلدهای دوزبانه (کلیدهای fa و en)
+     *
+     * @var list<string>
+     */
     public array $translatable = ['title'];
 
     /** تبدیل نوع ستون‌ها */
@@ -26,25 +30,41 @@ class MenuItem extends Model
         ];
     }
 
-    /** رابطه menu */
+    /**
+     * رابطه menu
+     *
+     * @return BelongsTo<Menu, $this>
+     */
     public function menu(): BelongsTo
     {
         return $this->belongsTo(Menu::class);
     }
 
-    /** رابطه parent */
+    /**
+     * رابطه parent
+     *
+     * @return BelongsTo<MenuItem, $this>
+     */
     public function parent(): BelongsTo
     {
         return $this->belongsTo(MenuItem::class, 'parent_id');
     }
 
-    /** رابطه children */
+    /**
+     * رابطه children
+     *
+     * @return HasMany<MenuItem, $this>
+     */
     public function children(): HasMany
     {
         return $this->hasMany(MenuItem::class, 'parent_id');
     }
 
-    /** مدل مرتبط (چندریخت) */
+    /**
+     * مدل مرتبط (چندریخت)
+     *
+     * @return MorphTo<Model, $this>
+     */
     public function linkable(): MorphTo
     {
         return $this->morphTo();

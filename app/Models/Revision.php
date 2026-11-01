@@ -18,13 +18,21 @@ class Revision extends Model
         ];
     }
 
-    /** رابطه news */
+    /**
+     * رابطه news
+     *
+     * @return BelongsTo<News, $this>
+     */
     public function news(): BelongsTo
     {
         return $this->belongsTo(News::class);
     }
 
-    /** رابطه user */
+    /**
+     * رابطه user
+     *
+     * @return BelongsTo<User, $this>
+     */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

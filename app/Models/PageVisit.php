@@ -21,7 +21,11 @@ class PageVisit extends Model
         ];
     }
 
-    /** مدل مرتبط (چندریخت) */
+    /**
+     * مدل مرتبط (چندریخت)
+     *
+     * @return MorphTo<Model, $this>
+     */
     public function visitable(): MorphTo
     {
         return $this->morphTo();

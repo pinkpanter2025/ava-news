@@ -13,7 +13,11 @@ class PriceItem extends Model
 {
     use HasTranslations;
 
-    /** فیلدهای دوزبانه (کلیدهای fa و en) */
+    /**
+     * فیلدهای دوزبانه (کلیدهای fa و en)
+     *
+     * @var list<string>
+     */
     public array $translatable = ['name'];
 
     /** تبدیل نوع ستون‌ها */
@@ -26,7 +30,11 @@ class PriceItem extends Model
         ];
     }
 
-    /** رابطه history */
+    /**
+     * رابطه history
+     *
+     * @return HasMany<PriceHistory, $this>
+     */
     public function history(): HasMany
     {
         return $this->hasMany(PriceHistory::class);

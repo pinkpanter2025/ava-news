@@ -28,13 +28,21 @@ class PriceHistory extends Model
         ];
     }
 
-    /** رابطه item */
+    /**
+     * رابطه item
+     *
+     * @return BelongsTo<PriceItem, $this>
+     */
     public function item(): BelongsTo
     {
         return $this->belongsTo(PriceItem::class, 'price_item_id');
     }
 
-    /** رابطه priceSource */
+    /**
+     * رابطه priceSource
+     *
+     * @return BelongsTo<PriceSource, $this>
+     */
     public function priceSource(): BelongsTo
     {
         return $this->belongsTo(PriceSource::class, 'price_source_id');

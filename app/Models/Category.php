@@ -15,7 +15,11 @@ class Category extends Model
 {
     use HasTranslations, SoftDeletes;
 
-    /** فیلدهای دوزبانه (کلیدهای fa و en) */
+    /**
+     * فیلدهای دوزبانه (کلیدهای fa و en)
+     *
+     * @var list<string>
+     */
     public array $translatable = ['name', 'slug'];
 
     /** تبدیل نوع ستون‌ها */
@@ -27,19 +31,31 @@ class Category extends Model
         ];
     }
 
-    /** رابطه parent */
+    /**
+     * رابطه parent
+     *
+     * @return BelongsTo<Category, $this>
+     */
     public function parent(): BelongsTo
     {
         return $this->belongsTo(Category::class, 'parent_id');
     }
 
-    /** رابطه children */
+    /**
+     * رابطه children
+     *
+     * @return HasMany<Category, $this>
+     */
     public function children(): HasMany
     {
         return $this->hasMany(Category::class, 'parent_id');
     }
 
-    /** رابطه news */
+    /**
+     * رابطه news
+     *
+     * @return HasMany<News, $this>
+     */
     public function news(): HasMany
     {
         return $this->hasMany(News::class);
