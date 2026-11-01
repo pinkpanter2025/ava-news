@@ -1,0 +1,42 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\PriceRecordSource;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+/** یک رکورد تاریخچه قیمت */
+#[Fillable(['price_item_id', 'price', 'change_percent', 'source', 'price_source_id', 'recorded_at'])]
+class PriceHistory extends Model
+{
+    /** نام جدول صریح، چون جمع‌بندی خودکار لاراول برای این نام درست نیست */
+    protected $table = 'price_history';
+
+    /** این جدول created_at/updated_at ندارد؛ زمان رویداد در ستون اختصاصی ثبت می‌شود */
+    public $timestamps = false;
+
+    /** تبدیل نوع ستون‌ها */
+    protected function casts(): array
+    {
+        return [
+            'price' => 'decimal:2',
+            'change_percent' => 'decimal:2',
+            'source' => PriceRecordSource::class,
+            'recorded_at' => 'datetime',
+        ];
+    }
+
+    /** رابطه item */
+    public function item(): BelongsTo
+    {
+        return $this->belongsTo(PriceItem::class, 'price_item_id');
+    }
+
+    /** رابطه priceSource */
+    public function priceSource(): BelongsTo
+    {
+        return $this->belongsTo(PriceSource::class, 'price_source_id');
+    }
+}
