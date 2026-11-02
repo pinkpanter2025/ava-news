@@ -4,6 +4,7 @@ namespace App\Providers\Filament;
 
 use App\Filament\Pages\Auth\Login;
 use App\Http\Middleware\Admin\AuthenticateAdmin;
+use App\Http\Middleware\Admin\EnsureAdminTwoFactorIsEnabled;
 use App\Http\Middleware\Admin\LogoutIdleAdmin;
 use App\Http\Middleware\Admin\SetAdminLocale;
 use App\Support\AdminPanelPath;
@@ -76,10 +77,14 @@ class AdminPanelProvider extends PanelProvider
             ->path((string) AdminPanelPath::resolve())
             ->authGuard((string) config('admin.guard'))
             ->login(Login::class)
+            // با ADMIN_2FA_REQUIRED روشن/خاموش می‌شود؛ وقتی خاموش است هیچ روش دومرحله‌ای ثبت نمی‌شود،
+            // پس ورود فقط با ایمیل و رمز است و صفحه تنظیم کد هم نمایش داده نمی‌شود.
+            // Closure است تا مقدار config در لحظه درخواست خوانده شود، نه فقط یک بار هنگام ساخت پنل.
             ->multiFactorAuthentication(
-                [AppAuthentication::make()->recoverable()],
-                isRequired: true,
+                fn (): array => self::isTwoFactorRequired() ? [AppAuthentication::make()->recoverable()] : [],
+                isRequired: fn (): bool => self::isTwoFactorRequired(),
             )
+            ->multiFactorAuthenticationRequiredMiddlewareName(EnsureAdminTwoFactorIsEnabled::class)
             ->brandName(fn (): string => $this->brandName())
             ->colors([
                 'primary' => Color::hex(self::PRIMARY_COLOR),
@@ -123,6 +128,11 @@ class AdminPanelProvider extends PanelProvider
                 AuthenticateAdmin::class,
                 LogoutIdleAdmin::class,
             ], isPersistent: true);
+    }
+
+    private static function isTwoFactorRequired(): bool
+    {
+        return (bool) config('admin.two_factor_required');
     }
 
     /** نام فارسی سایت از تنظیمات؛ بستن دیتابیس (مثل composer install) نباید پنل را خراب کند */

@@ -75,6 +75,15 @@ class AdminPanelAccessTest extends TestCase
             ->assertRedirect(Filament::getPanel('admin')->getSetUpRequiredMultiFactorAuthenticationUrl());
     }
 
+    public function test_two_factor_setup_is_not_shown_when_disabled(): void
+    {
+        config(['admin.two_factor_required' => false]);
+
+        $this->actingAs($this->makePanelUser('editor', withTwoFactor: false), 'admin')
+            ->get($this->dashboardUrl())
+            ->assertOk();
+    }
+
     public function test_panel_is_rendered_in_persian_and_rtl_with_local_font(): void
     {
         $response = $this->actingAs($this->makePanelUser('editor'), 'admin')->get($this->dashboardUrl());

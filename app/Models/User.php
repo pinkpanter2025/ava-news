@@ -48,6 +48,16 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
     use HasFactory, HasRoles, InteractsWithAppAuthentication, InteractsWithAppAuthenticationRecovery, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
 
     /**
+     * همان پیش‌فرض ستون دیتابیس؛ بدون این، شیء تازه‌ساخته‌شده is_active=null دارد
+     * و تا خواندن دوباره از دیتابیس، غیرفعال حساب می‌شود.
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'is_active' => true,
+    ];
+
+    /**
      * Get the attributes that should be cast.
      *
      * @return array<string, string>

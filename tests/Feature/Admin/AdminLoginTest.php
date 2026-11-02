@@ -51,6 +51,35 @@ class AdminLoginTest extends TestCase
         $this->assertAuthenticatedAs($editor, 'admin');
     }
 
+    public function test_staff_logs_in_with_password_only_when_two_factor_is_disabled(): void
+    {
+        config(['admin.two_factor_required' => false]);
+
+        // هم کاربری که کد ندارد و هم کاربری که قبلاً کد تنظیم کرده، فقط با رمز وارد می‌شوند
+        foreach ([$this->makePanelUser('editor', withTwoFactor: false), $this->makePanelUser('editor')] as $editor) {
+            $this->submitPassword($editor)
+                ->assertHasNoErrors()
+                ->assertRedirect($this->dashboardUrl());
+
+            $this->assertAuthenticatedAs($editor, 'admin');
+            auth('admin')->logout();
+        }
+    }
+
+    public function test_limits_and_logging_stay_active_when_two_factor_is_disabled(): void
+    {
+        config(['admin.two_factor_required' => false]);
+        $editor = $this->makePanelUser('editor', withTwoFactor: false);
+
+        for ($attempt = 1; $attempt <= 5; $attempt++) {
+            $this->submitPassword($editor, 'wrong-password')->assertHasErrors(['data.email']);
+        }
+
+        $this->submitPassword($editor)->assertNotified();
+        $this->assertGuest('admin');
+        $this->assertSame(5, Activity::query()->where('event', 'login_failed')->count());
+    }
+
     public function test_wrong_totp_code_is_rejected_and_logged(): void
     {
         $editor = $this->makePanelUser('editor');
