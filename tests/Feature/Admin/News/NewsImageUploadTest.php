@@ -11,6 +11,7 @@ use Filament\Forms\Components\RichEditor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Tests\Feature\Admin\InteractsWithAdminPanel;
 use Tests\TestCase;
@@ -197,6 +198,79 @@ class NewsImageUploadTest extends TestCase
             ->call('create');
 
         $this->assertSame(0, News::query()->count());
+    }
+
+    public function test_body_image_is_processed_to_webp_without_exif_and_with_random_name(): void
+    {
+        $editor = $this->makePanelUser('editor');
+        $this->actingAs($editor, 'admin');
+
+        // JPEG واقعی با EXIF و عرض بزرگ‌تر از اندازه medium
+        $jpeg = tempnam(sys_get_temp_dir(), 'body');
+        $this->assertNotFalse($jpeg);
+        $image = imagecreatetruecolor(1200, 600);
+        ob_start();
+        imagejpeg($image);
+        $bytes = (string) ob_get_clean();
+        $payload = "Exif\0\0SECRET-GPS-LOCATION";
+        file_put_contents($jpeg, substr($bytes, 0, 2)."\xFF\xE1".pack('n', strlen($payload) + 2).$payload.substr($bytes, 2));
+        $upload = UploadedFile::fake()->createWithContent('عکس-من.jpg', (string) file_get_contents($jpeg));
+
+        $url = null;
+        Livewire::test(CreateNews::class)
+            ->set('componentFileAttachments.data.body.fa', $upload)
+            ->assertFormFieldExists('body.fa', function (RichEditor $field) use (&$url): bool {
+                $url = $field->saveUploadedFileAttachmentAndGetUrl();
+
+                return true;
+            });
+        @unlink($jpeg);
+
+        // آدرس برگشتی به ویرایشگر همان فایل پردازش‌شده است
+        $this->assertIsString($url);
+        $media = Media::query()->firstOrFail();
+        $this->assertSame($editor->id, $media->uploaded_by);
+        $this->assertSame('image/webp', $media->mime);
+        $this->assertSame(Storage::disk('public')->url($media->pathForSize('medium')), $url);
+
+        $path = $media->pathForSize('medium');
+        $this->assertMatchesRegularExpression('#^media/\d{4}/\d{2}/[A-Za-z0-9]{40}-medium\.webp$#', $path);
+        $this->assertStringNotContainsString('عکس', $path);
+
+        $contents = (string) Storage::disk('public')->get($path);
+        $this->assertSame('RIFF', substr($contents, 0, 4));
+        $this->assertSame('WEBP', substr($contents, 8, 4));
+        $this->assertStringNotContainsString('SECRET-GPS-LOCATION', $contents);
+        $this->assertStringNotContainsString('Exif', $contents);
+        $this->assertSame(800, $media->sizes['medium']['width']);
+        // فایل اصلی آپلودی هرگز در news/body (روش قدیمی) ذخیره نمی‌شود
+        $this->assertSame([], Storage::disk('public')->allFiles('news'));
+    }
+
+    public function test_body_image_that_processor_rejects_is_a_validation_error(): void
+    {
+        $this->actingAs($this->makePanelUser('editor'), 'admin');
+
+        // نوع واقعی فایل PHP است، هرچند نامش jpg است
+        $fake = UploadedFile::fake()->createWithContent('shell.jpg', '<?php echo "pwned";');
+        $failed = false;
+
+        Livewire::test(CreateNews::class)
+            ->set('componentFileAttachments.data.body.fa', $fake)
+            ->assertFormFieldExists('body.fa', function (RichEditor $field) use (&$failed): bool {
+                try {
+                    $field->saveUploadedFileAttachmentAndGetUrl();
+                } catch (ValidationException) {
+                    // ImageProcessor محتوای غیرتصویری را رد می‌کند، هرچند نام فایل jpg باشد
+                    $failed = true;
+                }
+
+                return true;
+            });
+
+        $this->assertTrue($failed);
+        $this->assertSame(0, Media::query()->count());
+        $this->assertSame([], Storage::disk('public')->allFiles());
     }
 
     public function test_body_images_use_public_disk_and_same_rules(): void

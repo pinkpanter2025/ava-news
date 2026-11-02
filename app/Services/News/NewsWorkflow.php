@@ -8,6 +8,7 @@ use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 
 /**
  * تنها مسیر تغییر وضعیت خبر (ارسال، انتشار، زمان‌بندی، رد).
@@ -16,8 +17,8 @@ use Illuminate\Support\Facades\Gate;
  * پس قانون «انتشار بدون تصویر اصلی ممکن نیست» و بررسی دسترسی را نمی‌شود دور زد.
  * هر خبر جداگانه با save() ذخیره می‌شود (نه update گروهی) تا observer نسخه تاریخچه،
  * لاگ فعالیت و پاک‌شدن کش شمارنده هر بار اجرا شود.
- * اجرای خودکار انتشار خبرهای زمان‌بندی‌شده (scheduled → published) با job زمان‌بندی جداگانه انجام می‌شود،
- * ولی آن job هم باید publish() همین سرویس را صدا بزند.
+ * انتشار خودکار خبرهای زمان‌بندی‌شده (scheduled → published) با دستور ava:publish-scheduled انجام می‌شود
+ * و آن هم از publishDue() همین سرویس می‌گذرد.
  */
 class NewsWorkflow
 {
@@ -58,6 +59,41 @@ class NewsWorkflow
         $news->reject_reason = null;
 
         return $this->persist($news);
+    }
+
+    /**
+     * انتشار خودکار یک خبر زمان‌بندی‌شده که وقتش رسیده (فقط از دستور زمان‌بندی؛ بدون کاربر، پس بدون Gate).
+     *
+     * چرا قفل ردیف: دو نمونه هم‌زمان دستور (یا دستور و ویرایش دبیر) نباید یک خبر را دوبار منتشر کنند؛
+     * وضعیت و تاریخ داخل تراکنش و بعد از قفل دوباره بررسی می‌شود.
+     * تاریخ انتشار همان زمان‌بندی‌شده می‌ماند (نه لحظه اجرای دستور) تا ترتیب خبرها درست بماند.
+     *
+     * @throws NewsWorkflowException اگر دیگر وقتش نیست (مثلاً قبلاً منتشر شده) یا تصویر اصلی ندارد
+     */
+    public function publishDue(int $newsId): News
+    {
+        $news = DB::transaction(function () use ($newsId): News {
+            $news = News::query()->lockForUpdate()->find($newsId);
+
+            if ($news === null
+                || $news->status !== NewsStatus::Scheduled
+                || $news->published_at === null
+                || $news->published_at->isFuture()) {
+                throw NewsWorkflowException::notDueForPublish();
+            }
+
+            $this->assertCanGoLive($news);
+
+            $news->status = NewsStatus::Published;
+            $news->reject_reason = null;
+            $news->save();
+
+            return $news;
+        });
+
+        $this->logSystemPublish($news);
+
+        return $news;
     }
 
     /** زمان‌بندی انتشار برای آینده */
@@ -154,6 +190,22 @@ class NewsWorkflow
         if (! Gate::forUser($actor)->allows($ability, $news)) {
             throw NewsWorkflowException::forbidden();
         }
+    }
+
+    /**
+     * ثبت انتشار خودکار در لاگ فعالیت (کاربر عامل: سیستم) و لاگ برنامه.
+     * چرا جدا از لاگ خودکار مدل: لاگ مدل فقط «وضعیت تغییر کرد» می‌گوید؛ این ردیف دلیل را (زمان‌بندی) روشن می‌کند.
+     */
+    private function logSystemPublish(News $news): void
+    {
+        activity(News::LOG_NAME)
+            ->performedOn($news)
+            ->causedByAnonymous()
+            ->event('published')
+            ->withProperties(['source' => 'scheduler', 'published_at' => $news->published_at?->toIso8601String()])
+            ->log('انتشار خودکار خبر زمان‌بندی‌شده توسط سیستم');
+
+        Log::info('Scheduled news published automatically.', ['news_id' => $news->getKey()]);
     }
 
     /** ذخیره با save() تا observer و لاگ اجرا شوند */

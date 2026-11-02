@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -17,6 +18,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonInterface|null $created_at
  */
 #[Fillable(['news_id', 'user_id', 'data'])]
+// متن کامل نسخه و شناسه کاربر فقط برای پنل است و به خروجی JSON نمی‌رود
+#[Hidden(['data', 'user_id'])]
 class Revision extends Model
 {
     /** تبدیل نوع ستون‌ها */

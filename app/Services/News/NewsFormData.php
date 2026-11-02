@@ -9,8 +9,11 @@ use App\Models\Media;
 use App\Models\News;
 use App\Models\User;
 use App\Policies\NewsPolicy;
+use App\Services\Content\ContentSanitizer;
 use App\Services\Media\ImageProcessor;
 use App\Support\Slug;
+use Carbon\Exceptions\InvalidFormatException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
@@ -31,6 +34,8 @@ class NewsFormData
     /** فیلدهای انگلیسی که فقط وقتی معنا دارند که تیتر انگلیسی وجود داشته باشد */
     private const LOCALES = ['fa', 'en'];
 
+    public function __construct(private readonly ContentSanitizer $sanitizer) {}
+
     /**
      * ساخت یا به‌روزرسانی خبر از داده فرم.
      *
@@ -49,7 +54,10 @@ class NewsFormData
 
             $news->type = NewsType::tryFrom((string) ($data['type'] ?? '')) ?? $news->type ?? NewsType::Text;
             $news->category_id = $this->resolveCategoryId($data['category_id'] ?? null, $news);
-            $news->featured_media_id = $this->resolveFeaturedMedia($data, $news, $actor)?->getKey();
+
+            $featuredMedia = $this->resolveFeaturedMedia($data, $news, $actor, $managesAll);
+            $news->featured_media_id = $featuredMedia?->getKey();
+            $this->assertLiveNewsKeepsFeaturedImage($news);
 
             if (! $news->exists) {
                 // خبر تازه همیشه پیش‌نویس است؛ تغییر وضعیت فقط از NewsWorkflow
@@ -59,14 +67,79 @@ class NewsFormData
 
             if ($managesAll) {
                 $news->is_breaking = (bool) ($data['is_breaking'] ?? false);
-                $news->published_at = filled($data['published_at'] ?? null) ? $data['published_at'] : null;
+                $news->published_at = $this->resolvePublishedAt($data, $news);
                 $news->author_id = $this->resolveAuthorId($data['author_id'] ?? null, $news, $actor);
+            }
+
+            // متن جایگزین تصویر فقط بعد از موفق بودن همه بررسی‌ها ذخیره می‌شود
+            if ($featuredMedia !== null) {
+                $this->saveFeaturedAlt($featuredMedia, $data, $actor);
             }
 
             $news->save();
 
             return $news;
         });
+    }
+
+    /**
+     * آیا کاربر می‌تواند متن جایگزین (alt) این تصویر را عوض کند؟
+     * چرا محدود: Media بین خبرها مشترک است و تغییر alt روی همه خبرهایی که از این تصویر استفاده می‌کنند اثر دارد؛
+     * پس فقط آپلودکننده یا دبیر به بالا (news.publish) مجاز است.
+     */
+    public static function canEditAlt(Media $media, User $actor): bool
+    {
+        return ($media->uploaded_by !== null && $media->uploaded_by === $actor->getKey())
+            || NewsPolicy::managesAll($actor);
+    }
+
+    /**
+     * خبر منتشرشده یا زمان‌بندی‌شده نباید تصویر اصلی‌اش را از دست بدهد.
+     *
+     * @throws ValidationException
+     */
+    private function assertLiveNewsKeepsFeaturedImage(News $news): void
+    {
+        if ($news->exists && $news->featured_media_id === null && in_array($news->status, NewsStatus::liveStatuses(), true)) {
+            throw ValidationException::withMessages(['data.featured_image' => NewsWorkflowException::cannotRemoveFeaturedImage()->getMessage()]);
+        }
+    }
+
+    /**
+     * تاریخ انتشار از فرم (فقط دبیر به بالا).
+     * خبر زمان‌بندی‌شده باید تاریخ آینده داشته باشد؛ تاریخ خالی یا گذشته رد می‌شود چون خبر هرگز خودکار منتشر نمی‌شد.
+     *
+     * @param  array<string, mixed>  $data
+     *
+     * @throws ValidationException
+     */
+    private function resolvePublishedAt(array $data, News $news): mixed
+    {
+        $value = $data['published_at'] ?? null;
+
+        if ($news->status !== NewsStatus::Scheduled) {
+            return filled($value) ? $value : null;
+        }
+
+        // فیلد اصلاً نیامده یعنی کاربر تاریخ را لمس نکرده (مثلاً فرم بدون آن فیلد)
+        if (! array_key_exists('published_at', $data)) {
+            return $news->published_at;
+        }
+
+        $date = null;
+        if (filled($value)) {
+            try {
+                $date = Carbon::parse((string) $value);
+            } catch (InvalidFormatException) {
+                $date = null;
+            }
+        }
+
+        if ($date === null || ! $date->isFuture()) {
+            throw ValidationException::withMessages(['data.published_at' => NewsWorkflowException::scheduleDateRequired()->getMessage()]);
+        }
+
+        return $date;
     }
 
     /**
@@ -79,7 +152,7 @@ class NewsFormData
     {
         $values = [];
         foreach (self::TRANSLATED_FIELDS as $field) {
-            $values[$field] = $this->cleanLocales($data[$field] ?? [], $field === 'body');
+            $values[$field] = $this->cleanLocales($data[$field] ?? [], $field);
         }
 
         // نامک پس از پاک‌سازی تیتر ساخته می‌شود
@@ -101,14 +174,25 @@ class NewsFormData
      * فقط زبان‌های شناخته‌شده با مقدار غیرخالی می‌مانند.
      * چرا حذف مقدار خالی: «en: null» در JSON، ستون مجازی slug_en را به رشته 'null' تبدیل می‌کند و یکتایی را خراب می‌کند.
      *
+     * پاک‌سازی HTML (body) و متن ساده (lead) همین‌جا هم انجام می‌شود، قبل از بررسی «خالی بودن»:
+     * متنی که فقط script باشد پس از پاک‌سازی خالی است و نباید به‌عنوان متن معتبر ذخیره شود.
+     * (مدل هم هنگام ذخیره همین پاک‌سازی را تکرار می‌کند؛ ایدمپوتنت است.)
+     *
      * @return array<string, string>
      */
-    private function cleanLocales(mixed $value, bool $isHtml): array
+    private function cleanLocales(mixed $value, string $field): array
     {
         $clean = [];
+        $isHtml = $field === 'body';
 
         foreach (self::LOCALES as $locale) {
             $text = is_array($value) && is_string($value[$locale] ?? null) ? trim($value[$locale]) : '';
+
+            $text = match ($field) {
+                'body' => $this->sanitizer->html($text),
+                'lead' => $this->sanitizer->plainText($text),
+                default => $text,
+            };
 
             if ($text !== '' && ! ($isHtml && self::isBlankHtml($text))) {
                 $clean[$locale] = $text;
@@ -239,10 +323,14 @@ class NewsFormData
     /**
      * مسیر تصویر فرم را به رکورد Media تبدیل می‌کند؛ فقط تصویری که قبلاً توسط ImageProcessor ساخته شده معتبر است.
      * چرا این‌طور: مسیر از سمت مرورگر می‌آید و قابل دستکاری است؛ مسیر ناشناس هرگز به خبر وصل نمی‌شود.
+     * خبرنگار فقط تصویر خودش یا همان تصویر فعلی خبر را می‌تواند انتخاب کند (جلوگیری از برداشتن تصویر دیگران با دستکاری مسیر)؛
+     * دبیر به بالا آزاد است.
      *
      * @param  array<string, mixed>  $data
+     *
+     * @throws ValidationException
      */
-    private function resolveFeaturedMedia(array $data, News $news, User $actor): ?Media
+    private function resolveFeaturedMedia(array $data, News $news, User $actor, bool $managesAll): ?Media
     {
         $path = $data['featured_image'] ?? null;
         $path = is_array($path) ? (reset($path) ?: null) : $path;
@@ -257,13 +345,33 @@ class NewsFormData
             throw ValidationException::withMessages(['data.featured_image' => 'تصویر انتخاب‌شده معتبر نیست؛ دوباره آپلود کنید.']);
         }
 
-        // متن جایگزین دوزبانه روی خود رسانه ذخیره می‌شود
-        if (array_key_exists('featured_alt', $data)) {
-            $this->replaceTranslations($media, 'alt', $this->cleanLocales($data['featured_alt'], false));
-            $media->save();
+        $isCurrentImage = $news->exists && $news->featured_media_id === $media->getKey();
+        $isOwnUpload = $media->uploaded_by !== null && $media->uploaded_by === $actor->getKey();
+
+        if (! $managesAll && ! $isCurrentImage && ! $isOwnUpload) {
+            throw ValidationException::withMessages(['data.featured_image' => 'شما فقط می‌توانید از تصویرهایی که خودتان آپلود کرده‌اید استفاده کنید.']);
         }
 
         return $media;
+    }
+
+    /**
+     * متن جایگزین دوزبانه روی خود رسانه ذخیره می‌شود؛ اگر کاربر اجازه ندارد، مقدار ارسالی بی‌صدا نادیده گرفته می‌شود
+     * (فیلد در فرم غیرفعال است و درخواست دستکاری‌شده هم اثری ندارد).
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function saveFeaturedAlt(Media $media, array $data, User $actor): void
+    {
+        if (! array_key_exists('featured_alt', $data) || ! self::canEditAlt($media, $actor)) {
+            return;
+        }
+
+        $this->replaceTranslations($media, 'alt', $this->cleanLocales($data['featured_alt'], 'alt'));
+
+        if ($media->isDirty()) {
+            $media->save();
+        }
     }
 
     /**

@@ -18,6 +18,7 @@ use App\Models\AiJob;
 use App\Models\AiProvider;
 use App\Models\Category;
 use App\Models\Comment;
+use App\Models\Media;
 use App\Models\News;
 use App\Models\PriceSource;
 use App\Models\RssFeed;
@@ -458,6 +459,23 @@ class AdminDashboardTest extends TestCase
             'category_id' => $category->id,
             'author_id' => $author->id,
             'published_at' => $publishedAt,
+            // خبر منتشرشده یا زمان‌بندی‌شده بدون تصویر اصلی ذخیره نمی‌شود
+            'featured_media_id' => $this->sharedMedia()->id,
+        ]);
+    }
+
+    private ?Media $sharedMediaRecord = null;
+
+    /** یک رکورد تصویر مشترک برای خبرهای نمونه */
+    private function sharedMedia(): Media
+    {
+        return $this->sharedMediaRecord ??= Media::create([
+            'path' => 'media/test/dashboard.webp',
+            'disk' => 'public',
+            'mime' => 'image/webp',
+            'size' => 1000,
+            'width' => 100,
+            'height' => 80,
         ]);
     }
 

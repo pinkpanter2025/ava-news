@@ -6,7 +6,10 @@ use App\Models\Category;
 use App\Models\Feature;
 use App\Models\Menu;
 use App\Models\Setting;
+use App\Services\FeatureService;
+use App\Services\SettingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -73,6 +76,22 @@ class DatabaseSeederTest extends TestCase
         $this->assertTrue(Role::findByName('reporter', 'web')->hasPermissionTo('news.delete'));
         $this->assertFalse(Role::findByName('editor', 'web')->hasPermissionTo('news.publish'));
         $this->assertSame(3, Menu::where('location', 'footer')->firstOrFail()->items()->count());
+    }
+
+    public function test_seeding_flushes_stale_feature_and_setting_caches(): void
+    {
+        // کش قبل از seed با جدول خالی پر شده است (مثلاً درخواستی بین migrate و seed)
+        $this->assertFalse(app(FeatureService::class)->isEnabled('comments'));
+        $this->assertNull(app(SettingService::class)->get('slider_count'));
+        $this->assertSame([], Cache::get(FeatureService::CACHE_KEY));
+
+        // seeder با WithoutModelEvents اجرا می‌شود، پس رویدادهای مدل کش را پاک نمی‌کنند
+        $this->seed();
+
+        $this->assertNull(Cache::get(FeatureService::CACHE_KEY));
+        $this->assertNull(Cache::get(SettingService::CACHE_KEY));
+        $this->assertTrue(app(FeatureService::class)->isEnabled('comments'));
+        $this->assertNotNull(app(SettingService::class)->get('slider_count'));
     }
 
     public function test_subcategories_inherit_active_state_and_member_has_no_permissions(): void

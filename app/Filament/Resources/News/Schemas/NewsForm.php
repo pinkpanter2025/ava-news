@@ -9,6 +9,7 @@ use App\Models\News;
 use App\Models\Tag;
 use App\Models\User;
 use App\Policies\NewsPolicy;
+use App\Services\Media\EditorImageStorage;
 use App\Services\Media\ImageProcessor;
 use App\Services\Media\InvalidImageException;
 use App\Services\News\CategoryOptions;
@@ -122,12 +123,22 @@ class NewsForm
                     ['attachFiles'],
                     ['undo', 'redo'],
                 ])
-                // تصاویر داخل متن هم همان قوانین تصویر اصلی را دارند و در storage/public می‌مانند
+                // تصاویر داخل متن هم از ImageProcessor می‌گذرند (EXIF، سقف پیکسل، WebP، نام تصادفی) و در storage/public می‌مانند
                 ->fileAttachmentsDisk(ImageProcessor::DISK)
-                ->fileAttachmentsDirectory('news/body')
                 ->fileAttachmentsVisibility('public')
                 ->fileAttachmentsAcceptedFileTypes(ImageProcessor::ALLOWED_MIMES)
-                ->fileAttachmentsMaxSize(ImageProcessor::MAX_BYTES / 1024)
+                ->fileAttachmentsMaxSize((int) (ImageProcessor::MAX_BYTES / 1024))
+                ->saveUploadedFileAttachmentUsing(function (TemporaryUploadedFile $file, RichEditor $component): string {
+                    try {
+                        $userId = Filament::auth()->id();
+
+                        return app(EditorImageStorage::class)->store((string) $file->getRealPath(), $userId === null ? null : (int) $userId);
+                    } catch (InvalidImageException $exception) {
+                        throw ValidationException::withMessages([$component->getStatePath() => $exception->getMessage()]);
+                    }
+                })
+                // شناسه تصویر از مرورگر می‌آید؛ فقط فایل‌های ساخته‌شده توسط خودمان پذیرفته می‌شود
+                ->preventFileAttachmentPathTampering(true, fn (string $file): bool => app(EditorImageStorage::class)->isKnownPath($file))
                 ->extraInputAttributes(['dir' => $dir]),
             TextInput::make("seo_title.{$locale}")
                 ->label('عنوان سئو')
@@ -233,13 +244,16 @@ class NewsForm
                 })
                 // فایل‌های آپلودشده هرگز از storage پاک نمی‌شوند؛ حذف از فرم فقط اتصال را برمی‌دارد
                 ->deleteUploadedFileUsing(fn () => null),
+            // تصویر بین خبرها مشترک است: فقط آپلودکننده یا دبیر به بالا alt را عوض می‌کند (سمت سرور هم در NewsFormData اجبار می‌شود)
             TextInput::make('featured_alt.fa')
                 ->label('متن جایگزین تصویر (فارسی)')
-                ->maxLength(255),
+                ->maxLength(255)
+                ->disabled(fn (Get $get): bool => ! self::canEditFeaturedAlt($get('featured_image'))),
             TextInput::make('featured_alt.en')
                 ->label('متن جایگزین تصویر (انگلیسی)')
                 ->maxLength(255)
-                ->extraInputAttributes(['dir' => 'ltr']),
+                ->extraInputAttributes(['dir' => 'ltr'])
+                ->disabled(fn (Get $get): bool => ! self::canEditFeaturedAlt($get('featured_image'))),
             DateTimePicker::make('published_at')
                 ->label('تاریخ و ساعت انتشار')
                 ->jalali()
@@ -284,6 +298,28 @@ class NewsForm
         $user = Filament::auth()->user();
 
         return $user instanceof User && NewsPolicy::managesAll($user);
+    }
+
+    /**
+     * آیا کاربر فعلی می‌تواند alt تصویر انتخاب‌شده را ویرایش کند؟
+     * تصویری که هنوز انتخاب نشده یا رکوردش پیدا نشود چیزی برای محافظت ندارد (سمت سرور خودش رد می‌کند).
+     */
+    private static function canEditFeaturedAlt(mixed $imageState): bool
+    {
+        $user = Filament::auth()->user();
+        $path = is_array($imageState) ? (reset($imageState) ?: null) : $imageState;
+
+        if (! $user instanceof User) {
+            return false;
+        }
+
+        if (! is_string($path) || $path === '') {
+            return true;
+        }
+
+        $media = Media::query()->where('disk', ImageProcessor::DISK)->where('path', $path)->first(['id', 'uploaded_by']);
+
+        return $media === null || NewsFormData::canEditAlt($media, $user);
     }
 
     /** @return list<string> */

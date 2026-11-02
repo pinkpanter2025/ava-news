@@ -6,6 +6,7 @@ use App\Enums\NewsStatus;
 use App\Enums\NewsType;
 use App\Observers\NewsObserver;
 use App\Policies\NewsPolicy;
+use App\Services\Content\ContentSanitizer;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -39,12 +40,17 @@ use Spatie\Translatable\HasTranslations;
  * @property CarbonInterface|null $deleted_at
  */
 #[Fillable(['title', 'lead', 'body', 'slug', 'seo_title', 'seo_description', 'type', 'status', 'reject_reason', 'is_breaking', 'breaking_until', 'category_id', 'author_id', 'featured_media_id', 'published_at', 'views_count', 'reading_time', 'is_auto_generated', 'rss_item_id', 'source_url'])]
-#[Hidden(['source_url'])]
+// فیلدهای داخلی (دلیل رد، نویسنده، منشأ خودکار، منبع) هرگز در toArray/JSON و پاسخ Inertia نمی‌آیند؛ دسترسی مستقیم به attribute همچنان کار می‌کند
+#[Hidden(['source_url', 'reject_reason', 'author_id', 'is_auto_generated', 'rss_item_id'])]
 #[ObservedBy(NewsObserver::class)]
 #[UsePolicy(NewsPolicy::class)]
 class News extends Model
 {
-    use HasTranslations, LogsActivity, SoftDeletes;
+    // setTranslation اصلی spatie با نام دیگر نگه داشته می‌شود تا در override پایین صدا زده شود
+    use HasTranslations {
+        setTranslation as protected setTranslationWithoutSanitizing;
+    }
+    use LogsActivity, SoftDeletes;
 
     /** نام لاگ فعالیت‌های خبر در activitylog */
     public const LOG_NAME = 'news';
@@ -70,6 +76,37 @@ class News extends Model
      * @var list<string>
      */
     public array $translatable = ['title', 'lead', 'body', 'slug', 'seo_title', 'seo_description'];
+
+    /**
+     * فیلدهایی که هنگام ذخیره پاک‌سازی HTML می‌شوند (متن ویرایشگر).
+     * چرا در مدل: هر مسیر ذخیره (فرم پنل، خط تولید خودکار، seeder، کنسول) از setTranslation می‌گذرد،
+     * پس هیچ مسیری نمی‌تواند HTML ناامن را وارد دیتابیس کند.
+     */
+    private const HTML_FIELDS = ['body'];
+
+    /** فیلدهایی که متن ساده‌اند و هر تگی از آن‌ها حذف می‌شود */
+    private const PLAIN_TEXT_FIELDS = ['lead'];
+
+    /**
+     * ذخیره ترجمه با پاک‌سازی متن.
+     * چرا override همین متد: setAttribute و setTranslations ترجمه spatie هر دو آخرش اینجا می‌رسند.
+     */
+    public function setTranslation(string $key, string $locale, mixed $value): static
+    {
+        if (is_string($value)) {
+            $sanitizer = app(ContentSanitizer::class);
+
+            if (in_array($key, self::HTML_FIELDS, true)) {
+                $value = $sanitizer->html($value);
+            } elseif (in_array($key, self::PLAIN_TEXT_FIELDS, true)) {
+                $value = $sanitizer->plainText($value);
+            }
+        }
+
+        $this->setTranslationWithoutSanitizing($key, $locale, $value);
+
+        return $this;
+    }
 
     /** تبدیل نوع ستون‌ها */
     protected function casts(): array

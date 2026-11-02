@@ -1,0 +1,35 @@
+# قفل اجرای کد در پوشه آپلودها (Apache) - این فایل نباید پاک یا ویرایش شود.
+#
+# چرا: اگر روزی فایلی با محتوای اجرایی به هر دلیل وارد این پوشه شود، سرور نباید آن را اجرا کند.
+# مسیر واقعی آپلودها storage/app/public است و public/storage فقط لینک نمادین به آن است.
+#
+# Nginx فایل .htaccess را نمی‌خواند؛ تنظیم معادل در docs/deploy-notes.md آمده است:
+#   location ~* ^/storage/.*\.(php\d?|phtml|phar|pht|phps)$ { deny all; }
+#   location ^~ /storage/ { try_files $uri =404; }   # بدون fastcgi
+
+# اجرای PHP در این پوشه خاموش
+<IfModule mod_php.c>
+    php_flag engine off
+</IfModule>
+<IfModule mod_php7.c>
+    php_flag engine off
+</IfModule>
+
+# هر هندلر اجرایی برداشته می‌شود
+<IfModule mod_mime.c>
+    RemoveHandler .php .phtml .phar .pht .phps .php3 .php4 .php5 .php7 .php8
+    RemoveType .php .phtml .phar .pht .phps .php3 .php4 .php5 .php7 .php8
+</IfModule>
+
+# دسترسی مستقیم به فایل‌های اجرایی و اسکریپتی ممنوع (حتی اگر هندلر دیگری فعال باشد)
+<FilesMatch "(?i)\.(php\d?|phtml|phar|pht|phps|cgi|pl|py|sh|asp|aspx|jsp|shtml)$">
+    Require all denied
+</FilesMatch>
+
+# فهرست‌گیری پوشه و اجرای CGI خاموش
+Options -Indexes -ExecCGI
+
+# مرورگر نباید نوع فایل را حدس بزند (جلوگیری از اجرای تصویر دستکاری‌شده به‌عنوان اسکریپت)
+<IfModule mod_headers.c>
+    Header set X-Content-Type-Options "nosniff"
+</IfModule>

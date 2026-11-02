@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Storage;
@@ -17,6 +18,8 @@ use Spatie\Translatable\HasTranslations;
  * @property array<string, array{path: string, width: int, height: int}>|null $sizes
  */
 #[Fillable(['path', 'disk', 'mime', 'size', 'width', 'height', 'alt', 'sizes', 'uploaded_by'])]
+// شناسه آپلودکننده داخلی است و در خروجی JSON عمومی نمی‌آید
+#[Hidden(['uploaded_by'])]
 class Media extends Model
 {
     use HasTranslations;

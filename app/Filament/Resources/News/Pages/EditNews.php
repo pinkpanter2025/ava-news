@@ -46,6 +46,9 @@ class EditNews extends EditRecord
             $data[$field] = $news->getTranslations($field);
         }
 
+        // author_id در مدل Hidden است و attributesToArray آن را نمی‌دهد؛ فرم آن را صریحاً می‌خواهد
+        $data['author_id'] = $news->author_id;
+
         $media = $news->featuredMedia;
         $data['featured_image'] = $media?->path;
         $data['featured_alt'] = $media?->getTranslations('alt') ?? [];

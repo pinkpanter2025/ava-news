@@ -2,6 +2,8 @@
 
 namespace Database\Seeders;
 
+use App\Services\FeatureService;
+use App\Services\SettingService;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
@@ -24,5 +26,11 @@ class DatabaseSeeder extends Seeder
             PageSeeder::class,
             MenuSeeder::class,
         ]);
+
+        // ریشه کش کهنه: WithoutModelEvents بالا رویدادهای saved مدل Feature و Setting را خاموش می‌کند،
+        // و همان رویدادها کش ویژگی‌ها و تنظیمات را پاک می‌کردند. پس اگر کش قبل از seed (مثلاً با جدول خالی)
+        // پر شده بود، تا همیشه کهنه می‌ماند (rememberForever). اینجا دستی پاک می‌شود.
+        FeatureService::flush();
+        SettingService::flush();
     }
 }

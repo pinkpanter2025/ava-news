@@ -2,7 +2,9 @@
 
 namespace App\Observers;
 
+use App\Enums\NewsStatus;
 use App\Models\News;
+use App\Services\News\NewsWorkflowException;
 use App\Services\News\PendingNewsCounter;
 use App\Services\News\RevisionRecorder;
 use App\Support\ReadingTime;
@@ -21,6 +23,9 @@ class NewsObserver
 
     public function saving(News $news): void
     {
+        $this->assertLiveNewsHasFeaturedImage($news);
+        $this->assertScheduledNewsHasFutureDate($news);
+
         if (! $news->exists || $news->isDirty('body')) {
             $news->reading_time = ReadingTime::minutes($this->bodyForReadingTime($news));
         }
@@ -50,6 +55,42 @@ class NewsObserver
     public function forceDeleted(News $news): void
     {
         PendingNewsCounter::flush();
+    }
+
+    /**
+     * خبر منتشرشده یا زمان‌بندی‌شده بدون تصویر اصلی ذخیره نمی‌شود.
+     * چرا در observer: فرم، دکمه‌ها، دستور زمان‌بندی و API آینده همه از save() می‌گذرند؛
+     * فقط هنگام تغییر وضعیت یا تصویر بررسی می‌شود تا ویرایش‌های بی‌ربط روی داده قدیمی قفل نشود.
+     */
+    private function assertLiveNewsHasFeaturedImage(News $news): void
+    {
+        if ($news->featured_media_id !== null || ! in_array($news->status, NewsStatus::liveStatuses(), true)) {
+            return;
+        }
+
+        if ($news->exists && ! $news->isDirty(['status', 'featured_media_id'])) {
+            return;
+        }
+
+        throw $news->getOriginal('featured_media_id') !== null
+            ? NewsWorkflowException::cannotRemoveFeaturedImage()
+            : NewsWorkflowException::missingFeaturedImage();
+    }
+
+    /** خبر زمان‌بندی‌شده باید تاریخ انتشار در آینده داشته باشد (هنگام زمان‌بندی یا تغییر تاریخ) */
+    private function assertScheduledNewsHasFutureDate(News $news): void
+    {
+        if ($news->status !== NewsStatus::Scheduled) {
+            return;
+        }
+
+        if ($news->exists && ! $news->isDirty(['status', 'published_at'])) {
+            return;
+        }
+
+        if ($news->published_at === null || ! $news->published_at->isFuture()) {
+            throw NewsWorkflowException::scheduleDateRequired();
+        }
     }
 
     /** متن فارسی مبنای زمان مطالعه است؛ اگر نبود متن انگلیسی */

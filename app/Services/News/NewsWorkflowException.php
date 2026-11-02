@@ -7,6 +7,9 @@ use RuntimeException;
 /** خطای گردش کار خبر؛ پیام فارسی و قابل نمایش مستقیم به کاربر پنل است */
 class NewsWorkflowException extends RuntimeException
 {
+    /** کد خطای «بدون تصویر اصلی»؛ برای تشخیص برنامه‌نویسی (مثلاً در دستور زمان‌بندی) بدون مقایسه متن فارسی */
+    public const CODE_MISSING_IMAGE = 1;
+
     public static function forbidden(): self
     {
         return new self('شما اجازه انجام این کار را ندارید.');
@@ -14,7 +17,23 @@ class NewsWorkflowException extends RuntimeException
 
     public static function missingFeaturedImage(): self
     {
-        return new self('انتشار یا زمان‌بندی خبر بدون تصویر اصلی ممکن نیست. ابتدا تصویر اصلی را آپلود کنید.');
+        return new self('انتشار یا زمان‌بندی خبر بدون تصویر اصلی ممکن نیست. ابتدا تصویر اصلی را آپلود کنید.', self::CODE_MISSING_IMAGE);
+    }
+
+    public static function cannotRemoveFeaturedImage(): self
+    {
+        return new self('تصویر اصلی خبر منتشرشده یا زمان‌بندی‌شده قابل حذف نیست. می‌توانید آن را با تصویر دیگری جایگزین کنید.');
+    }
+
+    public static function scheduleDateRequired(): self
+    {
+        return new self('برای خبر زمان‌بندی‌شده، تاریخ انتشار الزامی است و باید در آینده باشد.');
+    }
+
+    /** خبر زمان‌بندی‌شده‌ای که هنوز وقتش نرسیده یا قبلاً (توسط دستور دیگر) منتشر شده است */
+    public static function notDueForPublish(): self
+    {
+        return new self('این خبر دیگر در انتظار انتشار خودکار نیست.');
     }
 
     public static function alreadyPublished(): self

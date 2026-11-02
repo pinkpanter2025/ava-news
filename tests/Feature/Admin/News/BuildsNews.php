@@ -35,7 +35,7 @@ trait BuildsNews
         ]);
     }
 
-    protected function makeMedia(): Media
+    protected function makeMedia(?User $uploader = null): Media
     {
         $this->newsSequence++;
 
@@ -50,6 +50,7 @@ trait BuildsNews
             'width' => 100,
             'height' => 80,
             'sizes' => ['thumb' => ['path' => "media/test/{$this->newsSequence}-thumb.webp", 'width' => 50, 'height' => 40]],
+            'uploaded_by' => $uploader?->id,
         ]);
     }
 
@@ -60,6 +61,11 @@ trait BuildsNews
     {
         $this->newsSequence++;
         $category = Category::query()->first() ?? $this->makeCategory();
+
+        // خبر زمان‌بندی‌شده باید تاریخ آینده داشته باشد (قانون NewsObserver)
+        if ($status === NewsStatus::Scheduled) {
+            $overrides += ['published_at' => now()->addDay()];
+        }
 
         // مقدارهای ورودی تست روی پیش‌فرض‌ها اولویت دارند
         return News::create($overrides + [

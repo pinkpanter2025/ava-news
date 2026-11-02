@@ -39,6 +39,16 @@ enum NewsStatus: string
     }
 
     /**
+     * وضعیت‌هایی که خبر «زنده» حساب می‌شود یا قطعاً زنده خواهد شد و باید تصویر اصلی داشته باشد.
+     *
+     * @return list<self>
+     */
+    public static function liveStatuses(): array
+    {
+        return [self::Published, self::Scheduled];
+    }
+
+    /**
      * گزینه‌های انتخاب (مقدار => برچسب) برای فیلترها
      *
      * @return array<string, string>
