@@ -4,6 +4,7 @@ namespace App\Observers;
 
 use App\Enums\NewsStatus;
 use App\Models\News;
+use App\Services\Cache\SiteCache;
 use App\Services\News\NewsWorkflowException;
 use App\Services\News\PendingNewsCounter;
 use App\Services\News\RevisionRecorder;
@@ -19,7 +20,10 @@ class NewsObserver
     /** مدت پیش‌فرض خبر فوری (ساعت) اگر تنظیم breaking_hours معتبر نباشد */
     private const DEFAULT_BREAKING_HOURS = 6;
 
-    public function __construct(private readonly RevisionRecorder $revisions) {}
+    public function __construct(
+        private readonly RevisionRecorder $revisions,
+        private readonly SiteCache $siteCache,
+    ) {}
 
     public function saving(News $news): void
     {
@@ -40,21 +44,61 @@ class NewsObserver
     {
         $this->revisions->record($news);
         PendingNewsCounter::flush();
+        $this->forgetSiteCache($news);
     }
 
     public function deleted(News $news): void
     {
         PendingNewsCounter::flush();
+        $this->forgetEverythingAbout($news);
     }
 
     public function restored(News $news): void
     {
         PendingNewsCounter::flush();
+        $this->forgetEverythingAbout($news);
     }
 
     public function forceDeleted(News $news): void
     {
         PendingNewsCounter::flush();
+        $this->forgetEverythingAbout($news);
+    }
+
+    /**
+     * کش سایت فقط وقتی تازه می‌شود که فیلد مؤثر تغییر کرده باشد:
+     * خبر فوری با فوری/مهلت/وضعیت و اسلاید با وضعیت/تصویر عوض می‌شود؛ خود فهرست خبرها با هر ذخیره.
+     * (ساخت خبر تازه چیزی را به‌صورت جزئی عوض نمی‌کند، پس همه گروه‌ها تازه می‌شوند.)
+     */
+    private function forgetSiteCache(News $news): void
+    {
+        $this->siteCache->forgetNews((int) $news->getKey());
+
+        if ($this->justCreated($news) || $news->wasChanged(['is_breaking', 'breaking_until', 'status', 'published_at'])) {
+            $this->siteCache->forgetBreaking();
+        }
+
+        if ($this->justCreated($news) || $news->wasChanged(['status', 'published_at', 'featured_media_id'])) {
+            $this->siteCache->forgetSlider();
+        }
+    }
+
+    /**
+     * آیا این ذخیره، ساخت خبر بود؟
+     * چرا شرط دوم: wasRecentlyCreated تا آخر عمر همان نمونه true می‌ماند؛ ذخیره‌ی بعدیِ همان نمونه
+     * (که تغییر ثبت‌شده دارد) ساخت حساب نمی‌شود.
+     */
+    private function justCreated(News $news): bool
+    {
+        return $news->wasRecentlyCreated && $news->getChanges() === [];
+    }
+
+    /** حذف/بازگردانی خبر، هم فهرست‌ها و هم اسلایدر و خبر فوری را تغییر می‌دهد */
+    private function forgetEverythingAbout(News $news): void
+    {
+        $this->siteCache->forgetNews((int) $news->getKey());
+        $this->siteCache->forgetBreaking();
+        $this->siteCache->forgetSlider();
     }
 
     /**

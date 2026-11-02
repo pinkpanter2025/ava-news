@@ -105,6 +105,21 @@ class NewsPolicy
         return ! $news->trashed() && $user->can('news.publish');
     }
 
+    /** تمدید یا پایان خبر فوری: دبیر به بالا، روی خبر حذف‌نشده */
+    public function manageBreaking(User $user, News $news): bool
+    {
+        return ! $news->trashed() && self::managesAll($user);
+    }
+
+    /**
+     * بازگردانی یک نسخه قدیمی تاریخچه: فقط دبیر به بالا و فقط روی خبر حذف‌نشده‌ای که می‌تواند ویرایش کند.
+     * چرا سخت‌گیرتر از ویرایش: خبرنگار فقط پیش‌نویس خودش را ویرایش می‌کند ولی بازگردانی متن خبر دیگران/منتشرشده کار دبیر است.
+     */
+    public function restoreRevision(User $user, News $news): bool
+    {
+        return ! $news->trashed() && $user->can('news.update') && self::managesAll($user);
+    }
+
     /** ارسال برای بررسی: فقط نویسنده خبر، فقط از پیش‌نویس یا ردشده */
     public function submit(User $user, News $news): bool
     {

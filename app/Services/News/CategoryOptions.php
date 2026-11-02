@@ -36,18 +36,20 @@ class CategoryOptions
 
         $options = [];
 
-        $this->walk($byParent, 0, '', 0, $alwaysIncludeId, $options);
+        $this->walk($byParent, 0, '', 0, $alwaysIncludeId, true, $options);
 
         return $options;
     }
 
     /**
      * پیمایش عمقی درخت.
+     * چرا پرچم «والدها فعال‌اند»: زیردسته‌ی یک والد غیرفعال در سایت دیده نمی‌شود (Category::scopePubliclyVisible)،
+     * پس برای خبر جدید هم قابل انتخاب نیست؛ ستون is_active خود زیردسته دست نمی‌خورد.
      *
      * @param  array<int, list<Category>>  $byParent
      * @param  array<int, string>  $options
      */
-    private function walk(array $byParent, int $parentId, string $prefix, int $depth, ?int $includeId, array &$options): void
+    private function walk(array $byParent, int $parentId, string $prefix, int $depth, ?int $includeId, bool $ancestorsActive, array &$options): void
     {
         if ($depth >= self::MAX_DEPTH) {
             return;
@@ -55,12 +57,13 @@ class CategoryOptions
 
         foreach ($byParent[$parentId] ?? [] as $category) {
             $label = $prefix.$category->getTranslation('name', 'fa');
+            $isVisible = $ancestorsActive && $category->is_active;
 
-            if ($category->is_active || $category->getKey() === $includeId) {
+            if ($isVisible || $category->getKey() === $includeId) {
                 $options[(int) $category->getKey()] = $label;
             }
 
-            $this->walk($byParent, (int) $category->getKey(), $label.' / ', $depth + 1, $includeId, $options);
+            $this->walk($byParent, (int) $category->getKey(), $label.' / ', $depth + 1, $includeId, $isVisible, $options);
         }
     }
 }

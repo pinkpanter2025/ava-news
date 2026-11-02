@@ -50,6 +50,38 @@ final class PersianFormat
         return self::date($date, 'l m/d');
     }
 
+    /**
+     * زمان باقی‌مانده تا یک تاریخ آینده، مثل «۲ ساعت و ۱۰ دقیقه مانده» یا «۱ روز و ۳ ساعت مانده».
+     * چرا دستی و نه ago()/diffForHumans: عبارت دقیق ساعت و دقیقه لازم است و متن آماده کتابخانه گرد می‌کند.
+     */
+    public static function remaining(CarbonInterface $until, ?CarbonInterface $from = null): string
+    {
+        $from ??= Carbon::now();
+        if (! $until->greaterThan($from)) {
+            return 'منقضی شده';
+        }
+
+        $minutes = (int) floor($from->diffInMinutes($until));
+
+        $days = intdiv($minutes, 1440);
+        $hours = intdiv($minutes % 1440, 60);
+        $rest = $minutes % 60;
+
+        $parts = [];
+        if ($days > 0) {
+            $parts[] = self::digits($days).' روز';
+        }
+        if ($hours > 0) {
+            $parts[] = self::digits($hours).' ساعت';
+        }
+        // وقتی روز دارد دقیقه نشان داده نمی‌شود تا متن شلوغ نشود
+        if ($rest > 0 && $days === 0) {
+            $parts[] = self::digits($rest).' دقیقه';
+        }
+
+        return ($parts === [] ? 'کمتر از یک دقیقه' : implode(' و ', $parts)).' مانده';
+    }
+
     /** زمان نسبی شمسی مثل «۳ ساعت قبل» */
     public static function ago(?CarbonInterface $date): string
     {

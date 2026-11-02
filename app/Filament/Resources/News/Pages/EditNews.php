@@ -6,7 +6,10 @@ use App\Filament\Resources\News\Actions\NewsWorkflowActions;
 use App\Filament\Resources\News\NewsResource;
 use App\Models\News;
 use App\Models\User;
+use App\Services\Cache\SiteCache;
 use App\Services\News\NewsFormData;
+use App\Services\News\RevisionRecorder;
+use App\Services\Slider\SliderService;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\ForceDeleteAction;
 use Filament\Actions\RestoreAction;
@@ -52,8 +55,21 @@ class EditNews extends EditRecord
         $media = $news->featuredMedia;
         $data['featured_image'] = $media?->path;
         $data['featured_alt'] = $media?->getTranslations('alt') ?? [];
+        $data['show_in_slider'] = app(SliderService::class)->isInSlider($news);
 
         return $data;
+    }
+
+    /**
+     * برچسب‌ها توسط Filament بعد از ذخیره خبر همگام می‌شوند؛ اینجا در نسخه تاریخچه ثبت می‌شوند و کش سایت تازه می‌شود.
+     */
+    protected function afterSave(): void
+    {
+        /** @var News $news */
+        $news = $this->getRecord();
+
+        app(RevisionRecorder::class)->syncTags($news);
+        app(SiteCache::class)->forgetNews((int) $news->getKey());
     }
 
     /**

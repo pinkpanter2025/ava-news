@@ -5,6 +5,7 @@ namespace App\Services\News;
 use App\Models\News;
 use App\Models\Revision;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 /**
  * ثبت نسخه تاریخچه خبر در جدول revisions.
@@ -19,6 +20,23 @@ class RevisionRecorder
     /** فیلدهای چندزبانه که به‌صورت {fa, en} ذخیره می‌شوند */
     private const TRANSLATED_FIELDS = ['title', 'lead', 'body', 'slug', 'seo_title', 'seo_description'];
 
+    /** کلید شناسه برچسب‌ها در عکس نسخه؛ نسخه‌های قدیمی این کلید را ندارند */
+    public const TAGS_KEY = 'tag_ids';
+
+    /**
+     * نسخه‌ای که در همین پردازش برای هر نمونه مدل ساخته شد.
+     * چرا WeakMap: برچسب‌ها بعد از ذخیره خبر (در مرحله ذخیره روابط فرم) ثبت می‌شوند؛ همان نسخه باید تکمیل شود
+     * نه اینکه برای یک ذخیره دو نسخه ساخته شود. کلید خود نمونه مدل است، پس نمونه‌های بی‌ربط یا فرایند قبلی قاطی نمی‌شوند.
+     *
+     * @var \WeakMap<News, Revision>
+     */
+    private \WeakMap $recordedFor;
+
+    public function __construct()
+    {
+        $this->recordedFor = new \WeakMap;
+    }
+
     /** @return Revision|null نسخه تازه، یا null اگر چیزی نسبت به نسخه قبل تغییر نکرده بود */
     public function record(News $news): ?Revision
     {
@@ -32,6 +50,10 @@ class RevisionRecorder
 
         if ($previous !== null) {
             unset($previous[self::CHANGED_KEY]);
+            // نسخه قدیمی برچسب‌ها را ثبت نکرده بود؛ نبودنش «تغییر برچسب» حساب نمی‌شود
+            if (! array_key_exists(self::TAGS_KEY, $previous)) {
+                $previous[self::TAGS_KEY] = $snapshot[self::TAGS_KEY];
+            }
             // MySQL ستون JSON را با ترتیب کلید دلخواه برمی‌گرداند؛ مقایسه باید به ترتیب وابسته نباشد
             $previous = self::canonical($previous);
         }
@@ -39,6 +61,9 @@ class RevisionRecorder
         $current = self::canonical($snapshot);
 
         if ($previous === $current) {
+            // این ذخیره نسخه‌ای نساخت؛ نسخه‌ی قدیمی‌تر همین نمونه نباید بعداً با برچسب‌ها تکمیل شود
+            unset($this->recordedFor[$news]);
+
             return null;
         }
 
@@ -52,11 +77,75 @@ class RevisionRecorder
 
         $userId = Auth::id();
 
-        return Revision::create([
+        $revision = Revision::create([
             'news_id' => $news->getKey(),
             'user_id' => $userId === null ? null : (int) $userId,
             'data' => $snapshot + [self::CHANGED_KEY => $changed],
         ]);
+
+        $this->recordedFor[$news] = $revision;
+
+        return $revision;
+    }
+
+    /**
+     * ثبت برچسب‌های خبر بعد از همگام‌سازی آن‌ها (فرم پنل برچسب‌ها را بعد از ذخیره خود خبر می‌نویسد).
+     * اگر برای همین نمونه خبر در همین ذخیره نسخه‌ای ساخته شده، همان تکمیل می‌شود؛ وگرنه (فقط برچسب عوض شده)
+     * نسخه تازه‌ای با «تغییر: برچسب‌ها» ساخته می‌شود.
+     */
+    public function syncTags(News $news): void
+    {
+        $revision = $this->recordedFor[$news] ?? null;
+        // یک‌بار مصرف: همین تکمیل برای این ذخیره است
+        unset($this->recordedFor[$news]);
+
+        if ($revision === null) {
+            $this->record($news);
+
+            return;
+        }
+
+        $tagIds = $this->tagIds($news);
+        $data = $revision->data;
+
+        if (($data[self::TAGS_KEY] ?? null) === $tagIds) {
+            return;
+        }
+
+        $data[self::TAGS_KEY] = $tagIds;
+        $data[self::CHANGED_KEY] = $this->changedFieldsWithTags($revision, $data, $tagIds);
+
+        $revision->data = $data;
+        $revision->save();
+    }
+
+    /**
+     * فهرست فیلدهای تغییرکرده‌ی یک نسخه، بعد از تعیین برچسب‌هایش.
+     *
+     * @param  array<string, mixed>  $data
+     * @param  list<int>  $tagIds
+     * @return list<string>
+     */
+    private function changedFieldsWithTags(Revision $revision, array $data, array $tagIds): array
+    {
+        $changed = array_values(array_filter(
+            is_array($data[self::CHANGED_KEY] ?? null) ? $data[self::CHANGED_KEY] : [],
+            fn (mixed $field): bool => is_string($field) && $field !== self::TAGS_KEY,
+        ));
+
+        /** @var array<string, mixed>|null $previous */
+        $previous = Revision::query()
+            ->where('news_id', $revision->news_id)
+            ->where('id', '<', $revision->getKey())
+            ->latest('id')
+            ->value('data');
+
+        // نسخه اول «ایجاد» است و فهرست تغییر ندارد؛ نسخه‌ی قبلِ بدون برچسب هم تغییر حساب نمی‌شود
+        if ($previous !== null && array_key_exists(self::TAGS_KEY, $previous) && $previous[self::TAGS_KEY] !== $tagIds) {
+            $changed[] = self::TAGS_KEY;
+        }
+
+        return $changed;
     }
 
     /**
@@ -101,6 +190,28 @@ class RevisionRecorder
             'author_id' => $news->author_id,
             'featured_media_id' => $news->featured_media_id,
             'published_at' => $news->published_at?->toIso8601String(),
+            self::TAGS_KEY => $this->tagIds($news),
         ];
+    }
+
+    /**
+     * شناسه برچسب‌های خبر، مرتب‌شده (یک کوئری ساده روی جدول واسط).
+     *
+     * @return list<int>
+     */
+    private function tagIds(News $news): array
+    {
+        if (! $news->exists) {
+            return [];
+        }
+
+        $ids = DB::table('news_tag')
+            ->where('news_id', $news->getKey())
+            ->orderBy('tag_id')
+            ->pluck('tag_id')
+            ->map(fn (mixed $id): int => (int) $id)
+            ->all();
+
+        return array_values($ids);
     }
 }

@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Models\User;
 use App\Services\FeatureService;
+use App\Services\News\RevisionRecorder;
 use App\Services\SettingService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
@@ -22,6 +23,8 @@ class AppServiceProvider extends ServiceProvider
         // singleton: یک نمونه در هر درخواست، تا حافظه «هشدار قبلاً ثبت شد» حفظ شود
         $this->app->singleton(FeatureService::class);
         $this->app->singleton(SettingService::class);
+        // singleton: observer خبر و صفحه ویرایش باید یک recorder مشترک ببینند تا نسخه ذخیره با برچسب‌ها تکمیل شود
+        $this->app->singleton(RevisionRecorder::class);
     }
 
     /**

@@ -3,8 +3,11 @@
 namespace App\Filament\Resources\News\Pages;
 
 use App\Filament\Resources\News\NewsResource;
+use App\Models\News;
 use App\Models\User;
+use App\Services\Cache\SiteCache;
 use App\Services\News\NewsFormData;
+use App\Services\News\RevisionRecorder;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
 
@@ -23,5 +26,15 @@ class CreateNews extends CreateRecord
         abort_unless($actor instanceof User, 403);
 
         return app(NewsFormData::class)->save(null, $data, $actor);
+    }
+
+    /** برچسب‌ها بعد از ساخت خبر همگام می‌شوند؛ نسخه اول تاریخچه با آن‌ها تکمیل می‌شود */
+    protected function afterCreate(): void
+    {
+        /** @var News $news */
+        $news = $this->getRecord();
+
+        app(RevisionRecorder::class)->syncTags($news);
+        app(SiteCache::class)->forgetNews((int) $news->getKey());
     }
 }

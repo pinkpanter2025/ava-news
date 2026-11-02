@@ -9,8 +9,10 @@ use App\Models\Media;
 use App\Models\News;
 use App\Models\User;
 use App\Policies\NewsPolicy;
+use App\Services\AdminActionException;
 use App\Services\Content\ContentSanitizer;
 use App\Services\Media\ImageProcessor;
+use App\Services\Slider\SliderService;
 use App\Support\Slug;
 use Carbon\Exceptions\InvalidFormatException;
 use Illuminate\Support\Carbon;
@@ -34,7 +36,10 @@ class NewsFormData
     /** فیلدهای انگلیسی که فقط وقتی معنا دارند که تیتر انگلیسی وجود داشته باشد */
     private const LOCALES = ['fa', 'en'];
 
-    public function __construct(private readonly ContentSanitizer $sanitizer) {}
+    public function __construct(
+        private readonly ContentSanitizer $sanitizer,
+        private readonly SliderService $slider,
+    ) {}
 
     /**
      * ساخت یا به‌روزرسانی خبر از داده فرم.
@@ -78,8 +83,36 @@ class NewsFormData
 
             $news->save();
 
+            // کلید اسلایدر فقط برای دبیر به بالا؛ برای خبرنگار حتی اگر درخواست دستکاری شود نادیده گرفته می‌شود
+            if ($managesAll && array_key_exists('show_in_slider', $data)) {
+                $this->applySliderVisibility($news, (bool) $data['show_in_slider']);
+            }
+
             return $news;
         });
+    }
+
+    /**
+     * جایگزینی متن‌های دوزبانه خبر از یک عکس نسخه (بازگردانی نسخه) با همان پاک‌سازی و قواعد نامک فرم.
+     * چرا همین مسیر: متن قدیمی نباید HTML ناامن یا نامک تکراری را دور از چشم این بررسی‌ها وارد دیتابیس کند.
+     *
+     * @param  array<string, mixed>  $data  کلیدهای title/lead/body/slug/seo_title/seo_description (هر کدام {fa, en})
+     */
+    public function applyTexts(News $news, array $data): void
+    {
+        $this->fillTranslations($news, $data);
+    }
+
+    /**
+     * @throws ValidationException
+     */
+    private function applySliderVisibility(News $news, bool $visible): void
+    {
+        try {
+            $this->slider->setVisibility($news, $visible);
+        } catch (AdminActionException $exception) {
+            throw ValidationException::withMessages(['data.show_in_slider' => $exception->getMessage()]);
+        }
     }
 
     /**
@@ -286,7 +319,8 @@ class NewsFormData
         $id = is_numeric($categoryId) ? (int) $categoryId : 0;
 
         $isCurrent = $news->exists && $news->category_id === $id;
-        $isActive = $id > 0 && Category::query()->whereKey($id)->where('is_active', true)->exists();
+        // «فعال» یعنی در سایت دیده شود: دسته‌ی فعالِ زیر والد غیرفعال هم قابل انتخاب نیست
+        $isActive = $id > 0 && Category::query()->publiclyVisible()->whereKey($id)->exists();
 
         if ($id <= 0 || (! $isCurrent && ! $isActive)) {
             throw ValidationException::withMessages(['data.category_id' => 'دسته انتخاب‌شده معتبر یا فعال نیست.']);

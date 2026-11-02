@@ -16,7 +16,10 @@ class RolesAndPermissionsSeeder extends Seeder
     private const PERMISSIONS = [
         'news.view', 'news.create', 'news.update', 'news.delete', 'news.publish', 'news.restore', 'news.force_delete',
         'comments.view', 'comments.approve', 'comments.delete',
-        'categories.view', 'categories.create', 'categories.update', 'categories.delete',
+        'categories.view', 'categories.create', 'categories.update', 'categories.delete', 'categories.restore', 'categories.force_delete',
+        'tags.view', 'tags.create', 'tags.update', 'tags.delete', 'tags.merge',
+        'slider.view', 'slider.create', 'slider.update', 'slider.delete',
+        'media.view', 'media.create', 'media.update', 'media.delete',
         'settings.view', 'settings.update',
         'users.view', 'users.create', 'users.update', 'users.delete',
     ];
@@ -29,12 +32,20 @@ class RolesAndPermissionsSeeder extends Seeder
      */
     private function initialPermissionsByRole(): array
     {
-        $reporter = ['news.view', 'news.create', 'news.update'];
-        $editor = [...$reporter, 'news.publish', 'news.delete', 'news.restore', 'comments.view', 'comments.approve', 'categories.view'];
+        // خبرنگار برای تصویر خبر خودش آپلود می‌کند (policy رسانه او را به رسانه‌های خودش محدود می‌کند)
+        $reporter = ['news.view', 'news.create', 'news.update', 'media.view', 'media.create', 'media.update'];
+        // دبیر: مدیریت دسته، برچسب، اسلایدر و رسانه (حذف دائمی دسته فقط مدیر کل)
+        $editor = [
+            ...$reporter,
+            'news.publish', 'news.delete', 'news.restore', 'comments.view', 'comments.approve',
+            'categories.view', 'categories.create', 'categories.update', 'categories.delete', 'categories.restore',
+            'tags.view', 'tags.create', 'tags.update', 'tags.delete', 'tags.merge',
+            'slider.view', 'slider.create', 'slider.update', 'slider.delete',
+            'media.delete',
+        ];
         $chiefEditor = [
             ...$editor,
             'comments.delete',
-            'categories.create', 'categories.update', 'categories.delete',
             'settings.view', 'users.view',
         ];
 

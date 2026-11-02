@@ -3,13 +3,17 @@
 namespace App\Filament\Resources\News\RelationManagers;
 
 use App\Enums\NewsStatus;
+use App\Filament\Resources\News\NewsResource;
 use App\Models\News;
 use App\Models\Revision;
 use App\Models\User;
+use App\Services\AdminActionException;
+use App\Services\News\RevisionRestorer;
 use App\Support\Admin\RevisionPresenter;
 use App\Support\PersianFormat;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
+use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
@@ -74,6 +78,58 @@ class RevisionsRelationManager extends RelationManager
                     ->modalSubmitAction(false)
                     ->modalCancelActionLabel('بستن')
                     ->modalWidth('5xl'),
+                $this->restoreAction(),
             ]);
+    }
+
+    /**
+     * بازگردانی نسخه (فقط دبیر به بالا). منطق در RevisionRestorer است؛ اینجا فقط تأیید و اعلان نتیجه.
+     * دسترسی هم در نمایش دکمه و هم سمت سرور (Gate در RevisionRestorer) بررسی می‌شود.
+     */
+    private function restoreAction(): Action
+    {
+        return Action::make('restore')
+            ->label('بازگردانی')
+            ->icon(Heroicon::OutlinedArrowUturnLeft)
+            ->color('warning')
+            ->visible(fn (): bool => $this->canRestoreRevisions())
+            ->requiresConfirmation()
+            ->modalHeading('بازگردانی این نسخه؟')
+            ->modalDescription(fn (Revision $record): string => 'متن‌ها (تیتر، لید، متن، نامک و سئو در هر دو زبان) و دسته‌ی خبر به حالت این نسخه برمی‌گردند. '
+                .(RevisionRestorer::hasTags($record)
+                    ? 'برچسب‌ها هم برمی‌گردند. '
+                    : 'برچسب‌ها در این نسخه ثبت نشده‌اند و بازگردانی نمی‌شوند. ')
+                .'وضعیت انتشار، تاریخ انتشار، تصویر اصلی، خبر فوری و نویسنده تغییر نمی‌کنند. نسخه‌ی فعلی هم در تاریخچه می‌ماند و چیزی پاک نمی‌شود.')
+            ->modalSubmitActionLabel('بازگردانی')
+            ->action(function (Revision $record): void {
+                $actor = Filament::auth()->user();
+
+                try {
+                    abort_unless($actor instanceof User, 403);
+
+                    $warnings = app(RevisionRestorer::class)->restore($record, $actor);
+                } catch (AdminActionException $exception) {
+                    Notification::make()->danger()->title('بازگردانی انجام نشد')->body($exception->getMessage())->send();
+
+                    return;
+                }
+
+                Notification::make()
+                    ->title('نسخه بازگردانی شد')
+                    ->body($warnings === [] ? null : implode("\n", $warnings))
+                    ->color($warnings === [] ? 'success' : 'warning')
+                    ->send();
+
+                // فرم ویرایش با متن بازگردانده‌شده دوباره بارگذاری می‌شود
+                $this->redirect(NewsResource::getUrl('edit', ['record' => $this->getOwnerRecord()]), navigate: true);
+            });
+    }
+
+    private function canRestoreRevisions(): bool
+    {
+        $user = Filament::auth()->user();
+        $news = $this->getOwnerRecord();
+
+        return $user instanceof User && $news instanceof News && $user->can('restoreRevision', $news);
     }
 }

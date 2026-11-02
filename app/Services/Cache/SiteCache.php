@@ -1,0 +1,139 @@
+<?php
+
+namespace App\Services\Cache;
+
+use Closure;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
+
+/**
+ * کش سایت عمومی با «کلید نسخه» (version key).
+ *
+ * چرا کلید نسخه و نه tags: درایور database (محیط توسعه) از tags پشتیبانی نمی‌کند، ولی Redis سرور اصلی می‌کند؛
+ * یک روش که روی هر دو یکسان کار کند از اختلاف رفتار توسعه و سرور جلوگیری می‌کند.
+ * هر گروه (categories، slider، breaking، tags، news) یک نسخه دارد و کلید داده‌ها شامل نسخه است؛
+ * «پاک کردن» یعنی عوض کردن نسخه: داده‌ی قدیمی بی‌دردسر بی‌استفاده می‌شود و با TTL خودش از بین می‌رود.
+ * سایت عمومی (فاز ۴) فقط از remember() استفاده می‌کند و هر تغییر مدل/تنظیمات forget*() مربوط را صدا می‌زند.
+ */
+class SiteCache
+{
+    public const GROUP_CATEGORIES = 'categories';
+
+    public const GROUP_SLIDER = 'slider';
+
+    public const GROUP_BREAKING = 'breaking';
+
+    public const GROUP_TAGS = 'tags';
+
+    public const GROUP_NEWS = 'news';
+
+    /** پیشوند همه کلیدهای کش سایت */
+    private const PREFIX = 'ava:site:';
+
+    /** @var list<string> گروه‌های ثابت؛ گروه‌های «news.{id}» پویا هستند */
+    public const GROUPS = [
+        self::GROUP_CATEGORIES,
+        self::GROUP_SLIDER,
+        self::GROUP_BREAKING,
+        self::GROUP_TAGS,
+        self::GROUP_NEWS,
+    ];
+
+    /** نسخه فعلی یک گروه (اگر هنوز نباشد ساخته می‌شود) */
+    public function version(string $group): string
+    {
+        /** @var string */
+        return Cache::rememberForever($this->versionKey($group), fn (): string => $this->newToken());
+    }
+
+    /** کلید کامل داده‌ی یک گروه، شامل نسخه فعلی */
+    public function key(string $group, string $name): string
+    {
+        return self::PREFIX.$group.':'.$this->version($group).':'.$name;
+    }
+
+    /**
+     * خواندن/ساخت داده‌ی کش‌شده‌ی یک گروه.
+     *
+     * @template T
+     *
+     * @param  Closure(): T  $callback
+     * @return T
+     */
+    public function remember(string $group, string $name, int $seconds, Closure $callback): mixed
+    {
+        return Cache::remember($this->key($group, $name), $seconds, $callback);
+    }
+
+    /** دسته‌ها (ساخت، ویرایش، حذف، ترتیب، فعال/غیرفعال) */
+    public function forgetCategories(): void
+    {
+        $this->bump(self::GROUP_CATEGORIES);
+    }
+
+    /** اسلایدر (افزودن، ترتیب، حذف، تاریخ، تعداد نمایش) */
+    public function forgetSlider(): void
+    {
+        $this->bump(self::GROUP_SLIDER);
+    }
+
+    /** خبرهای فوری (فوری شدن، تمدید، پایان، ساعت فوری) */
+    public function forgetBreaking(): void
+    {
+        $this->bump(self::GROUP_BREAKING);
+    }
+
+    /** برچسب‌ها (ویرایش، حذف، ادغام)؛ فهرست خبرهای هر برچسب هم به همین دلیل باید تازه شود */
+    public function forgetTags(): void
+    {
+        $this->bump(self::GROUP_TAGS);
+        $this->bump(self::GROUP_NEWS);
+    }
+
+    /** اخبار؛ با شناسه، نسخه‌ی همان خبر هم عوض می‌شود (صفحه تکی خبر) */
+    public function forgetNews(?int $id = null): void
+    {
+        $this->bump(self::GROUP_NEWS);
+
+        if ($id !== null) {
+            $this->bump(self::GROUP_NEWS.'.'.$id);
+        }
+    }
+
+    /** پاک کردن همه گروه‌های ثابت (مثلاً پس از تغییر بزرگ داده) */
+    public function forgetAll(): void
+    {
+        foreach (self::GROUPS as $group) {
+            $this->bump($group);
+        }
+    }
+
+    /**
+     * پاک کردن کش مربوط به یک تنظیم سایت؛ فقط تنظیم‌هایی که خروجی عمومی را تغییر می‌دهند.
+     * چرا اینجا: تغییر slider_count و breaking_hours از طریق SettingService/Setting می‌گذرد و باید کش را تازه کند.
+     */
+    public function forgetForSetting(string $key): void
+    {
+        match ($key) {
+            'slider_count' => $this->forgetSlider(),
+            'breaking_hours' => $this->forgetBreaking(),
+            default => null,
+        };
+    }
+
+    private function versionKey(string $group): string
+    {
+        return self::PREFIX.'version:'.$group;
+    }
+
+    /** نسخه تازه: توکن تصادفی تا دو تغییر هم‌زمان هرگز یک نسخه نسازند (شمارنده race دارد) */
+    private function bump(string $group): void
+    {
+        Cache::forever($this->versionKey($group), $this->newToken());
+    }
+
+    private function newToken(): string
+    {
+        return Str::lower(Str::random(12));
+    }
+}

@@ -6,6 +6,7 @@ use App\Enums\NewsStatus;
 use App\Enums\NewsType;
 use App\Models\Category;
 use App\Models\Revision;
+use App\Models\Tag;
 use App\Models\User;
 use App\Services\News\RevisionRecorder;
 use App\Support\PersianFormat;
@@ -41,6 +42,7 @@ final class RevisionPresenter
         'is_breaking' => 'خبر فوری',
         'featured_media_id' => 'تصویر اصلی',
         'published_at' => 'تاریخ انتشار',
+        RevisionRecorder::TAGS_KEY => 'برچسب‌ها',
     ];
 
     /**
@@ -107,8 +109,33 @@ final class RevisionPresenter
         return $text;
     }
 
+    /** نام فارسی برچسب‌های ثبت‌شده در نسخه؛ نسخه‌های قدیمی (بدون کلید) «ثبت نشده» نشان داده می‌شوند */
+    private static function tagNames(mixed $ids): string
+    {
+        if (! is_array($ids)) {
+            return 'ثبت نشده';
+        }
+
+        if ($ids === []) {
+            return '—';
+        }
+
+        // یک کوئری برای همه برچسب‌های نسخه
+        $names = Tag::query()->whereKey($ids)->get(['id', 'name'])
+            ->map(fn (Tag $tag): string => $tag->getTranslation('name', 'fa'))
+            ->all();
+
+        $missing = count($ids) - count($names);
+
+        return implode('، ', $names).($missing > 0 ? ' (+'.PersianFormat::number($missing).' برچسب حذف‌شده)' : '');
+    }
+
     private static function scalar(string $field, mixed $value): string
     {
+        if ($field === RevisionRecorder::TAGS_KEY) {
+            return self::tagNames($value);
+        }
+
         if ($value === null || $value === '') {
             return '—';
         }

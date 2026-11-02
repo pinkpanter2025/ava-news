@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Attributes\UsePolicy;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -31,6 +32,7 @@ use Spatie\Translatable\HasTranslations;
  * @property bool $is_breaking
  * @property CarbonInterface|null $breaking_until
  * @property int|null $author_id
+ * @property int $category_id
  * @property int|null $featured_media_id
  * @property CarbonInterface|null $published_at
  * @property int $reading_time
@@ -148,6 +150,45 @@ class News extends Model
             ->logOnly(['title', 'status', 'reject_reason', 'is_breaking', 'breaking_until', 'type', 'category_id', 'author_id', 'featured_media_id', 'published_at'])
             ->logOnlyDirty()
             ->dontLogEmptyChanges();
+    }
+
+    /**
+     * خبرهایی که همین حالا در سایت منتشرشده‌اند (وضعیت منتشرشده و تاریخ انتشار رسیده).
+     *
+     * @param  Builder<News>  $query
+     * @return Builder<News>
+     */
+    public function scopePublished(Builder $query): Builder
+    {
+        return $query
+            ->where($query->qualifyColumn('status'), NewsStatus::Published->value)
+            ->where($query->qualifyColumn('published_at'), '<=', now());
+    }
+
+    /**
+     * خبرهای فوریِ منقضی‌نشده (بدون توجه به وضعیت انتشار)؛ فهرست مدیریت خبر فوری در پنل از همین استفاده می‌کند.
+     * از ایندکس (is_breaking, breaking_until) استفاده می‌کند.
+     *
+     * @param  Builder<News>  $query
+     * @return Builder<News>
+     */
+    public function scopeBreakingUnexpired(Builder $query): Builder
+    {
+        return $query
+            ->where($query->qualifyColumn('is_breaking'), true)
+            ->where($query->qualifyColumn('breaking_until'), '>', now());
+    }
+
+    /**
+     * خبرهای فوریِ قابل نمایش در سایت: فوری منقضی‌نشده و منتشرشده.
+     * چرا scope مرکزی: خبر فوری با گذشتن مهلتش بدون هیچ job یا ذخیره‌ای از سایت محو می‌شود.
+     *
+     * @param  Builder<News>  $query
+     * @return Builder<News>
+     */
+    public function scopeBreakingActive(Builder $query): Builder
+    {
+        return $query->breakingUnexpired()->published();
     }
 
     /**

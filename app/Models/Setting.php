@@ -2,11 +2,17 @@
 
 namespace App\Models;
 
+use App\Services\Cache\SiteCache;
 use App\Services\SettingService;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 
-/** تنظیم سایت (کلید و مقدار) */
+/**
+ * تنظیم سایت (کلید و مقدار)
+ *
+ * @property string $key
+ * @property mixed $value
+ */
 #[Fillable(['key', 'value'])]
 class Setting extends Model
 {
@@ -16,8 +22,15 @@ class Setting extends Model
      */
     protected static function booted(): void
     {
-        static::saved(fn () => SettingService::flush());
-        static::deleted(fn () => SettingService::flush());
+        static::saved(function (Setting $setting): void {
+            SettingService::flush();
+            // تنظیم‌هایی مثل slider_count و breaking_hours خروجی عمومی را عوض می‌کنند؛ کش سایت هم تازه شود
+            app(SiteCache::class)->forgetForSetting($setting->key);
+        });
+        static::deleted(function (Setting $setting): void {
+            SettingService::flush();
+            app(SiteCache::class)->forgetForSetting($setting->key);
+        });
     }
 
     /** تبدیل نوع ستون‌ها */

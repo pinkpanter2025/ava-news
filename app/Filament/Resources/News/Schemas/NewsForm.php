@@ -221,6 +221,14 @@ class NewsForm
                 ->helperText('مدت نمایش به‌عنوان خبر فوری از تنظیم «ساعت خبر فوری» خوانده می‌شود.')
                 // خبرنگار این گزینه را نمی‌بیند و سمت سرور هم نادیده گرفته می‌شود (NewsFormData)
                 ->visible(fn (): bool => self::managesAll()),
+            // فقط دبیر به بالا، فقط در ویرایش خبر منتشرشده‌ی دارای تصویر؛ سمت سرور هم همین قواعد اجبار می‌شود (SliderService)
+            Toggle::make('show_in_slider')
+                ->label('نمایش در اسلایدر')
+                ->helperText(fn (?News $record): string => self::sliderToggleCanBeUsed($record)
+                    ? 'روشن شدن خبر را به انتهای اسلایدر صفحه اصلی اضافه می‌کند؛ خاموش کردن فقط آن را از اسلایدر خارج می‌کند.'
+                    : 'فقط خبر منتشرشده‌ی دارای تصویر اصلی می‌تواند در اسلایدر باشد.')
+                ->visible(fn (?News $record): bool => self::managesAll() && $record?->exists === true)
+                ->disabled(fn (?News $record): bool => ! self::sliderToggleCanBeUsed($record)),
             FileUpload::make('featured_image')
                 ->label('تصویر اصلی')
                 ->helperText('فقط JPG، PNG یا WebP تا ۵ مگابایت. تصویر به WebP تبدیل و در چند اندازه ذخیره می‌شود.')
@@ -290,6 +298,14 @@ class NewsForm
                 ->default(fn () => Filament::auth()->id())
                 ->visible(fn (): bool => self::managesAll()),
         ];
+    }
+
+    /** کلید اسلایدر فقط برای خبر منتشرشده‌ی دارای تصویر اصلی قابل استفاده است */
+    private static function sliderToggleCanBeUsed(?News $record): bool
+    {
+        return $record !== null
+            && $record->status === NewsStatus::Published
+            && $record->featured_media_id !== null;
     }
 
     /** آیا کاربر فعلی پنل دبیر یا بالاتر است؟ */
