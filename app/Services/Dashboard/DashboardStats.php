@@ -1,0 +1,343 @@
+<?php
+
+namespace App\Services\Dashboard;
+
+use App\Enums\CommentStatus;
+use App\Enums\NewsStatus;
+use App\Enums\ServiceHealth;
+use App\Models\AiJob;
+use App\Models\AiProvider;
+use App\Models\Comment;
+use App\Models\News;
+use App\Models\PriceSource;
+use App\Models\RssFeed;
+use App\Models\VisitDailyStat;
+use App\Support\PersianFormat;
+use Carbon\CarbonImmutable;
+use Closure;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
+use Spatie\Backup\BackupDestination\BackupDestination;
+use Spatie\Backup\Tasks\Monitor\HealthChecks\MaximumAgeInDays;
+use Throwable;
+
+/**
+ * آمار داشبورد پنل با کش کوتاه‌مدت.
+ * چرا یک سرویس مرکزی: ویجت‌ها فقط نمایش می‌دهند، کوئری و کش یک جا می‌ماند و جدا از Filament تست می‌شود.
+ * همه روزها به وقت app timezone (Asia/Tehran) حساب می‌شوند، نه UTC.
+ *
+ * @phpstan-type ServiceItem array{key: string, label: string, health: ServiceHealth, summary: string, details: list<string>}
+ */
+class DashboardStats
+{
+    /** عمر کش نتیجه کوئری‌ها (ثانیه) */
+    public const CACHE_TTL = 300;
+
+    /** تعداد روزهای نمودار بازدید (شامل امروز) */
+    public const CHART_DAYS = 7;
+
+    /** تعداد ردیف جدول‌های کوتاه */
+    public const TABLE_ROWS = 5;
+
+    /** سقف روزانه پیش‌فرض هزینه هوش مصنوعی (دلار) اگر تنظیم نشده باشد */
+    private const DEFAULT_AI_BUDGET = 1.0;
+
+    /** حداکثر طول خلاصه خطا در کارت وضعیت */
+    private const ERROR_SUMMARY_LENGTH = 120;
+
+    /** حداکثر تعداد خطاهایی که نام‌شان فهرست می‌شود */
+    private const MAX_LISTED_ERRORS = 5;
+
+    /**
+     * کارت‌های آمار عمومی
+     *
+     * @return array{visits_today: int, published_today: int, pending_news: int}
+     */
+    public function overview(DashboardAudience $audience): array
+    {
+        return $this->remember('overview', $audience->cacheScope(), function () use ($audience): array {
+            $todayStart = CarbonImmutable::now()->startOfDay();
+
+            $news = fn (): Builder => News::query()
+                ->when($audience->authorId() !== null, fn (Builder $query) => $query->where('author_id', $audience->authorId()));
+
+            return [
+                'visits_today' => (int) $this->visitsQuery($audience)->where('date', $todayStart->toDateString())->sum('views'),
+                'published_today' => $news()
+                    ->where('status', NewsStatus::Published)
+                    ->whereBetween('published_at', [$todayStart, $todayStart->endOfDay()])
+                    ->count(),
+                'pending_news' => $news()->where('status', NewsStatus::Pending)->count(),
+            ];
+        });
+    }
+
+    /**
+     * هزینه هوش مصنوعی امروز نسبت به سقف روزانه (دلار)
+     *
+     * @return array{spent: float, budget: float, is_over_budget: bool}
+     */
+    public function aiCost(): array
+    {
+        return $this->remember('ai-cost', 'all', function (): array {
+            $todayStart = CarbonImmutable::now()->startOfDay();
+            $spent = (float) AiJob::query()
+                ->whereBetween('created_at', [$todayStart, $todayStart->endOfDay()])
+                ->sum('cost');
+
+            $configured = setting('ai_daily_budget_usd', self::DEFAULT_AI_BUDGET);
+            $budget = is_numeric($configured) ? (float) $configured : self::DEFAULT_AI_BUDGET;
+
+            return ['spent' => $spent, 'budget' => $budget, 'is_over_budget' => $spent > $budget];
+        });
+    }
+
+    /**
+     * بازدید روزانه ۷ روز اخیر؛ روز بدون داده صفر است.
+     *
+     * @return array{labels: list<string>, data: list<int>}
+     */
+    public function visitsChart(DashboardAudience $audience): array
+    {
+        return $this->remember('visits-chart', $audience->cacheScope(), function () use ($audience): array {
+            $firstDay = CarbonImmutable::now()->startOfDay()->subDays(self::CHART_DAYS - 1);
+
+            /** @var array<string, int|string> $totals */
+            $totals = $this->visitsQuery($audience)
+                ->toBase()
+                ->where('date', '>=', $firstDay->toDateString())
+                ->groupBy('date')
+                ->selectRaw('date, SUM(views) as total')
+                ->pluck('total', 'date')
+                ->all();
+
+            $labels = [];
+            $data = [];
+            for ($offset = 0; $offset < self::CHART_DAYS; $offset++) {
+                $day = $firstDay->addDays($offset);
+                $labels[] = PersianFormat::weekdayLabel($day);
+                $data[] = (int) ($totals[$day->toDateString()] ?? 0);
+            }
+
+            return ['labels' => $labels, 'data' => $data];
+        });
+    }
+
+    /**
+     * شناسه ۵ خبر آخر منتظر تأیید (فقط شناسه کش می‌شود؛ جدول با eager load رکوردها را می‌خواند)
+     *
+     * @return list<int>
+     */
+    public function pendingNewsIds(DashboardAudience $audience): array
+    {
+        return $this->remember('pending-news', $audience->cacheScope(), fn (): array => $this->ids(News::query()
+            ->where('status', NewsStatus::Pending)
+            ->when($audience->authorId() !== null, fn (Builder $query) => $query->where('author_id', $audience->authorId()))
+            ->latest()
+            ->limit(self::TABLE_ROWS)
+            ->pluck('id')->all()));
+    }
+
+    /**
+     * شناسه ۵ نظر آخر منتظر تأیید
+     *
+     * @return list<int>
+     */
+    public function pendingCommentIds(): array
+    {
+        return $this->remember('pending-comments', 'all', fn (): array => $this->ids(Comment::query()
+            ->where('status', CommentStatus::Pending)
+            ->latest()
+            ->limit(self::TABLE_ROWS)
+            ->pluck('id')->all()));
+    }
+
+    /**
+     * وضعیت سرویس‌ها (محرمانه؛ فقط برای سردبیر و مدیر کل)
+     *
+     * @return list<ServiceItem>
+     */
+    public function servicesStatus(): array
+    {
+        return $this->remember('services', 'all', fn (): array => [
+            $this->rssStatus(),
+            $this->aiProviderStatus(),
+            $this->priceSourcesStatus(),
+            $this->backupStatus(),
+        ]);
+    }
+
+    /**
+     * کوئری آمار بازدید؛ برای خبرنگار فقط خبرهای خودش.
+     * چرا فقط News: ردیابی بازدید چندریخت است و سهم خبرنگار فقط از بازدید خبرهای او معنا دارد.
+     *
+     * @return Builder<VisitDailyStat>
+     */
+    private function visitsQuery(DashboardAudience $audience): Builder
+    {
+        return VisitDailyStat::query()->when($audience->authorId() !== null, fn (Builder $query) => $query
+            ->where('visitable_type', (new News)->getMorphClass())
+            ->whereIn('visitable_id', News::query()->where('author_id', $audience->authorId())->select('id')));
+    }
+
+    /** @return ServiceItem */
+    private function rssStatus(): array
+    {
+        $active = RssFeed::query()->where('is_active', true)->count();
+        $failing = fn (): Builder => RssFeed::query()
+            ->where('is_active', true)
+            ->whereNotNull('last_error')
+            ->where('last_error', '!=', '');
+        $failingCount = $failing()->count();
+
+        // LEFT(): متن خطا ممکن است خیلی بلند باشد؛ فقط ابتدای آن خوانده می‌شود
+        $details = $failing()
+            ->selectRaw('id, title, LEFT(last_error, ?) as last_error', [self::ERROR_SUMMARY_LENGTH * 2])
+            ->orderBy('id')
+            ->limit(self::MAX_LISTED_ERRORS)
+            ->get()
+            ->map(fn (RssFeed $feed): string => $feed->title.': '.$this->shorten((string) $feed->last_error))
+            ->all();
+        $details = array_values($details);
+
+        $health = match (true) {
+            $active === 0 => ServiceHealth::Warning,
+            $failingCount === 0 => ServiceHealth::Healthy,
+            $failingCount >= $active => ServiceHealth::Error,
+            default => ServiceHealth::Warning,
+        };
+
+        $summary = $active === 0
+            ? 'فید فعالی ثبت نشده'
+            : PersianFormat::number($active).' فید فعال، '.PersianFormat::number($failingCount).' فید دارای خطا';
+
+        return $this->item('rss', 'فیدهای RSS', $health, $summary, $details);
+    }
+
+    /** @return ServiceItem */
+    private function aiProviderStatus(): array
+    {
+        // فقط نام خوانده می‌شود؛ api_key عمداً هرگز select نمی‌شود
+        $name = AiProvider::query()->where('is_default', true)->where('is_active', true)->value('name');
+
+        return $name === null
+            ? $this->item('ai', 'هوش مصنوعی', ServiceHealth::Error, 'ارائه‌دهنده پیش‌فرض فعال وجود ندارد')
+            : $this->item('ai', 'هوش مصنوعی', ServiceHealth::Healthy, 'ارائه‌دهنده پیش‌فرض: '.$name);
+    }
+
+    /** @return ServiceItem */
+    private function priceSourcesStatus(): array
+    {
+        $failing = fn (): Builder => PriceSource::query()
+            ->where('is_active', true)
+            ->whereNotNull('last_error')
+            ->where('last_error', '!=', '');
+        $failingCount = $failing()->count();
+
+        $details = $failing()
+            ->selectRaw('id, name, LEFT(last_error, ?) as last_error', [self::ERROR_SUMMARY_LENGTH * 2])
+            ->orderBy('id')
+            ->limit(self::MAX_LISTED_ERRORS)
+            ->get()
+            ->map(fn (PriceSource $source): string => $source->name.': '.$this->shorten((string) $source->last_error))
+            ->all();
+        $details = array_values($details);
+
+        return $failingCount === 0
+            ? $this->item('price', 'منابع قیمت', ServiceHealth::Healthy, 'منبع دارای خطا نداریم')
+            : $this->item('price', 'منابع قیمت', ServiceHealth::Warning, PersianFormat::number($failingCount).' منبع دارای خطا', $details);
+    }
+
+    /**
+     * آخرین بکاپ از API خود spatie/laravel-backup (بدون جدول جدید).
+     * هر خطای دیسک یا تنظیمات نباید داشبورد را خراب کند، پس به وضعیت «خطا» تبدیل می‌شود.
+     *
+     * @return ServiceItem
+     */
+    private function backupStatus(): array
+    {
+        try {
+            /** @var array{name?: string, disks?: list<string>, health_checks?: array<class-string, int>} $monitor */
+            $monitor = config('backup.monitor_backups.0', []);
+            $newest = null;
+            $unreachableDisks = 0;
+
+            foreach ($monitor['disks'] ?? [] as $disk) {
+                $destination = BackupDestination::create($disk, (string) ($monitor['name'] ?? config('app.name')));
+
+                if (! $destination->isReachable()) {
+                    $unreachableDisks++;
+
+                    continue;
+                }
+
+                $date = $destination->newestBackup()?->date();
+                if ($date !== null && ($newest === null || $date->gt($newest))) {
+                    $newest = $date;
+                }
+            }
+
+            if ($newest === null) {
+                return $unreachableDisks > 0
+                    ? $this->item('backup', 'آخرین بکاپ', ServiceHealth::Error, 'دیسک بکاپ در دسترس نیست')
+                    : $this->item('backup', 'آخرین بکاپ', ServiceHealth::Warning, 'بکاپی ثبت نشده');
+            }
+
+            // سقف سن مجاز همان تنظیم مانیتور بکاپ است؛ بیش از سه برابر آن یعنی خطا
+            $maxAgeDays = max(1, (int) ($monitor['health_checks'][MaximumAgeInDays::class] ?? 1));
+            $ageDays = abs($newest->diffInDays(CarbonImmutable::now()));
+            $health = match (true) {
+                $ageDays > $maxAgeDays * 3 => ServiceHealth::Error,
+                $ageDays > $maxAgeDays => ServiceHealth::Warning,
+                default => ServiceHealth::Healthy,
+            };
+
+            return $this->item('backup', 'آخرین بکاپ', $health, PersianFormat::ago($newest).' ('.PersianFormat::dateTime($newest).')');
+        } catch (Throwable $exception) {
+            Log::warning('Dashboard backup status check failed: '.$exception->getMessage());
+
+            return $this->item('backup', 'آخرین بکاپ', ServiceHealth::Error, 'خواندن وضعیت بکاپ ممکن نیست');
+        }
+    }
+
+    /**
+     * @param  list<string>  $details
+     * @return ServiceItem
+     */
+    private function item(string $key, string $label, ServiceHealth $health, string $summary, array $details = []): array
+    {
+        return ['key' => $key, 'label' => $label, 'health' => $health, 'summary' => $summary, 'details' => $details];
+    }
+
+    /**
+     * تبدیل نتیجه pluck شناسه به فهرست عدد صحیح
+     *
+     * @param  array<array-key, mixed>  $ids
+     * @return list<int>
+     */
+    private function ids(array $ids): array
+    {
+        return array_values(array_map(fn (mixed $id): int => (int) $id, $ids));
+    }
+
+    /** خطا را تک‌خطی و کوتاه می‌کند؛ escape در Blade انجام می‌شود */
+    private function shorten(string $error): string
+    {
+        return Str::limit((string) preg_replace('/\s+/u', ' ', trim($error)), self::ERROR_SUMMARY_LENGTH);
+    }
+
+    /**
+     * کش ۵ دقیقه‌ای با کلید شامل محدوده (کل یا شناسه نویسنده)
+     *
+     * @template TValue
+     *
+     * @param  Closure(): TValue  $callback
+     * @return TValue
+     */
+    private function remember(string $name, string $scope, Closure $callback): mixed
+    {
+        return Cache::remember("ava:dashboard:{$name}:{$scope}", self::CACHE_TTL, $callback);
+    }
+}
