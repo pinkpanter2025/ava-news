@@ -31,6 +31,8 @@
         <env name="DB_USERNAME" value="root" force="true"/>
         <env name="DB_PASSWORD" value="" force="true"/>
         <env name="DB_URL" value="" force="true"/>
+        <!-- مسیر جدای تستی برای پنل؛ مقدار واقعی .env نباید در تست‌ها لازم یا دیده شود -->
+        <env name="ADMIN_PATH" value="test-panel-x7k2m9q4" force="true"/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>

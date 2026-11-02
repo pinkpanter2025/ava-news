@@ -71,6 +71,9 @@ export default defineConfig({
             'composer.json',
             'resources/js/components/ui/*',
             'resources/views/mail/*',
+            // فایل‌های آماده Filament و افزونه‌هایش که filament:upgrade منتشر می‌کند؛ کد ما نیستند
+            'public/js/**',
+            'public/css/**',
         ],
         sortTailwindcss: {
             functions: ['clsx', 'cn', 'cva'],

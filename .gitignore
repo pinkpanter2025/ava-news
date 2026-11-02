@@ -2,8 +2,12 @@
 /bootstrap/ssr
 /node_modules
 /public/build
+/public/css/filament
 /public/fonts-manifest.dev.json
+/public/fonts/filament
 /public/hot
+/public/js/filament
+/public/js/ariaieboy
 /public/storage
 /storage/*.key
 /storage/pail

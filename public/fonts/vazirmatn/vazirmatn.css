@@ -1,0 +1,12 @@
+/*
+ * فونت وزیرمتن (نسخه متغیر، همه وزن‌ها در یک فایل) از بسته رسمی npm «vazirmatn» نسخه 33.0.3.
+ * روی سرور خود پروژه میزبانی می‌شود تا هیچ درخواستی به سرویس فونت بیرونی (گوگل/CDN) نرود.
+ * مجوز: SIL Open Font License (فایل OFL.txt در همین پوشه).
+ */
+@font-face {
+    font-family: 'Vazirmatn';
+    src: url('Vazirmatn-Variable.woff2') format('woff2');
+    font-weight: 100 900;
+    font-style: normal;
+    font-display: swap;
+}
