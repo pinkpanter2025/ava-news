@@ -1,0 +1,100 @@
+<?php
+
+namespace App\Services\Captcha;
+
+use Illuminate\Contracts\Session\Session;
+
+/**
+ * کپچای عددی یک‌بارمصرف.
+ *
+ * چرا این طراحی:
+ * - فقط HMAC کد در session ذخیره می‌شود، نه خود کد؛ اگر داده session (مثلاً جدول sessions) لو برود، کد خوانا نیست.
+ *   HMAC با کلید برنامه است، نه hash ساده، چون فضای کد ۵ رقمی کوچک است و hash ساده با امتحان ۱۰۰ هزار حالت برگشت‌پذیر بود.
+ * - هر بررسی (درست یا غلط) کد را باطل می‌کند تا یک کد برای چند حدس رمز استفاده نشود.
+ * - مقایسه با hash_equals تا زمان پاسخ، اطلاعاتی درباره کد لو ندهد.
+ */
+class CaptchaService
+{
+    /** کلید session؛ هر بار ساخت تصویر جدید، کد قبلی را جایگزین می‌کند */
+    private const SESSION_KEY = 'captcha.admin_login';
+
+    public function __construct(private readonly Session $session) {}
+
+    public function isEnabled(): bool
+    {
+        return (bool) config('captcha.enabled');
+    }
+
+    /**
+     * ساخت کد تازه و ذخیره HMAC آن؛ کد خام فقط برای کشیدن تصویر برگردانده می‌شود.
+     * تست‌ها هم کد را از همین متد می‌گیرند تا همان مسیر واقعی (ذخیره، انقضا، یک‌بارمصرفی) آزموده شود.
+     */
+    public function generate(): string
+    {
+        $code = $this->randomDigits((int) config('captcha.length', 5));
+
+        $this->session->put(self::SESSION_KEY, [
+            'hash' => $this->hash($code),
+            'expires_at' => now()->addSeconds((int) config('captcha.ttl_seconds', 300))->getTimestamp(),
+        ]);
+
+        return $code;
+    }
+
+    /** بررسی کد واردشده؛ کد ذخیره‌شده در هر حالت حذف می‌شود (یک‌بارمصرف) */
+    public function verify(?string $input): bool
+    {
+        $stored = $this->session->pull(self::SESSION_KEY);
+
+        if (! is_array($stored) || ! is_string($stored['hash'] ?? null) || ! is_int($stored['expires_at'] ?? null)) {
+            return false;
+        }
+
+        if (now()->getTimestamp() > $stored['expires_at']) {
+            return false;
+        }
+
+        $normalized = $this->normalizeInput((string) $input);
+
+        return $normalized !== '' && hash_equals($stored['hash'], $this->hash($normalized));
+    }
+
+    /** باطل کردن کد فعلی بدون بررسی (مثلاً وقتی تلاش ورود پیش از رسیدن به بررسی کپچا متوقف شد) */
+    public function forget(): void
+    {
+        $this->session->forget(self::SESSION_KEY);
+    }
+
+    /** random_int امن رمزنگاری است؛ mt_rand قابل پیش‌بینی است و برای کپچا مناسب نیست */
+    private function randomDigits(int $length): string
+    {
+        $code = '';
+
+        for ($i = 0; $i < $length; $i++) {
+            $code .= (string) random_int(0, 9);
+        }
+
+        return $code;
+    }
+
+    /**
+     * کاربر با صفحه‌کلید فارسی معمولاً رقم فارسی (۱۲۳) یا عربی (١٢٣) تایپ می‌کند؛ هر دو به رقم لاتین تبدیل می‌شوند.
+     * فاصله‌ها هم حذف می‌شوند تا خطای تایپی بی‌اهمیت، ورود را رد نکند.
+     */
+    private function normalizeInput(string $input): string
+    {
+        $latin = strtr($input, [
+            '۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4',
+            '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9',
+            '٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4',
+            '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9',
+        ]);
+
+        return (string) preg_replace('/\s+/u', '', $latin);
+    }
+
+    private function hash(string $code): string
+    {
+        return hash_hmac('sha256', $code, (string) config('app.key'));
+    }
+}

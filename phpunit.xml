@@ -35,6 +35,8 @@
         <env name="ADMIN_PATH" value="test-panel-x7k2m9q4" force="true"/>
         <!-- پیش‌فرض تست‌ها: ورود دومرحله‌ای روشن؛ حالت خاموش در خود تست‌ها با config بررسی می‌شود -->
         <env name="ADMIN_2FA_REQUIRED" value="true" force="true"/>
+        <!-- کپچای ورود پنل در تست‌های عمومی خاموش است؛ تست‌های کپچا خودشان با config روشنش می‌کنند -->
+        <env name="CAPTCHA_ENABLED" value="false" force="true"/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>

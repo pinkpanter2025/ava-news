@@ -23,16 +23,16 @@ class AdminLoginTest extends TestCase
         $this->setUpAdminPanel();
     }
 
-    /** مرحله اول ورود: ایمیل و رمز */
-    private function submitPassword(User $user, string $password = 'password'): Testable
+    /** مرحله اول ورود: ایمیل (یا شناسه دلخواه) و رمز */
+    private function submitPassword(User $user, string $password = 'password', ?string $login = null): Testable
     {
         return Livewire::test(Login::class)
-            ->set('data.email', $user->email)
+            ->set('data.login', $login ?? $user->email)
             ->set('data.password', $password)
             ->call('authenticate');
     }
 
-    public function test_staff_logs_in_with_password_and_valid_totp_code(): void
+    public function test_staff_logs_in_with_email_password_and_valid_totp_code(): void
     {
         $editor = $this->makePanelUser('editor');
 
@@ -49,6 +49,65 @@ class AdminLoginTest extends TestCase
             ->assertRedirect($this->dashboardUrl());
 
         $this->assertAuthenticatedAs($editor, 'admin');
+    }
+
+    public function test_staff_logs_in_with_username_case_insensitively_and_valid_totp_code(): void
+    {
+        $editor = $this->makePanelUser('editor', username: 'ava.editor');
+
+        // بزرگی و کوچکی حروف مهم نیست، چون نام کاربری با حروف کوچک ذخیره و جست‌وجو می‌شود
+        $component = $this->submitPassword($editor, login: 'Ava.Editor')->assertHasNoErrors();
+        $this->assertGuest('admin');
+
+        $component
+            ->set('data.multiFactor.app.code', $this->currentTotpCode($editor))
+            ->call('authenticate')
+            ->assertHasNoErrors()
+            ->assertRedirect($this->dashboardUrl());
+
+        $this->assertAuthenticatedAs($editor, 'admin');
+    }
+
+    public function test_failure_message_is_identical_for_existing_and_unknown_accounts(): void
+    {
+        $editor = $this->makePanelUser('editor', username: 'known_editor');
+        $member = $this->makePanelUser('member');
+        $inactive = $this->makePanelUser('editor', active: false);
+
+        $attempts = [
+            [$editor, 'wrong-password', $editor->email],        // ایمیل موجود، رمز غلط
+            [$editor, 'wrong-password', 'known_editor'],        // نام کاربری موجود، رمز غلط
+            [$editor, 'password', 'nobody@example.com'],        // ایمیل ناموجود
+            [$editor, 'password', 'unknown_user'],              // نام کاربری ناموجود
+            [$member, 'password', null],                        // عضو عادی با رمز درست
+        ];
+
+        foreach ($attempts as [$user, $password, $login]) {
+            $this->assertSame(
+                [__('filament-panels::auth/pages/login.messages.failed')],
+                $this->submitPassword($user, $password, $login)->errors()->get('data.login'),
+            );
+        }
+
+        // حساب غیرفعال در دقیقه بعد (محدودیت ۵ تلاش در دقیقه برای هر IP است)
+        $this->travel(61)->seconds();
+        $this->assertSame(
+            [__('filament-panels::auth/pages/login.messages.failed')],
+            $this->submitPassword($inactive)->errors()->get('data.login'),
+        );
+    }
+
+    public function test_failed_login_with_username_logs_the_username_but_never_the_password(): void
+    {
+        $editor = $this->makePanelUser('editor', username: 'log_editor');
+
+        $this->submitPassword($editor, 'wrong-secret-value', 'log_editor');
+
+        $activity = Activity::query()->where('event', 'login_failed')->sole();
+
+        $this->assertSame('log_editor', $activity->properties['username']);
+        $this->assertSame($editor->id, $activity->subject_id);
+        $this->assertStringNotContainsString('wrong-secret-value', (string) json_encode($activity->getAttributes()));
     }
 
     public function test_staff_logs_in_with_password_only_when_two_factor_is_disabled(): void
@@ -72,7 +131,7 @@ class AdminLoginTest extends TestCase
         $editor = $this->makePanelUser('editor', withTwoFactor: false);
 
         for ($attempt = 1; $attempt <= 5; $attempt++) {
-            $this->submitPassword($editor, 'wrong-password')->assertHasErrors(['data.email']);
+            $this->submitPassword($editor, 'wrong-password')->assertHasErrors(['data.login']);
         }
 
         $this->submitPassword($editor)->assertNotified();
@@ -100,7 +159,7 @@ class AdminLoginTest extends TestCase
     public function test_member_and_inactive_staff_cannot_log_in_even_with_correct_password(): void
     {
         foreach ([$this->makePanelUser('member'), $this->makePanelUser('editor', active: false)] as $user) {
-            $this->submitPassword($user)->assertHasErrors(['data.email']);
+            $this->submitPassword($user)->assertHasErrors(['data.login']);
         }
 
         $this->assertGuest('admin');
@@ -116,7 +175,7 @@ class AdminLoginTest extends TestCase
         $editor = $this->makePanelUser('editor');
 
         for ($attempt = 1; $attempt <= 5; $attempt++) {
-            $this->submitPassword($editor, 'wrong-password')->assertHasErrors(['data.email']);
+            $this->submitPassword($editor, 'wrong-password')->assertHasErrors(['data.login']);
         }
 
         // تلاش ششم حتی با رمز درست رد می‌شود (به مرحله کد دومرحله‌ای هم نمی‌رسد)
@@ -163,10 +222,10 @@ class AdminLoginTest extends TestCase
     public function test_failed_login_with_unknown_email_is_logged(): void
     {
         Livewire::test(Login::class)
-            ->set('data.email', 'nobody@example.com')
+            ->set('data.login', 'nobody@example.com')
             ->set('data.password', 'whatever')
             ->call('authenticate')
-            ->assertHasErrors(['data.email']);
+            ->assertHasErrors(['data.login']);
 
         $this->assertDatabaseHas('activity_log', [
             'log_name' => LogAuthenticationActivity::LOG_NAME,

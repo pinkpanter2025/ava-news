@@ -12,10 +12,13 @@ use Filament\Panel;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Unique;
 use Laravel\Fortify\Contracts\PasskeyUser;
 use Laravel\Fortify\PasskeyAuthenticatable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
@@ -24,6 +27,7 @@ use Spatie\Permission\Traits\HasRoles;
 /**
  * @property int $id
  * @property string $name
+ * @property string|null $username
  * @property string $email
  * @property Carbon|null $email_verified_at
  * @property string $password
@@ -38,7 +42,7 @@ use Spatie\Permission\Traits\HasRoles;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['name', 'email', 'password', 'avatar', 'is_active'])]
+#[Fillable(['name', 'username', 'email', 'password', 'avatar', 'is_active'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
 class User extends Authenticatable implements FilamentUser, HasAppAuthentication, HasAppAuthenticationRecovery, MustVerifyEmail, PasskeyUser
 {
@@ -46,6 +50,49 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
     // HasRoles: نقش‌ها و دسترسی‌های پنل مدیریت (spatie/laravel-permission)
     // InteractsWithAppAuthentication*: ۲FA پنل؛ secret و کدهای بازیابی با cast رمزنگاری‌شده ذخیره و در خروجی JSON پنهان می‌شوند
     use HasFactory, HasRoles, InteractsWithAppAuthentication, InteractsWithAppAuthenticationRecovery, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
+
+    /**
+     * قالب مجاز نام کاربری: فقط حروف لاتین، رقم، نقطه و زیرخط.
+     * بدون @ تا فرم ورود بتواند ایمیل و نام کاربری را با وجود @ از هم تشخیص دهد.
+     */
+    public const USERNAME_PATTERN = '/^[A-Za-z0-9._]{3,30}$/';
+
+    /**
+     * قاعده مشترک اعتبارسنجی نام کاربری؛ هر جا نام کاربری گرفته می‌شود (دستورها، فرم‌های آینده) همین استفاده شود.
+     * مقدار ورودی باید قبلاً با normalizeUsername یکسان‌سازی شده باشد تا یکتایی روی همان چیزی بررسی شود که ذخیره می‌شود.
+     *
+     * @return array<int, string|Unique>
+     */
+    public static function usernameRules(?int $ignoreUserId = null): array
+    {
+        return [
+            'required',
+            'string',
+            'regex:'.self::USERNAME_PATTERN,
+            Rule::unique(self::class, 'username')->ignore($ignoreUserId),
+        ];
+    }
+
+    /**
+     * نام کاربری همیشه با حروف کوچک ذخیره و جست‌وجو می‌شود تا admin و Admin دو حساب جدا نشوند
+     * و ورود به بزرگی و کوچکی حروف حساس نباشد (مستقل از collation دیتابیس).
+     */
+    public static function normalizeUsername(string $username): string
+    {
+        return strtolower(trim($username));
+    }
+
+    /**
+     * یکسان‌سازی هنگام ذخیره، تا حتی اگر جایی normalizeUsername فراموش شد، داده ناهمگون ذخیره نشود.
+     *
+     * @return Attribute<never, string|null>
+     */
+    protected function username(): Attribute
+    {
+        return Attribute::make(
+            set: fn (?string $value): ?string => $value === null ? null : self::normalizeUsername($value),
+        );
+    }
 
     /**
      * همان پیش‌فرض ستون دیتابیس؛ بدون این، شیء تازه‌ساخته‌شده is_active=null دارد

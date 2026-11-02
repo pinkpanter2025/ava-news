@@ -18,9 +18,9 @@ trait InteractsWithAdminPanel
         Filament::setCurrentPanel('admin');
     }
 
-    protected function makePanelUser(string $role, bool $active = true, bool $withTwoFactor = true): User
+    protected function makePanelUser(string $role, bool $active = true, bool $withTwoFactor = true, ?string $username = null): User
     {
-        $user = User::factory()->create(['is_active' => $active]);
+        $user = User::factory()->create(['is_active' => $active, 'username' => $username]);
         $user->assignRole($role);
 
         if ($withTwoFactor) {

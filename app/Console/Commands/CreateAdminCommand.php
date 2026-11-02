@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Console\Concerns\ValidatesUsername;
 use App\Models\User;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Validator;
@@ -13,13 +14,15 @@ use function Laravel\Prompts\text;
 /** ساخت مدیر کل از ترمینال (رمز هرگز در تاریخچه یا کد ذخیره نمی‌شود) */
 class CreateAdminCommand extends Command
 {
+    use ValidatesUsername;
+
     private const ROLE = 'super_admin';
 
     private const MIN_PASSWORD_LENGTH = 12;
 
     protected $signature = 'ava:create-admin';
 
-    protected $description = 'Create a super admin user (name, email and password are asked in the terminal)';
+    protected $description = 'Create a super admin user (name, username, email and password are asked in the terminal)';
 
     public function handle(): int
     {
@@ -34,6 +37,13 @@ class CreateAdminCommand extends Command
             label: 'Name',
             required: true,
             validate: fn (string $value) => mb_strlen($value) > 255 ? 'The name must not be longer than 255 characters.' : null,
+        );
+
+        $username = text(
+            label: 'Username',
+            hint: 'Used to log in to the admin panel instead of the email (3-30 characters: a-z, 0-9, . and _).',
+            required: true,
+            validate: fn (string $value) => $this->usernameError($value),
         );
 
         $email = text(
@@ -59,6 +69,7 @@ class CreateAdminCommand extends Command
         // cast مدل رمز را hash می‌کند؛ ایمیل تأییدشده فرض می‌شود چون مدیر از سرور ساخته می‌شود
         $user = new User([
             'name' => $name,
+            'username' => $username, // مدل آن را به حروف کوچک یکسان می‌کند
             'email' => $email,
             'password' => $plainPassword,
             'is_active' => true,
@@ -66,7 +77,7 @@ class CreateAdminCommand extends Command
         $user->forceFill(['email_verified_at' => now()])->save();
         $user->assignRole(self::ROLE);
 
-        $this->info("Super admin created with email {$email}.");
+        $this->info("Super admin created with email {$email} and username {$user->username}.");
 
         return self::SUCCESS;
     }
