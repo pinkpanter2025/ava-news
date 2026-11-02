@@ -2,15 +2,21 @@
 
 namespace App\Providers\Filament;
 
+use App\Enums\NewsStatus;
 use App\Filament\Pages\Auth\Login;
+use App\Filament\Resources\News\NewsResource;
+use App\Filament\Resources\PendingNews\PendingNewsResource;
 use App\Http\Controllers\Admin\CaptchaImageController;
 use App\Http\Middleware\Admin\AuthenticateAdmin;
 use App\Http\Middleware\Admin\EnsureAdminTwoFactorIsEnabled;
 use App\Http\Middleware\Admin\LogoutIdleAdmin;
 use App\Http\Middleware\Admin\SetAdminLocale;
+use App\Models\User;
+use App\Support\Admin\DashboardLinks;
 use App\Support\AdminPanelPath;
 use Filament\Auth\MultiFactor\App\AppAuthentication;
 use Filament\Enums\ThemeMode;
+use Filament\Facades\Filament;
 use Filament\FontProviders\LocalFontProvider;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -76,6 +82,24 @@ class AdminPanelProvider extends PanelProvider
         RateLimiter::for(self::CAPTCHA_RATE_LIMITER, fn (Request $request): Limit => Limit::perMinute(
             (int) config('captcha.image_requests_per_minute', 30),
         )->by((string) $request->ip()));
+
+        // کارت «منتظر تأیید» داشبورد: دبیر به بالا به صف تأیید می‌روند و خبرنگار (که صف ندارد) به فهرست
+        // خبرهای خودش با فیلتر «منتظر تأیید». Closure است تا آدرس برای هر کاربر در لحظه نمایش ساخته شود.
+        DashboardLinks::registerPendingNewsUrl(function (): ?string {
+            $user = Filament::auth()->user();
+
+            if (! $user instanceof User) {
+                return null;
+            }
+
+            if (PendingNewsResource::canAccess()) {
+                return PendingNewsResource::getUrl();
+            }
+
+            return NewsResource::canViewAny()
+                ? NewsResource::getUrl('index', ['filters' => ['status' => ['value' => NewsStatus::Pending->value]]])
+                : null;
+        });
 
         // ورود تازه به پنل، شمارنده بی‌فعالیتی را از نو شروع کند (نه از مقدار قدیمی همان session)
         Event::listen(LoginEvent::class, function (LoginEvent $event): void {

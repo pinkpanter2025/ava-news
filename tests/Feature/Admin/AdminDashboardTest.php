@@ -6,6 +6,9 @@ use App\Enums\AiJobType;
 use App\Enums\CommentStatus;
 use App\Enums\NewsStatus;
 use App\Enums\ServiceHealth;
+use App\Filament\Resources\News\NewsResource;
+use App\Filament\Resources\News\Pages\ListNews;
+use App\Filament\Resources\PendingNews\PendingNewsResource;
 use App\Filament\Widgets\DashboardStatsOverview;
 use App\Filament\Widgets\PendingCommentsTableWidget;
 use App\Filament\Widgets\PendingNewsTableWidget;
@@ -23,12 +26,15 @@ use App\Models\VisitDailyStat;
 use App\Services\Dashboard\DashboardAudience;
 use App\Services\Dashboard\DashboardStats;
 use App\Services\SettingService;
+use App\Support\Admin\DashboardLinks;
 use App\Support\PersianFormat;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Spatie\Backup\Tasks\Monitor\HealthChecks\MaximumAgeInDays;
 use Tests\TestCase;
 
 /** تست داشبورد پنل: دسترسی هر نقش، آمار خبرنگار، کش ۵ دقیقه‌ای، وضعیت سرویس‌ها و امنیت خروجی */
@@ -107,6 +113,31 @@ class AdminDashboardTest extends TestCase
 
             $this->assertTrue(ServicesStatusWidget::canView());
         }
+    }
+
+    public function test_pending_card_links_to_approval_queue_for_editor_and_to_own_filtered_list_for_reporter(): void
+    {
+        $editor = $this->makePanelUser('editor');
+        $this->actingAs($editor, 'admin');
+        $this->assertSame(PendingNewsResource::getUrl(), DashboardLinks::pendingNews());
+        Livewire::test(DashboardStatsOverview::class)->assertSeeHtml('href="'.PendingNewsResource::getUrl().'"');
+
+        // خبرنگار صف تأیید ندارد؛ لینکش فهرست اخبار با فیلتر «منتظر تأیید» است
+        $reporter = $this->makePanelUser('reporter');
+        $this->actingAs($reporter, 'admin');
+        $reporterUrl = (string) DashboardLinks::pendingNews();
+        $this->assertStringStartsWith(NewsResource::getUrl(), $reporterUrl);
+        $this->assertStringContainsString('pending', $reporterUrl);
+        $this->assertStringNotContainsString('pending-news', $reporterUrl);
+
+        // صفحه لینک‌شده واقعاً باز می‌شود و فقط خبرهای منتظر تأیید خود خبرنگار را نشان می‌دهد
+        $mine = $this->makeNews($reporter, NewsStatus::Pending);
+        $draft = $this->makeNews($reporter, NewsStatus::Draft);
+        $this->get($reporterUrl)->assertOk();
+        Livewire::withQueryParams(['filters' => ['status' => ['value' => 'pending']]])
+            ->test(ListNews::class)
+            ->assertCanSeeTableRecords([$mine])
+            ->assertCanNotSeeTableRecords([$draft]);
     }
 
     public function test_comments_table_is_hidden_for_reporter_and_shown_for_editor(): void
@@ -314,6 +345,63 @@ class AdminDashboardTest extends TestCase
         $backup = collect(app(DashboardStats::class)->servicesStatus())->firstWhere('key', 'backup');
         // دیسک در دسترس نیست خرابی قطعی نیست؛ قرمز فقط برای بکاپ قدیمی‌تر از ۳ روز است
         $this->assertSame(ServiceHealth::Warning, $backup['health']);
+    }
+
+    /**
+     * سن بکاپ (ساعت) و حداکثر سن مجاز مانیتور (روز) => وضعیت مورد انتظار.
+     * قاعده: تا یک برابر سقف سالم، تا سه برابر هشدار، بیشتر از سه برابر خطا.
+     *
+     * @return array<string, array{int, int, ServiceHealth}>
+     */
+    public static function backupAges(): array
+    {
+        return [
+            'سه ساعت قبل، سقف ۱ روز' => [3, 1, ServiceHealth::Healthy],
+            'دو روز قبل، سقف ۱ روز' => [48, 1, ServiceHealth::Warning],
+            'چهار روز قبل، سقف ۱ روز (بیشتر از ۳ برابر)' => [96, 1, ServiceHealth::Error],
+            'پنج روز قبل، سقف ۲ روز (کمتر از ۳ برابر)' => [120, 2, ServiceHealth::Warning],
+            'هفت روز قبل، سقف ۲ روز (بیشتر از ۳ برابر)' => [168, 2, ServiceHealth::Error],
+        ];
+    }
+
+    #[DataProvider('backupAges')]
+    public function test_old_backup_turns_status_to_warning_then_error(int $ageHours, int $maxAgeDays, ServiceHealth $expected): void
+    {
+        $this->putFakeBackup(now()->subHours($ageHours)->getTimestamp(), $maxAgeDays);
+
+        $backup = collect(app(DashboardStats::class)->servicesStatus())->firstWhere('key', 'backup');
+
+        $this->assertSame($expected, $backup['health']);
+    }
+
+    public function test_error_backup_state_is_visible_on_dashboard_with_text(): void
+    {
+        $this->putFakeBackup(now()->subDays(10)->getTimestamp(), 1);
+
+        $this->actingAs($this->makePanelUser('super_admin'), 'admin')
+            ->get($this->dashboardUrl())
+            ->assertOk()
+            ->assertSee('آخرین بکاپ')
+            ->assertSee('خطا');
+    }
+
+    /** بکاپ ساختگی روی دیسک تستی با زمان تغییر دلخواه (بدون دست زدن به بکاپ واقعی) */
+    private function putFakeBackup(int $modifiedAtTimestamp, int $maxAgeDays): void
+    {
+        Storage::fake('backup-test');
+        $name = (string) config('backup.monitor_backups.0.name');
+
+        config([
+            'backup.monitor_backups.0.disks' => ['backup-test'],
+            'backup.monitor_backups.0.health_checks' => [MaximumAgeInDays::class => $maxAgeDays],
+        ]);
+
+        // نام فایل عمداً قالب تاریخ بکاپ را ندارد تا تاریخ از زمان آخرین تغییر فایل (lastModified) خوانده شود
+        $path = "{$name}/old-backup.zip";
+        Storage::disk('backup-test')->put($path, 'PK-fake-zip');
+        touch(Storage::disk('backup-test')->path($path), $modifiedAtTimestamp);
+
+        Cache::flush();
     }
 
     public function test_no_backup_is_reported_as_not_configured(): void

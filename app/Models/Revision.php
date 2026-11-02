@@ -2,11 +2,20 @@
 
 namespace App\Models;
 
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/** نسخه ذخیره‌شده از یک خبر */
+/**
+ * نسخه ذخیره‌شده از یک خبر
+ *
+ * @property int $id
+ * @property int $news_id
+ * @property int|null $user_id
+ * @property array<string, mixed> $data
+ * @property CarbonInterface|null $created_at
+ */
 #[Fillable(['news_id', 'user_id', 'data'])]
 class Revision extends Model
 {

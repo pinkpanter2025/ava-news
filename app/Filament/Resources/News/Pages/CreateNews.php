@@ -1,0 +1,27 @@
+<?php
+
+namespace App\Filament\Resources\News\Pages;
+
+use App\Filament\Resources\News\NewsResource;
+use App\Models\User;
+use App\Services\News\NewsFormData;
+use Filament\Resources\Pages\CreateRecord;
+use Illuminate\Database\Eloquent\Model;
+
+class CreateNews extends CreateRecord
+{
+    protected static string $resource = NewsResource::class;
+
+    /**
+     * ساخت خبر از مسیر مرکزی NewsFormData تا قواعد سمت سرور (نامک، نویسنده، وضعیت پیش‌نویس، فوری) اجرا شود.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    protected function handleRecordCreation(array $data): Model
+    {
+        $actor = auth()->user();
+        abort_unless($actor instanceof User, 403);
+
+        return app(NewsFormData::class)->save(null, $data, $actor);
+    }
+}

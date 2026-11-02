@@ -25,6 +25,8 @@ class SettingSeeder extends Seeder
             'social_eitaa' => '',
             'ai_daily_budget_usd' => 1,
             'slider_count' => 5,
+            // مدت نمایش «خبر فوری» (ساعت) از لحظه فوری شدن خبر
+            'breaking_hours' => 6,
         ];
     }
 

@@ -14,7 +14,7 @@ class RolesAndPermissionsSeeder extends Seeder
 
     /** دسترسی‌های پایه */
     private const PERMISSIONS = [
-        'news.view', 'news.create', 'news.update', 'news.delete', 'news.publish',
+        'news.view', 'news.create', 'news.update', 'news.delete', 'news.publish', 'news.restore', 'news.force_delete',
         'comments.view', 'comments.approve', 'comments.delete',
         'categories.view', 'categories.create', 'categories.update', 'categories.delete',
         'settings.view', 'settings.update',
@@ -30,10 +30,10 @@ class RolesAndPermissionsSeeder extends Seeder
     private function initialPermissionsByRole(): array
     {
         $reporter = ['news.view', 'news.create', 'news.update'];
-        $editor = [...$reporter, 'news.publish', 'comments.view', 'comments.approve', 'categories.view'];
+        $editor = [...$reporter, 'news.publish', 'news.delete', 'news.restore', 'comments.view', 'comments.approve', 'categories.view'];
         $chiefEditor = [
             ...$editor,
-            'news.delete', 'comments.delete',
+            'comments.delete',
             'categories.create', 'categories.update', 'categories.delete',
             'settings.view', 'users.view',
         ];

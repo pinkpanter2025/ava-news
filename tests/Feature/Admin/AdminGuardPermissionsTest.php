@@ -32,7 +32,10 @@ class AdminGuardPermissionsTest extends TestCase
         $this->assertTrue(Gate::forUser($editor)->allows('comments.approve'));
 
         // دسترسی که نقش ندارد نباید داده شود
-        $this->assertFalse($editor->can('news.delete'));
+        // دبیر حذف نرم و بازگردانی دارد، ولی حذف دائمی فقط برای مدیر کل است
+        $this->assertTrue($editor->can('news.delete'));
+        $this->assertTrue($editor->can('news.restore'));
+        $this->assertFalse($editor->can('news.force_delete'));
         $this->assertFalse($editor->can('users.update'));
         $this->assertFalse($editor->hasRole('chief_editor'));
     }

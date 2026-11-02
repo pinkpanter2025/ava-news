@@ -4,24 +4,65 @@ namespace App\Models;
 
 use App\Enums\NewsStatus;
 use App\Enums\NewsType;
+use App\Observers\NewsObserver;
+use App\Policies\NewsPolicy;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
+use Illuminate\Database\Eloquent\Attributes\UsePolicy;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Spatie\Activitylog\Models\Concerns\LogsActivity;
+use Spatie\Activitylog\Support\LogOptions;
 use Spatie\Translatable\HasTranslations;
 
-/** خبر (دوزبانه، با حذف نرم) */
-#[Fillable(['title', 'lead', 'body', 'slug', 'seo_title', 'seo_description', 'type', 'status', 'is_breaking', 'category_id', 'author_id', 'featured_media_id', 'published_at', 'views_count', 'reading_time', 'is_auto_generated', 'rss_item_id', 'source_url'])]
+/**
+ * خبر (دوزبانه، با حذف نرم)
+ *
+ * @property int $id
+ * @property NewsStatus $status
+ * @property NewsType $type
+ * @property string|null $reject_reason
+ * @property bool $is_breaking
+ * @property CarbonInterface|null $breaking_until
+ * @property int|null $author_id
+ * @property int|null $featured_media_id
+ * @property CarbonInterface|null $published_at
+ * @property int $reading_time
+ * @property bool $is_auto_generated
+ * @property CarbonInterface|null $created_at
+ * @property CarbonInterface|null $updated_at
+ * @property CarbonInterface|null $deleted_at
+ */
+#[Fillable(['title', 'lead', 'body', 'slug', 'seo_title', 'seo_description', 'type', 'status', 'reject_reason', 'is_breaking', 'breaking_until', 'category_id', 'author_id', 'featured_media_id', 'published_at', 'views_count', 'reading_time', 'is_auto_generated', 'rss_item_id', 'source_url'])]
 #[Hidden(['source_url'])]
+#[ObservedBy(NewsObserver::class)]
+#[UsePolicy(NewsPolicy::class)]
 class News extends Model
 {
-    use HasTranslations, SoftDeletes;
+    use HasTranslations, LogsActivity, SoftDeletes;
+
+    /** نام لاگ فعالیت‌های خبر در activitylog */
+    public const LOG_NAME = 'news';
 
     /** نام جدول صریح، چون جمع‌بندی خودکار لاراول برای این نام درست نیست */
     protected $table = 'news';
+
+    /**
+     * همان پیش‌فرض ستون‌های دیتابیس؛ بدون این، خبر تازه‌ساخته‌شده تا خواندن دوباره از دیتابیس
+     * نوع و وضعیت ندارد و observer نسخه تاریخچه را با مقدار خالی می‌ساخت.
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'type' => 'text',
+        'status' => 'draft',
+        'is_breaking' => false,
+    ];
 
     /**
      * فیلدهای دوزبانه (کلیدهای fa و en)
@@ -37,11 +78,39 @@ class News extends Model
             'type' => NewsType::class,
             'status' => NewsStatus::class,
             'is_breaking' => 'boolean',
+            'breaking_until' => 'datetime',
             'published_at' => 'datetime',
             'views_count' => 'integer',
             'reading_time' => 'integer',
             'is_auto_generated' => 'boolean',
         ];
+    }
+
+    /**
+     * آدرس نهایی خبر در سایت عمومی: /news/{id}/{slug}
+     * چرا شناسه هم در آدرس است: اگر نامک بعداً ویرایش شد، آدرس قدیمی با شناسه همچنان قابل تشخیص و ریدایرکت است.
+     * مسیر خودش هنوز ساخته نشده (سایت عمومی بعداً)؛ فقط ساختار آدرس اینجا ثابت می‌شود.
+     */
+    public function publicUrl(string $locale = 'fa'): string
+    {
+        $slug = $this->getTranslation('slug', $locale, false);
+        // خبر بدون نامک در زبان درخواستی به نامک فارسی برمی‌گردد
+        $slug = $slug !== '' ? $slug : $this->getTranslation('slug', 'fa', false);
+
+        return url('/news/'.$this->getKey().'/'.rawurlencode($slug));
+    }
+
+    /**
+     * فقط فیلدهای مهم در لاگ فعالیت می‌روند؛ متن کامل خبر (body) عمداً ثبت نمی‌شود
+     * تا جدول لاگ حجیم نشود (متن کامل هر نسخه در جدول revisions نگهداری می‌شود).
+     */
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()
+            ->useLogName(self::LOG_NAME)
+            ->logOnly(['title', 'status', 'reject_reason', 'is_breaking', 'breaking_until', 'type', 'category_id', 'author_id', 'featured_media_id', 'published_at'])
+            ->logOnlyDirty()
+            ->dontLogEmptyChanges();
     }
 
     /**

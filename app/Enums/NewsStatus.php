@@ -13,4 +13,43 @@ enum NewsStatus: string
     case Scheduled = 'scheduled';
     case Published = 'published';
     case Rejected = 'rejected';
+
+    /** برچسب فارسی برای پنل */
+    public function label(): string
+    {
+        return match ($this) {
+            self::Draft => 'پیش‌نویس',
+            self::Pending => 'منتظر تأیید',
+            self::Scheduled => 'زمان‌بندی‌شده',
+            self::Published => 'منتشرشده',
+            self::Rejected => 'ردشده',
+        };
+    }
+
+    /** رنگ نشان (badge) در پنل؛ همراه متن نمایش داده می‌شود تا فقط به رنگ وابسته نباشیم */
+    public function color(): string
+    {
+        return match ($this) {
+            self::Draft => 'gray',
+            self::Pending => 'warning',
+            self::Scheduled => 'info',
+            self::Published => 'success',
+            self::Rejected => 'danger',
+        };
+    }
+
+    /**
+     * گزینه‌های انتخاب (مقدار => برچسب) برای فیلترها
+     *
+     * @return array<string, string>
+     */
+    public static function options(): array
+    {
+        $options = [];
+        foreach (self::cases() as $case) {
+            $options[$case->value] = $case->label();
+        }
+
+        return $options;
+    }
 }

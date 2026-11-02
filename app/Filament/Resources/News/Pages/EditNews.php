@@ -1,0 +1,66 @@
+<?php
+
+namespace App\Filament\Resources\News\Pages;
+
+use App\Filament\Resources\News\Actions\NewsWorkflowActions;
+use App\Filament\Resources\News\NewsResource;
+use App\Models\News;
+use App\Models\User;
+use App\Services\News\NewsFormData;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\ForceDeleteAction;
+use Filament\Actions\RestoreAction;
+use Filament\Resources\Pages\EditRecord;
+use Illuminate\Database\Eloquent\Model;
+
+class EditNews extends EditRecord
+{
+    protected static string $resource = NewsResource::class;
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            NewsWorkflowActions::submit(),
+            NewsWorkflowActions::publish(),
+            NewsWorkflowActions::schedule(),
+            NewsWorkflowActions::reject(),
+            DeleteAction::make(),
+            RestoreAction::make(),
+            ForceDeleteAction::make(),
+        ];
+    }
+
+    /**
+     * فیلدهای دوزبانه به‌صورت آرایه {fa, en} و تصویر اصلی به‌صورت مسیر وارد فرم می‌شوند
+     * (attributesToArray فقط ترجمه زبان فعلی را می‌دهد).
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    protected function mutateFormDataBeforeFill(array $data): array
+    {
+        /** @var News $news */
+        $news = $this->getRecord();
+
+        foreach (NewsFormData::TRANSLATED_FIELDS as $field) {
+            $data[$field] = $news->getTranslations($field);
+        }
+
+        $media = $news->featuredMedia;
+        $data['featured_image'] = $media?->path;
+        $data['featured_alt'] = $media?->getTranslations('alt') ?? [];
+
+        return $data;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    protected function handleRecordUpdate(Model $record, array $data): Model
+    {
+        $actor = auth()->user();
+        abort_unless($actor instanceof User && $record instanceof News, 403);
+
+        return app(NewsFormData::class)->save($record, $data, $actor);
+    }
+}

@@ -2,24 +2,34 @@
 
 namespace App\Support\Admin;
 
+use Closure;
+
 /**
  * نقطه مرکزی لینک‌های داشبورد به بخش‌های دیگر پنل.
- * چرا جدا: Resource اخبار هنوز ساخته نشده؛ بعداً فقط کافی است آدرس فهرست اخبار با فیلتر «منتظر تأیید»
- * با registerPendingNewsUrl ثبت شود (مثلاً در provider پنل) و ویجت‌ها تغییر نمی‌کنند.
+ * چرا جدا: ویجت‌ها فقط آدرس را می‌خوانند و از ساختار Resourceها بی‌خبرند؛ آدرس در provider پنل ثبت می‌شود.
+ * مقدار می‌تواند Closure باشد تا آدرس برای هر کاربر در لحظه نمایش حساب شود
+ * (دبیر به صف تأیید می‌رود و خبرنگار به فهرست خبرهای خودش)، نه یک بار هنگام بوت برنامه.
  */
 final class DashboardLinks
 {
-    /** آدرس فهرست اخبار منتظر تأیید؛ تا وصل نشده null است و کارت بدون لینک نمایش داده می‌شود */
-    private static ?string $pendingNewsUrl = null;
+    /** @var string|Closure(): (string|null)|null */
+    private static string|Closure|null $pendingNewsUrl = null;
 
-    /** TODO: پس از ساخت NewsResource این متد با آدرس فهرست (فیلتر status=pending) صدا زده شود */
-    public static function registerPendingNewsUrl(?string $url): void
+    /**
+     * ثبت آدرس فهرست اخبار منتظر تأیید (رشته یا تابعی که آدرس برمی‌گرداند)
+     *
+     * @param  string|Closure(): (string|null)|null  $url
+     */
+    public static function registerPendingNewsUrl(string|Closure|null $url): void
     {
         self::$pendingNewsUrl = $url;
     }
 
+    /** تا وصل نشده null است و کارت بدون لینک نمایش داده می‌شود */
     public static function pendingNews(): ?string
     {
-        return self::$pendingNewsUrl;
+        $url = self::$pendingNewsUrl;
+
+        return $url instanceof Closure ? $url() : $url;
     }
 }

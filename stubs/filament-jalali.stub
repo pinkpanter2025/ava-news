@@ -1,0 +1,18 @@
+<?php
+
+/*
+ * معرفی ماکروهای بسته ariaieboy/filament-jalali به PHPStan.
+ * چرا: این متدها هنگام اجرا با macro() ثبت می‌شوند و تحلیل ایستا آن‌ها را نمی‌بیند.
+ */
+
+namespace Filament\Forms\Components;
+
+/**
+ * @method static jalali(bool $weekdaysShort = true)
+ */
+class DatePicker {}
+
+/**
+ * @method static jalali(bool $weekdaysShort = true)
+ */
+class DateTimePicker {}
