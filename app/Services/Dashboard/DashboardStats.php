@@ -185,6 +185,11 @@ class DashboardStats
     /** @return ServiceItem */
     private function rssStatus(): array
     {
+        // هیچ فیدی ثبت نشده یعنی هنوز راه‌اندازی نشده، نه خرابی
+        if (! RssFeed::query()->exists()) {
+            return $this->item('rss', 'فیدهای RSS', ServiceHealth::NotConfigured, 'هنوز فیدی ثبت نشده');
+        }
+
         $active = RssFeed::query()->where('is_active', true)->count();
         $failing = fn (): Builder => RssFeed::query()
             ->where('is_active', true)
@@ -222,14 +227,23 @@ class DashboardStats
         // فقط نام خوانده می‌شود؛ api_key عمداً هرگز select نمی‌شود
         $name = AiProvider::query()->where('is_default', true)->where('is_active', true)->value('name');
 
-        return $name === null
-            ? $this->item('ai', 'هوش مصنوعی', ServiceHealth::Error, 'ارائه‌دهنده پیش‌فرض فعال وجود ندارد')
-            : $this->item('ai', 'هوش مصنوعی', ServiceHealth::Healthy, 'ارائه‌دهنده پیش‌فرض: '.$name);
+        if ($name !== null) {
+            return $this->item('ai', 'هوش مصنوعی', ServiceHealth::Healthy, 'ارائه‌دهنده پیش‌فرض: '.$name);
+        }
+
+        // هیچ ارائه‌دهنده‌ای نیست: تنظیم نشده. ارائه‌دهنده هست ولی پیش‌فرض فعال ندارد: ناقص (هشدار)
+        return AiProvider::query()->exists()
+            ? $this->item('ai', 'هوش مصنوعی', ServiceHealth::Warning, 'ارائه‌دهنده پیش‌فرض فعال وجود ندارد')
+            : $this->item('ai', 'هوش مصنوعی', ServiceHealth::NotConfigured, 'هنوز ارائه‌دهنده‌ای ثبت نشده');
     }
 
     /** @return ServiceItem */
     private function priceSourcesStatus(): array
     {
+        if (! PriceSource::query()->exists()) {
+            return $this->item('price', 'منابع قیمت', ServiceHealth::NotConfigured, 'هنوز منبعی ثبت نشده');
+        }
+
         $failing = fn (): Builder => PriceSource::query()
             ->where('is_active', true)
             ->whereNotNull('last_error')
@@ -280,9 +294,10 @@ class DashboardStats
             }
 
             if ($newest === null) {
+                // دیسک در دسترس نیست ممکن است فقط یعنی هنوز راه‌اندازی نشده؛ قرمز فقط برای بکاپ قدیمی (خرابی واقعی)
                 return $unreachableDisks > 0
-                    ? $this->item('backup', 'آخرین بکاپ', ServiceHealth::Error, 'دیسک بکاپ در دسترس نیست')
-                    : $this->item('backup', 'آخرین بکاپ', ServiceHealth::Warning, 'بکاپی ثبت نشده');
+                    ? $this->item('backup', 'آخرین بکاپ', ServiceHealth::Warning, 'دیسک بکاپ در دسترس نیست')
+                    : $this->item('backup', 'آخرین بکاپ', ServiceHealth::NotConfigured, 'هنوز بکاپی ثبت نشده');
             }
 
             // سقف سن مجاز همان تنظیم مانیتور بکاپ است؛ بیش از سه برابر آن یعنی خطا
@@ -298,7 +313,7 @@ class DashboardStats
         } catch (Throwable $exception) {
             Log::warning('Dashboard backup status check failed: '.$exception->getMessage());
 
-            return $this->item('backup', 'آخرین بکاپ', ServiceHealth::Error, 'خواندن وضعیت بکاپ ممکن نیست');
+            return $this->item('backup', 'آخرین بکاپ', ServiceHealth::Warning, 'خواندن وضعیت بکاپ ممکن نیست');
         }
     }
 

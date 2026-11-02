@@ -265,7 +265,7 @@ class AdminDashboardTest extends TestCase
         $services = collect(app(DashboardStats::class)->servicesStatus())->keyBy('key');
         $this->assertSame(ServiceHealth::Warning, $services['rss']['health']);
         $this->assertSame(ServiceHealth::Warning, $services['price']['health']);
-        $this->assertSame(ServiceHealth::Error, $services['ai']['health']);
+        $this->assertSame(ServiceHealth::NotConfigured, $services['ai']['health']);
         $this->assertLessThanOrEqual(140, mb_strlen($services['rss']['details'][0]));
 
         $this->actingAs($this->makePanelUser('super_admin'), 'admin')
@@ -287,7 +287,7 @@ class AdminDashboardTest extends TestCase
 
         $this->assertSame(ServiceHealth::Error, $services['rss']['health']);
         $this->assertSame(ServiceHealth::Healthy, $services['ai']['health']);
-        $this->assertSame(ServiceHealth::Healthy, $services['price']['health']);
+        $this->assertSame(ServiceHealth::NotConfigured, $services['price']['health']);
     }
 
     public function test_api_key_never_appears_in_output(): void
@@ -312,17 +312,40 @@ class AdminDashboardTest extends TestCase
             ->assertSee('آخرین بکاپ');
 
         $backup = collect(app(DashboardStats::class)->servicesStatus())->firstWhere('key', 'backup');
-        $this->assertSame(ServiceHealth::Error, $backup['health']);
+        // دیسک در دسترس نیست خرابی قطعی نیست؛ قرمز فقط برای بکاپ قدیمی‌تر از ۳ روز است
+        $this->assertSame(ServiceHealth::Warning, $backup['health']);
     }
 
-    public function test_no_backup_is_reported_as_warning(): void
+    public function test_no_backup_is_reported_as_not_configured(): void
     {
         config(['backup.monitor_backups.0.disks' => []]);
 
         $backup = collect(app(DashboardStats::class)->servicesStatus())->firstWhere('key', 'backup');
 
-        $this->assertSame(ServiceHealth::Warning, $backup['health']);
-        $this->assertSame('بکاپی ثبت نشده', $backup['summary']);
+        $this->assertSame(ServiceHealth::NotConfigured, $backup['health']);
+        $this->assertSame('هنوز بکاپی ثبت نشده', $backup['summary']);
+    }
+
+    public function test_unconfigured_services_are_gray_and_overall_says_not_set_up_yet(): void
+    {
+        config(['backup.monitor_backups.0.disks' => []]);
+
+        $services = collect(app(DashboardStats::class)->servicesStatus());
+        $this->assertTrue($services->every(fn (array $service): bool => $service['health'] === ServiceHealth::NotConfigured));
+
+        $this->actingAs($this->makePanelUser('super_admin'), 'admin')
+            ->get($this->dashboardUrl())
+            ->assertOk()
+            ->assertSee('تنظیم نشده')
+            ->assertSee('وضعیت کلی: هنوز راه‌اندازی نشده')
+            ->assertDontSee('وضعیت کلی: خطا');
+    }
+
+    public function test_overall_ignores_unconfigured_services(): void
+    {
+        $this->assertSame(ServiceHealth::Healthy, ServiceHealth::worst(ServiceHealth::NotConfigured, ServiceHealth::Healthy));
+        $this->assertSame(ServiceHealth::Error, ServiceHealth::worst(ServiceHealth::NotConfigured, ServiceHealth::Error, ServiceHealth::Healthy));
+        $this->assertSame(ServiceHealth::NotConfigured, ServiceHealth::worst(ServiceHealth::NotConfigured, ServiceHealth::NotConfigured));
     }
 
     public function test_persian_format_helpers(): void

@@ -95,6 +95,14 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
     }
 
     /**
+     * نقش‌ها و دسترسی‌ها همیشه روی گارد web ساخته می‌شوند، ولی پنل با گارد admin کار می‌کند.
+     * بدون این مقدار، spatie گارد جاری را می‌خواند و can() و hasRole() در پنل نتیجه اشتباه می‌دادند.
+     *
+     * @var string
+     */
+    protected $guard_name = 'web';
+
+    /**
      * همان پیش‌فرض ستون دیتابیس؛ بدون این، شیء تازه‌ساخته‌شده is_active=null دارد
      * و تا خواندن دوباره از دیتابیس، غیرفعال حساب می‌شود.
      *

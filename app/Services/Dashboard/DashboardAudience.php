@@ -40,13 +40,10 @@ final readonly class DashboardAudience
         );
     }
 
-    /**
-     * دسترسی نظرها؛ نقش‌ها و دسترسی‌ها روی گارد web ساخته شده‌اند ولی پنل با گارد admin کار می‌کند،
-     * پس گارد صریح داده می‌شود (can() به گارد جاری وابسته است). مدیر کل همیشه دسترسی دارد.
-     */
+    /** دسترسی نظرها؛ گارد درست را مدل User تعیین می‌کند (guard_name = web). مدیر کل همیشه دسترسی دارد. */
     private static function hasCommentsPermission(User $user): bool
     {
-        return $user->hasRole('super_admin') || $user->checkPermissionTo('comments.view', 'web');
+        return $user->hasRole('super_admin') || $user->can('comments.view');
     }
 
     /** شناسه نویسنده برای فیلتر کوئری؛ null یعنی بدون محدودیت. کاربر ناشناس به شناسه ۰ می‌رسد تا چیزی نبیند */

@@ -2,7 +2,7 @@
 <x-filament-widgets::widget>
     <x-filament::section heading="وضعیت سرویس‌ها">
         <x-slot name="afterHeader">
-            <x-filament::badge :color="$overall->color()">وضعیت کلی: {{ $overall->label() }}</x-filament::badge>
+            <x-filament::badge :color="$overall->color()">وضعیت کلی: {{ $overall->overallLabel() }}</x-filament::badge>
         </x-slot>
 
         <ul class="grid gap-4 md:grid-cols-2">

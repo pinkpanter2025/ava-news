@@ -12,6 +12,9 @@ enum ServiceHealth: string
     case Warning = 'warning';
     case Error = 'error';
 
+    /** سرویسی که هنوز راه‌اندازی نشده؛ خرابی نیست و نباید قرمز دیده شود */
+    case NotConfigured = 'not_configured';
+
     /** برچسب فارسی وضعیت */
     public function label(): string
     {
@@ -19,7 +22,14 @@ enum ServiceHealth: string
             self::Healthy => 'سالم',
             self::Warning => 'هشدار',
             self::Error => 'خطا',
+            self::NotConfigured => 'تنظیم نشده',
         };
+    }
+
+    /** برچسب «وضعیت کلی»؛ اگر هیچ سرویسی راه‌اندازی نشده باشد پیام جدا دارد */
+    public function overallLabel(): string
+    {
+        return $this === self::NotConfigured ? 'هنوز راه‌اندازی نشده' : $this->label();
     }
 
     /** نام رنگ Filament */
@@ -29,16 +39,26 @@ enum ServiceHealth: string
             self::Healthy => 'success',
             self::Warning => 'warning',
             self::Error => 'danger',
+            self::NotConfigured => 'gray',
         };
     }
 
-    /** بدترین وضعیت از بین چند وضعیت (برای خلاصه کلی) */
+    /**
+     * بدترین وضعیت از بین چند وضعیت (برای خلاصه کلی).
+     * سرویس‌های تنظیم‌نشده شمرده نمی‌شوند؛ فقط اگر همه تنظیم‌نشده باشند نتیجه «تنظیم نشده» است.
+     */
     public static function worst(self ...$healths): self
     {
-        if (in_array(self::Error, $healths, true)) {
+        $configured = array_filter($healths, fn (self $health): bool => $health !== self::NotConfigured);
+
+        if ($configured === []) {
+            return self::NotConfigured;
+        }
+
+        if (in_array(self::Error, $configured, true)) {
             return self::Error;
         }
 
-        return in_array(self::Warning, $healths, true) ? self::Warning : self::Healthy;
+        return in_array(self::Warning, $configured, true) ? self::Warning : self::Healthy;
     }
 }
