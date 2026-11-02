@@ -265,9 +265,9 @@ class CategoryManagementTest extends TestCase
         $this->assertNotNull(Category::withTrashed()->find($withNews->id));
     }
 
-    public function test_drag_and_drop_reorders_within_each_parent_and_keeps_numbers_contiguous(): void
+    /** @return array{0: Category, 1: Category, 2: Category, 3: Category} ریشه الف و ب، فرزندان الف */
+    private function makeTree(): array
     {
-        $this->actingAs($this->makePanelUser('editor'), 'admin');
         $first = $this->makeCategory('الف');
         $second = $this->makeCategory('ب');
         $childA = $this->makeCategory('فرزند الف', $first->id);
@@ -276,16 +276,71 @@ class CategoryManagementTest extends TestCase
             $category->update(['sort_order' => $index + 1]);
         }
 
-        // ترتیب جدید کل فهرست: دسته ب، فرزند ب، دسته الف، فرزند الف
-        Livewire::test(ManageCategories::class)
-            ->call('reorderTable', [$second->id, $childB->id, $first->id, $childA->id]);
+        return [$first, $second, $childA, $childB];
+    }
 
+    public function test_up_down_actions_move_only_within_the_same_parent(): void
+    {
+        $this->actingAs($this->makePanelUser('editor'), 'admin');
+        [$first, $second, $childA, $childB] = $this->makeTree();
+
+        // ریشه الف یک جا پایین می‌رود؛ فقط ریشه‌ها جابه‌جا می‌شوند و فرزندان دست نمی‌خورند
+        Livewire::test(ManageCategories::class)->callTableAction('moveDown', $first);
         $orders = Category::query()->pluck('sort_order', 'id');
-        // ریشه‌ها: ب=۱، الف=۲ ؛ فرزندان الف: ب=۱، الف=۲
         $this->assertSame(1, $orders[$second->id]);
         $this->assertSame(2, $orders[$first->id]);
+        $this->assertSame(3, $orders[$childA->id]);
+        $this->assertSame(4, $orders[$childB->id]);
+
+        // فرزند ب بالا می‌رود و فقط با هم‌والد خودش (فرزند الف) جابه‌جا می‌شود
+        Livewire::test(ManageCategories::class)->callTableAction('moveUp', $childB);
+        $orders = Category::query()->pluck('sort_order', 'id');
         $this->assertSame(1, $orders[$childB->id]);
         $this->assertSame(2, $orders[$childA->id]);
+        $this->assertSame(1, $orders[$second->id]);
+        $this->assertSame(2, $orders[$first->id]);
+
+        // اول گروه که بالا برود، چیزی عوض نمی‌شود
+        Livewire::test(ManageCategories::class)->callTableAction('moveUp', $childB);
+        $this->assertSame(1, Category::query()->find($childB->id)?->sort_order);
+    }
+
+    public function test_reorder_with_non_sibling_ids_is_rejected_and_nothing_changes(): void
+    {
+        [$first, $second, $childA] = $this->makeTree();
+        $before = Category::query()->pluck('sort_order', 'id')->all();
+
+        foreach ([
+            [$second->id, $childA->id, $first->id], // فرزند بین ریشه‌ها
+            [$second->id], // ناقص
+            [$second->id, $first->id, $first->id], // تکراری
+            [$second->id, $first->id, 9999], // ناموجود
+        ] as $payload) {
+            try {
+                app(CategoryService::class)->reorderWithinParent(null, $payload);
+                $this->fail('ترتیب ناهم‌والد باید رد شود');
+            } catch (AdminActionException) {
+                $this->assertSame($before, Category::query()->pluck('sort_order', 'id')->all());
+            }
+        }
+
+        // ترتیب کامل هم‌والدها پذیرفته می‌شود
+        app(CategoryService::class)->reorderWithinParent(null, [$second->id, $first->id]);
+        $this->assertSame(1, $second->fresh()?->sort_order);
+        $this->assertSame(2, $first->fresh()?->sort_order);
+    }
+
+    public function test_livewire_reorder_payload_is_ignored_because_global_reordering_is_off(): void
+    {
+        $this->actingAs($this->makePanelUser('editor'), 'admin');
+        [$first, $second, $childA, $childB] = $this->makeTree();
+        $before = Category::query()->pluck('sort_order', 'id')->all();
+
+        // درخواست دستکاری‌شده‌ی Livewire با شناسه‌های ناهم‌والد هیچ اثری ندارد
+        Livewire::test(ManageCategories::class)
+            ->call('reorderTable', [$childB->id, $second->id, $childA->id, $first->id]);
+
+        $this->assertSame($before, Category::query()->pluck('sort_order', 'id')->all());
     }
 
     public function test_reorder_is_not_allowed_without_permission(): void

@@ -27,6 +27,12 @@ class SiteCache
 
     public const GROUP_NEWS = 'news';
 
+    public const GROUP_MENUS = 'menus';
+
+    public const GROUP_PAGES = 'pages';
+
+    public const GROUP_ADS = 'ads';
+
     /** پیشوند همه کلیدهای کش سایت */
     private const PREFIX = 'ava:site:';
 
@@ -37,6 +43,9 @@ class SiteCache
         self::GROUP_BREAKING,
         self::GROUP_TAGS,
         self::GROUP_NEWS,
+        self::GROUP_MENUS,
+        self::GROUP_PAGES,
+        self::GROUP_ADS,
     ];
 
     /** نسخه فعلی یک گروه (اگر هنوز نباشد ساخته می‌شود) */
@@ -98,6 +107,28 @@ class SiteCache
         if ($id !== null) {
             $this->bump(self::GROUP_NEWS.'.'.$id);
         }
+    }
+
+    /**
+     * منوها (آیتم، ترتیب، فعال/غیرفعال، عنوان).
+     * توجه: لینک آیتم دسته به نامک دسته بستگی دارد؛ کش منو در سایت عمومی باید نسخه‌ی گروه دسته‌ها را هم در کلید بگیرد.
+     */
+    public function forgetMenus(): void
+    {
+        $this->bump(self::GROUP_MENUS);
+    }
+
+    /** صفحات ثابت؛ نامک صفحه در آدرس آیتم‌های منو هم هست، پس منوها هم تازه می‌شوند */
+    public function forgetPages(): void
+    {
+        $this->bump(self::GROUP_PAGES);
+        $this->bump(self::GROUP_MENUS);
+    }
+
+    /** جایگاه‌های تبلیغاتی (تصویر، کد، لینک، تاریخ، فعال/غیرفعال) */
+    public function forgetAds(): void
+    {
+        $this->bump(self::GROUP_ADS);
     }
 
     /** پاک کردن همه گروه‌های ثابت (مثلاً پس از تغییر بزرگ داده) */

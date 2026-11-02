@@ -4,8 +4,9 @@ namespace App\Services\Categories;
 
 use App\Models\Category;
 use App\Services\AdminActionException;
-use App\Services\Cache\SiteCache;
+use App\Services\Support\SiblingOrder;
 use App\Support\Slug;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -121,30 +122,39 @@ class CategoryService
     }
 
     /**
-     * ترتیب هر گروه هم‌والد را پشت سر هم (۱، ۲، ۳...) می‌کند و ترتیب نسبی فعلی را حفظ می‌کند.
-     * چرا بعد از کشیدن و رها کردن: Filament شماره‌ها را روی کل فهرست نمایش‌داده‌شده می‌نویسد (با کوئری گروهی بدون رویداد مدل)؛
-     * این متد ترتیب را در محدوده هر والد مرتب می‌کند و کش سایت را صریحاً تازه می‌کند.
+     * یک دسته را در میان هم‌والدهایش یک جا بالا یا پایین می‌برد (دسته اصلی فقط بین دسته‌های اصلی،
+     * زیردسته فقط زیر والد خودش). ترتیب سراسری Filament عمداً استفاده نمی‌شود؛ ببینید SiblingOrder.
+     *
+     * @return bool false اگر دسته از قبل اول یا آخر گروهش است
+     *
+     * @throws AdminActionException
      */
-    public function normalizeSortOrder(): void
+    public function move(Category $category, string $direction): bool
     {
-        $rows = Category::query()
-            ->withTrashed()
-            ->orderBy('sort_order')
-            ->orderBy('id')
-            ->get(['id', 'parent_id', 'sort_order']);
+        return DB::transaction(fn (): bool => SiblingOrder::move($this->siblingsOf($category->parent_id), $category, $direction));
+    }
 
-        $positions = [];
-        foreach ($rows as $row) {
-            $parentKey = (int) $row->parent_id;
-            $positions[$parentKey] = ($positions[$parentKey] ?? 0) + 1;
+    /**
+     * ترتیب کامل زیرمجموعه‌ی یک والد (null = دسته‌های اصلی) را اعمال می‌کند.
+     * فهرست باید دقیقاً همه‌ی هم‌والدها باشد؛ شناسه‌ی دسته‌ی والد یا گروه دیگر رد می‌شود.
+     *
+     * @param  list<int|string>  $orderedIds
+     *
+     * @throws AdminActionException
+     */
+    public function reorderWithinParent(?int $parentId, array $orderedIds): void
+    {
+        DB::transaction(fn () => SiblingOrder::apply($this->siblingsOf($parentId), $orderedIds));
+    }
 
-            if ($row->sort_order !== $positions[$parentKey]) {
-                // کوئری مستقیم: فقط شماره ترتیب عوض می‌شود و نباید برای هر ردیف رویداد و کش جدا بسازیم
-                Category::withTrashed()->whereKey($row->getKey())->update(['sort_order' => $positions[$parentKey]]);
-            }
-        }
-
-        app(SiteCache::class)->forgetCategories();
+    /**
+     * هم‌والدهای یک گروه (حذف‌نشده‌ها).
+     *
+     * @return Builder<Category>
+     */
+    private function siblingsOf(?int $parentId): Builder
+    {
+        return Category::query()->where('parent_id', $parentId);
     }
 
     /**

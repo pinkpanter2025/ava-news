@@ -94,14 +94,13 @@ class SiteCacheTest extends TestCase
         $this->assertChanges([SiteCache::GROUP_CATEGORIES], fn () => $other->restore());
     }
 
-    public function test_drag_and_drop_reorder_of_categories_bumps_the_cache(): void
+    public function test_moving_a_category_bumps_the_categories_cache(): void
     {
         $this->actingAs($this->makePanelUser('editor'), 'admin');
         $a = $this->makeCategory('الف');
-        $b = $this->makeCategory('ب');
+        $this->makeCategory('ب');
 
-        // Filament ترتیب را با کوئری گروهی (بدون رویداد مدل) می‌نویسد؛ فراخوانی صریح لازم است
-        $this->assertChanges([SiteCache::GROUP_CATEGORIES], fn () => Livewire::test(ManageCategories::class)->call('reorderTable', [$b->id, $a->id]));
+        $this->assertChanges([SiteCache::GROUP_CATEGORIES], fn () => Livewire::test(ManageCategories::class)->callTableAction('moveDown', $a));
     }
 
     public function test_tag_changes_bump_tags_and_news_groups(): void

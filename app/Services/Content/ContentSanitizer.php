@@ -78,6 +78,36 @@ class ContentSanitizer
         return trim(str_replace(['<', '>'], '', $decoded));
     }
 
+    /**
+     * متن ساده چندخطی (نظر کاربر): تگ‌ها حذف، entity نرمال، کاراکترهای کنترلی حذف، فاصله‌ها یکدست و
+     * بیش از یک خط خالی پشت‌سرهم یکی می‌شود. اعتبار «متن ساده بودن» همان plainText است؛ اینجا فقط مرتب می‌شود.
+     */
+    public function multilineText(string $text): string
+    {
+        $plain = $this->removeControlCharacters($this->plainText($text));
+        $plain = str_replace(["\r\n", "\r"], "\n", $plain);
+        // هر فاصله‌ی غیر از خط جدید (فاصله، تب، nbsp) یکی می‌شود
+        $plain = preg_replace('/[^\S\n]+/u', ' ', $plain) ?? $plain;
+        $plain = preg_replace('/ ?\n ?/', "\n", $plain) ?? $plain;
+        $plain = preg_replace('/\n{3,}/', "\n\n", $plain) ?? $plain;
+
+        return trim($plain);
+    }
+
+    /** متن ساده تک‌خطی (نام مهمان، موضوع): مثل multilineText ولی خط جدید هم به فاصله تبدیل می‌شود */
+    public function singleLineText(string $text): string
+    {
+        $plain = $this->removeControlCharacters($this->plainText($text));
+
+        return trim(preg_replace('/\s+/u', ' ', $plain) ?? $plain);
+    }
+
+    /** کاراکترهای کنترلی (به‌جز خط جدید و تب) هیچ کاربرد قانونی در متن ندارند */
+    private function removeControlCharacters(string $text): string
+    {
+        return preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', $text) ?? $text;
+    }
+
     private function baseConfig(): HtmlSanitizerConfig
     {
         $config = (new HtmlSanitizerConfig)->withMaxInputLength(self::MAX_INPUT_LENGTH);

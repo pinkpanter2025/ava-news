@@ -20,7 +20,7 @@ class DatabaseSeederTest extends TestCase
 
     private const TABLES = [
         'roles', 'permissions', 'categories', 'features', 'settings',
-        'price_items', 'pages', 'menus', 'menu_items',
+        'price_items', 'pages', 'menus', 'menu_items', 'ad_slots',
     ];
 
     /** @return array<string, int> */
@@ -52,6 +52,7 @@ class DatabaseSeederTest extends TestCase
         $this->assertSame(2, $afterFirstRun['menus']);
         $this->assertSame(10, $afterFirstRun['menu_items']);
         $this->assertSame(31, $afterFirstRun['categories']);
+        $this->assertSame(5, $afterFirstRun['ad_slots']);
     }
 
     public function test_manual_changes_are_not_overwritten_by_reseeding(): void

@@ -4,24 +4,23 @@ namespace App\Filament\Resources\News\Schemas;
 
 use App\Enums\NewsStatus;
 use App\Enums\NewsType;
+use App\Filament\Support\ArticleRichEditor;
+use App\Filament\Support\SeoFields;
 use App\Models\Media;
 use App\Models\News;
 use App\Models\Tag;
 use App\Models\User;
 use App\Policies\NewsPolicy;
-use App\Services\Media\EditorImageStorage;
 use App\Services\Media\ImageProcessor;
 use App\Services\Media\InvalidImageException;
 use App\Services\News\CategoryOptions;
 use App\Services\News\NewsFormData;
 use App\Services\News\TagService;
-use App\Support\PersianFormat;
 use App\Support\Slug;
 use Closure;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\FileUpload;
-use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -42,11 +41,6 @@ use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 /** فرم سه‌تبی خبر: فارسی، انگلیسی، تنظیمات */
 class NewsForm
 {
-    /** طول توصیه‌شده عنوان و توضیح سئو (نویسه) */
-    private const SEO_TITLE_RECOMMENDED = 60;
-
-    private const SEO_DESCRIPTION_RECOMMENDED = 160;
-
     public static function configure(Schema $schema): Schema
     {
         return $schema->components([
@@ -113,46 +107,11 @@ class NewsForm
                 ->rows(3)
                 ->maxLength(600)
                 ->extraInputAttributes(['dir' => $dir]),
-            RichEditor::make("body.{$locale}")
+            ArticleRichEditor::make("body.{$locale}")
                 ->label('متن خبر')
                 ->required($isPersian)
-                ->toolbarButtons([
-                    ['h2', 'h3'],
-                    ['bold', 'italic', 'link'],
-                    ['blockquote', 'bulletList', 'orderedList'],
-                    ['attachFiles'],
-                    ['undo', 'redo'],
-                ])
-                // تصاویر داخل متن هم از ImageProcessor می‌گذرند (EXIF، سقف پیکسل، WebP، نام تصادفی) و در storage/public می‌مانند
-                ->fileAttachmentsDisk(ImageProcessor::DISK)
-                ->fileAttachmentsVisibility('public')
-                ->fileAttachmentsAcceptedFileTypes(ImageProcessor::ALLOWED_MIMES)
-                ->fileAttachmentsMaxSize((int) (ImageProcessor::MAX_BYTES / 1024))
-                ->saveUploadedFileAttachmentUsing(function (TemporaryUploadedFile $file, RichEditor $component): string {
-                    try {
-                        $userId = Filament::auth()->id();
-
-                        return app(EditorImageStorage::class)->store((string) $file->getRealPath(), $userId === null ? null : (int) $userId);
-                    } catch (InvalidImageException $exception) {
-                        throw ValidationException::withMessages([$component->getStatePath() => $exception->getMessage()]);
-                    }
-                })
-                // شناسه تصویر از مرورگر می‌آید؛ فقط فایل‌های ساخته‌شده توسط خودمان پذیرفته می‌شود
-                ->preventFileAttachmentPathTampering(true, fn (string $file): bool => app(EditorImageStorage::class)->isKnownPath($file))
                 ->extraInputAttributes(['dir' => $dir]),
-            TextInput::make("seo_title.{$locale}")
-                ->label('عنوان سئو')
-                ->maxLength(255)
-                ->live(debounce: 500)
-                ->helperText(fn (Get $get): string => self::counterText((string) $get("seo_title.{$locale}"), self::SEO_TITLE_RECOMMENDED))
-                ->extraInputAttributes(['dir' => $dir]),
-            Textarea::make("seo_description.{$locale}")
-                ->label('توضیح سئو')
-                ->rows(3)
-                ->maxLength(500)
-                ->live(debounce: 500)
-                ->helperText(fn (Get $get): string => self::counterText((string) $get("seo_description.{$locale}"), self::SEO_DESCRIPTION_RECOMMENDED))
-                ->extraInputAttributes(['dir' => $dir]),
+            ...SeoFields::make($locale),
         ];
     }
 
@@ -348,15 +307,6 @@ class NewsForm
     private static function slugify(string $locale, string $text): string
     {
         return $locale === 'fa' ? Slug::persian($text) : Slug::english($text);
-    }
-
-    /** شمارنده نویسه با رنگ‌نیافته: توصیه است، نه الزام */
-    private static function counterText(string $value, int $recommended): string
-    {
-        $length = mb_strlen($value);
-        $text = PersianFormat::number($length).' از '.PersianFormat::number($recommended).' نویسه توصیه‌شده';
-
-        return $length > $recommended ? $text.' (بیشتر از حد توصیه‌شده)' : $text;
     }
 
     /** اگر هر فیلد انگلیسی پر شده باشد تیتر انگلیسی هم لازم است */

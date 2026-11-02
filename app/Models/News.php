@@ -4,9 +4,9 @@ namespace App\Models;
 
 use App\Enums\NewsStatus;
 use App\Enums\NewsType;
+use App\Models\Concerns\SanitizesTranslations;
 use App\Observers\NewsObserver;
 use App\Policies\NewsPolicy;
-use App\Services\Content\ContentSanitizer;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -20,7 +20,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
-use Spatie\Translatable\HasTranslations;
 
 /**
  * خبر (دوزبانه، با حذف نرم)
@@ -48,11 +47,7 @@ use Spatie\Translatable\HasTranslations;
 #[UsePolicy(NewsPolicy::class)]
 class News extends Model
 {
-    // setTranslation اصلی spatie با نام دیگر نگه داشته می‌شود تا در override پایین صدا زده شود
-    use HasTranslations {
-        setTranslation as protected setTranslationWithoutSanitizing;
-    }
-    use LogsActivity, SoftDeletes;
+    use LogsActivity, SanitizesTranslations, SoftDeletes;
 
     /** نام لاگ فعالیت‌های خبر در activitylog */
     public const LOG_NAME = 'news';
@@ -79,35 +74,16 @@ class News extends Model
      */
     public array $translatable = ['title', 'lead', 'body', 'slug', 'seo_title', 'seo_description'];
 
-    /**
-     * فیلدهایی که هنگام ذخیره پاک‌سازی HTML می‌شوند (متن ویرایشگر).
-     * چرا در مدل: هر مسیر ذخیره (فرم پنل، خط تولید خودکار، seeder، کنسول) از setTranslation می‌گذرد،
-     * پس هیچ مسیری نمی‌تواند HTML ناامن را وارد دیتابیس کند.
-     */
-    private const HTML_FIELDS = ['body'];
+    /** فیلدهای HTML ویرایشگر؛ هنگام ذخیره با لیست سفید پاک‌سازی می‌شوند */
+    protected function htmlTranslatableFields(): array
+    {
+        return ['body'];
+    }
 
     /** فیلدهایی که متن ساده‌اند و هر تگی از آن‌ها حذف می‌شود */
-    private const PLAIN_TEXT_FIELDS = ['lead'];
-
-    /**
-     * ذخیره ترجمه با پاک‌سازی متن.
-     * چرا override همین متد: setAttribute و setTranslations ترجمه spatie هر دو آخرش اینجا می‌رسند.
-     */
-    public function setTranslation(string $key, string $locale, mixed $value): static
+    protected function plainTextTranslatableFields(): array
     {
-        if (is_string($value)) {
-            $sanitizer = app(ContentSanitizer::class);
-
-            if (in_array($key, self::HTML_FIELDS, true)) {
-                $value = $sanitizer->html($value);
-            } elseif (in_array($key, self::PLAIN_TEXT_FIELDS, true)) {
-                $value = $sanitizer->plainText($value);
-            }
-        }
-
-        $this->setTranslationWithoutSanitizing($key, $locale, $value);
-
-        return $this;
+        return ['lead'];
     }
 
     /** تبدیل نوع ستون‌ها */
@@ -279,6 +255,26 @@ class News extends Model
     public function bookmarks(): HasMany
     {
         return $this->hasMany(Bookmark::class);
+    }
+
+    /**
+     * نظرسنجی‌های متصل به این خبر
+     *
+     * @return HasMany<Poll, $this>
+     */
+    public function polls(): HasMany
+    {
+        return $this->hasMany(Poll::class);
+    }
+
+    /**
+     * رسانه‌هایی که این خبر استفاده می‌کند (تصویر اصلی و تصاویر داخل متن)؛ جدول media_news با MediaUsageSync پر می‌شود
+     *
+     * @return BelongsToMany<Media, $this>
+     */
+    public function usedMedia(): BelongsToMany
+    {
+        return $this->belongsToMany(Media::class, 'media_news')->withPivot('usage');
     }
 
     /**

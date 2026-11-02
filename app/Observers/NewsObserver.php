@@ -5,6 +5,7 @@ namespace App\Observers;
 use App\Enums\NewsStatus;
 use App\Models\News;
 use App\Services\Cache\SiteCache;
+use App\Services\Media\MediaUsageSync;
 use App\Services\News\NewsWorkflowException;
 use App\Services\News\PendingNewsCounter;
 use App\Services\News\RevisionRecorder;
@@ -23,6 +24,7 @@ class NewsObserver
     public function __construct(
         private readonly RevisionRecorder $revisions,
         private readonly SiteCache $siteCache,
+        private readonly MediaUsageSync $mediaUsage,
     ) {}
 
     public function saving(News $news): void
@@ -45,6 +47,7 @@ class NewsObserver
         $this->revisions->record($news);
         PendingNewsCounter::flush();
         $this->forgetSiteCache($news);
+        $this->syncMediaUsage($news);
     }
 
     public function deleted(News $news): void
@@ -63,6 +66,17 @@ class NewsObserver
     {
         PendingNewsCounter::flush();
         $this->forgetEverythingAbout($news);
+    }
+
+    /**
+     * جدول استفاده از رسانه فقط وقتی دوباره ساخته می‌شود که متن یا تصویر اصلی عوض شده باشد (یا خبر تازه باشد).
+     * چرا اینجا: قفل حذف رسانه و «استفاده در خبرها» از این جدول می‌خوانند و فرم، دکمه‌ها و خط تولید همه از save() می‌گذرند.
+     */
+    private function syncMediaUsage(News $news): void
+    {
+        if ($news->wasRecentlyCreated || $news->wasChanged(['body', 'featured_media_id'])) {
+            $this->mediaUsage->sync($news);
+        }
     }
 
     /**

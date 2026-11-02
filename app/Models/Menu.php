@@ -2,16 +2,27 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\SanitizesTranslations;
+use App\Observers\MenuObserver;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Spatie\Translatable\HasTranslations;
 
-/** منوی سایت */
+/**
+ * منوی سایت (هدر یا فوتر)
+ *
+ * @property int $id
+ * @property string $location
+ */
 #[Fillable(['location', 'title'])]
+#[ObservedBy(MenuObserver::class)]
 class Menu extends Model
 {
-    use HasTranslations;
+    use SanitizesTranslations;
+
+    /** جایگاه‌های مجاز منو؛ ساخت یا حذف منو از پنل ممکن نیست */
+    public const LOCATIONS = ['header', 'footer'];
 
     /**
      * فیلدهای دوزبانه (کلیدهای fa و en)
@@ -19,6 +30,17 @@ class Menu extends Model
      * @var list<string>
      */
     public array $translatable = ['title'];
+
+    /** عنوان منو متن ساده است */
+    protected function htmlTranslatableFields(): array
+    {
+        return [];
+    }
+
+    protected function plainTextTranslatableFields(): array
+    {
+        return ['title'];
+    }
 
     /**
      * رابطه items

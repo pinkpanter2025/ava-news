@@ -15,11 +15,17 @@ class RolesAndPermissionsSeeder extends Seeder
     /** دسترسی‌های پایه */
     private const PERMISSIONS = [
         'news.view', 'news.create', 'news.update', 'news.delete', 'news.publish', 'news.restore', 'news.force_delete',
-        'comments.view', 'comments.approve', 'comments.delete',
+        'comments.view', 'comments.approve', 'comments.reply', 'comments.delete',
         'categories.view', 'categories.create', 'categories.update', 'categories.delete', 'categories.restore', 'categories.force_delete',
         'tags.view', 'tags.create', 'tags.update', 'tags.delete', 'tags.merge',
         'slider.view', 'slider.create', 'slider.update', 'slider.delete',
         'media.view', 'media.create', 'media.update', 'media.delete',
+        'polls.view', 'polls.create', 'polls.update', 'polls.delete',
+        'contact_messages.view', 'contact_messages.reply', 'contact_messages.delete',
+        'pages.view', 'pages.create', 'pages.update', 'pages.delete', 'pages.restore',
+        'menus.view', 'menus.update',
+        'newsletter.view', 'newsletter.create', 'newsletter.delete', 'newsletter.export',
+        'ads.view', 'ads.update',
         'settings.view', 'settings.update',
         'users.view', 'users.create', 'users.update', 'users.delete',
     ];
@@ -34,7 +40,8 @@ class RolesAndPermissionsSeeder extends Seeder
     {
         // خبرنگار برای تصویر خبر خودش آپلود می‌کند (policy رسانه او را به رسانه‌های خودش محدود می‌کند)
         $reporter = ['news.view', 'news.create', 'news.update', 'media.view', 'media.create', 'media.update'];
-        // دبیر: مدیریت دسته، برچسب، اسلایدر و رسانه (حذف دائمی دسته فقط مدیر کل)
+        // دبیر: مدیریت دسته، برچسب، اسلایدر، رسانه، نظرها، نظرسنجی، پیام تماس، صفحات، منوها، خبرنامه و تبلیغ تصویری
+        // (حذف دائمی دسته، حذف پیام تماس و تبلیغ کدی فقط مدیر کل)
         $editor = [
             ...$reporter,
             'news.publish', 'news.delete', 'news.restore', 'comments.view', 'comments.approve',
@@ -42,10 +49,16 @@ class RolesAndPermissionsSeeder extends Seeder
             'tags.view', 'tags.create', 'tags.update', 'tags.delete', 'tags.merge',
             'slider.view', 'slider.create', 'slider.update', 'slider.delete',
             'media.delete',
+            'comments.reply', 'comments.delete',
+            'polls.view', 'polls.create', 'polls.update', 'polls.delete',
+            'contact_messages.view', 'contact_messages.reply',
+            'pages.view', 'pages.create', 'pages.update', 'pages.delete', 'pages.restore',
+            'menus.view', 'menus.update',
+            'newsletter.view', 'newsletter.create', 'newsletter.delete', 'newsletter.export',
+            'ads.view', 'ads.update',
         ];
         $chiefEditor = [
             ...$editor,
-            'comments.delete',
             'settings.view', 'users.view',
         ];
 

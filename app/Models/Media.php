@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Storage;
 use Spatie\Translatable\HasTranslations;
@@ -90,22 +91,39 @@ class Media extends Model
      */
     public function deletionBlockReason(): ?string
     {
-        $count = $this->featuredInNews()->withTrashed()->count();
+        $featured = $this->featuredInNews()->withTrashed()->count();
 
-        return $count > 0
-            ? 'این تصویر تصویر اصلی '.PersianFormat::number($count).' خبر است و حذف نمی‌شود. ابتدا در آن خبرها تصویر دیگری بگذارید.'
+        if ($featured > 0) {
+            return 'این تصویر تصویر اصلی '.PersianFormat::number($featured).' خبر است و حذف نمی‌شود. ابتدا در آن خبرها تصویر دیگری بگذارید.';
+        }
+
+        // تصویر داخل متن خبر: از جدول media_news (پر شده هنگام ذخیره خبر) خوانده می‌شود، نه جستجوی متن JSON
+        $inBody = $this->usedInNews()->withTrashed()->count();
+
+        return $inBody > 0
+            ? 'این تصویر داخل متن '.PersianFormat::number($inBody).' خبر استفاده شده و حذف نمی‌شود. ابتدا آن را از متن خبرها بردارید.'
             : null;
     }
 
     /**
-     * خبرهایی که این تصویر را تصویر اصلی خود کرده‌اند.
-     * (تصویرهای داخل متن خبر عمداً بررسی نمی‌شوند: جستجوی مسیر داخل متن JSON همه خبرها گران است.)
+     * خبرهایی که این تصویر را تصویر اصلی خود کرده‌اند (ستون مستقیم خبر؛ منبع حقیقت تصویر اصلی).
      *
      * @return HasMany<News, $this>
      */
     public function featuredInNews(): HasMany
     {
         return $this->hasMany(News::class, 'featured_media_id');
+    }
+
+    /**
+     * همه خبرهای استفاده‌کننده (تصویر اصلی یا داخل متن) از جدول media_news.
+     * در pivot ستون usage یکی از featured، body یا both است.
+     *
+     * @return BelongsToMany<News, $this>
+     */
+    public function usedInNews(): BelongsToMany
+    {
+        return $this->belongsToMany(News::class, 'media_news')->withPivot('usage');
     }
 
     /**

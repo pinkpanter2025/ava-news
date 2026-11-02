@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Policies\NewsPolicy;
 use App\Services\AdminActionException;
 use App\Services\Media\MediaLibrary;
+use App\Services\Media\MediaUsageSync;
 use App\Support\PersianFormat;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -30,6 +31,7 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\HtmlString;
 use UnitEnum;
 
@@ -89,7 +91,11 @@ class MediaResource extends Resource
             ->modifyQueryUsing(fn (Builder $query): Builder => $query
                 // ستون‌های سبک + شمارش خبرهای استفاده‌کننده و آپلودکننده، همه یک‌جا (بدون N+1)
                 ->select(['media.id', 'media.path', 'media.disk', 'media.mime', 'media.size', 'media.width', 'media.height', 'media.alt', 'media.sizes', 'media.uploaded_by', 'media.created_at'])
-                ->withCount('featuredInNews')
+                // تصویر اصلی (ستون خبر) و تصویر داخل متن (جدول media_news) هر دو با شمارش؛ بدون N+1
+                ->withCount([
+                    'featuredInNews',
+                    'usedInNews as body_in_news_count' => fn ($news) => $news->whereIn('media_news.usage', [MediaUsageSync::USAGE_BODY, MediaUsageSync::USAGE_BOTH]),
+                ])
                 ->with('uploader:id,name'))
             ->defaultSort('id', 'desc')
             ->paginated([12, 24, 48])
@@ -114,11 +120,9 @@ class MediaResource extends Resource
                         ->color('gray')
                         ->size('xs'),
                     TextColumn::make('usage')
-                        ->state(fn (Media $record): string => ((int) $record->getAttribute('featured_in_news_count')) > 0
-                            ? 'تصویر اصلی '.PersianFormat::number((int) $record->getAttribute('featured_in_news_count')).' خبر'
-                            : 'بلااستفاده')
+                        ->state(fn (Media $record): string => self::usageSummary($record))
                         ->badge()
-                        ->color(fn (Media $record): string => ((int) $record->getAttribute('featured_in_news_count')) > 0 ? 'success' : 'gray'),
+                        ->color(fn (Media $record): string => self::usageSummary($record) === 'بلااستفاده' ? 'gray' : 'success'),
                 ])->space(2),
             ])
             ->filters([
@@ -230,29 +234,64 @@ class MediaResource extends Resource
             ->whereRaw("json_unquote(json_extract(`media`.`alt`, '$.fa')) collate utf8mb4_unicode_ci like ?", [$term])
             ->orWhereRaw("json_unquote(json_extract(`media`.`alt`, '$.en')) collate utf8mb4_unicode_ci like ?", [$term])
             ->orWhere('media.path', 'like', $term)
-            ->orWhereHas('featuredInNews', fn (Builder $news) => $news
+            ->orWhereHas('usedInNews', fn (Builder $news) => $news
                 ->where(fn (Builder $title) => $title
                     ->whereRaw("json_unquote(json_extract(`title`, '$.fa')) collate utf8mb4_unicode_ci like ?", [$term])
                     ->orWhereRaw("json_unquote(json_extract(`title`, '$.en')) collate utf8mb4_unicode_ci like ?", [$term]))));
     }
 
-    /** فهرست خبرهای استفاده‌کننده (فقط تیتر و وضعیت؛ با سقف تا صفحه سنگین نشود) */
+    /** خلاصه‌ی استفاده برای نشان کارت: «تصویر اصلی n خبر»، «داخل متن m خبر» یا «بلااستفاده» */
+    private static function usageSummary(Media $record): string
+    {
+        $featured = (int) $record->getAttribute('featured_in_news_count');
+        $inBody = (int) $record->getAttribute('body_in_news_count');
+
+        $parts = [];
+        if ($featured > 0) {
+            $parts[] = 'تصویر اصلی '.PersianFormat::number($featured).' خبر';
+        }
+        if ($inBody > 0) {
+            $parts[] = 'داخل متن '.PersianFormat::number($inBody).' خبر';
+        }
+
+        return $parts === [] ? 'بلااستفاده' : implode('، ', $parts);
+    }
+
+    /**
+     * فهرست خبرهای استفاده‌کننده (تصویر اصلی یا داخل متن؛ فقط تیتر و وضعیت، با سقف تا صفحه سنگین نشود).
+     * تصویر اصلی از ستون خود خبر و تصویر داخل متن از جدول media_news خوانده می‌شود.
+     */
     public static function usageList(Media $media): HtmlString
     {
         $items = News::query()
             ->withTrashed()
-            ->where('featured_media_id', $media->getKey())
+            ->where(fn (Builder $query) => $query
+                ->where('featured_media_id', $media->getKey())
+                ->orWhereIn('id', DB::table('media_news')->where('media_id', $media->getKey())->select('news_id')))
             ->orderByDesc('id')
             ->limit(self::USAGE_LIMIT + 1)
-            ->get(['id', 'title', 'status', 'deleted_at']);
+            ->get(['id', 'title', 'status', 'featured_media_id', 'deleted_at']);
 
         if ($items->isEmpty()) {
-            return new HtmlString('<p>این تصویر تصویر اصلی هیچ خبری نیست. (تصویرهای داخل متن خبرها در این فهرست بررسی نمی‌شوند.)</p>');
+            return new HtmlString('<p>این تصویر تصویر اصلی یا بخشی از متن هیچ خبری نیست.</p>');
         }
 
-        $lines = $items->take(self::USAGE_LIMIT)->map(fn (News $news): string => '<li>'
-            .e($news->getTranslation('title', 'fa'))
-            .' <span class="text-sm opacity-70">('.e($news->trashed() ? 'حذف‌شده' : $news->status->label()).')</span></li>');
+        $bodyNewsIds = DB::table('media_news')
+            ->where('media_id', $media->getKey())
+            ->whereIn('usage', [MediaUsageSync::USAGE_BODY, MediaUsageSync::USAGE_BOTH])
+            ->pluck('news_id')
+            ->map(fn (mixed $id): int => (int) $id)
+            ->all();
+
+        $lines = $items->take(self::USAGE_LIMIT)->map(function (News $news) use ($media, $bodyNewsIds): string {
+            $kinds = array_filter([
+                $news->featured_media_id === $media->getKey() ? 'تصویر اصلی' : null,
+                in_array($news->getKey(), $bodyNewsIds, true) ? 'داخل متن' : null,
+            ]);
+
+            return '<li>'.e($news->getTranslation('title', 'fa'))
+                .' <span class="text-sm opacity-70">('.e($news->trashed() ? 'حذف‌شده' : $news->status->label()).' - '.e(implode('، ', $kinds)).')</span></li>';
+        });
 
         $more = $items->count() > self::USAGE_LIMIT ? '<p>و خبرهای دیگر...</p>' : '';
 

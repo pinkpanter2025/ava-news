@@ -123,8 +123,7 @@ class CategoryResource extends Resource
                 // شمارش خبر با یک کوئری برای کل صفحه (بدون N+1)
                 ->withCount('news'))
             // ترتیب درختی: گروه والد (به ترتیب والدها)، بعد خود والد، بعد فرزندانش به ترتیب sort_order.
-            // چرا defaultSort و نه modifyQueryUsing: ذخیره ترتیب (reorder) از همان کوئری UPDATE می‌سازد و
-            // زیرکوئری روی خود جدول در UPDATE در MySQL خطا می‌دهد؛ defaultSort فقط هنگام نمایش اعمال می‌شود.
+            // چرا defaultSort و نه modifyQueryUsing: ترتیب فقط هنگام نمایش اعمال شود و به کوئری‌های دیگر جدول نشت نکند.
             ->defaultSort(fn (Builder $query): Builder => $query
                 ->orderByRaw('COALESCE((select p.sort_order from categories p where p.id = categories.parent_id), categories.sort_order)')
                 ->orderByRaw('COALESCE(categories.parent_id, categories.id)')
@@ -133,9 +132,8 @@ class CategoryResource extends Resource
                 ->orderBy('categories.id'))
             ->paginated([25, 50, 100])
             ->defaultPaginationPageOption(50)
-            // کشیدن و رها کردن: بعد از نوشتن شماره‌ها، ترتیب هر گروه هم‌والد پشت سر هم و کش سایت پاک می‌شود
-            ->reorderable('sort_order', fn (): bool => self::userCan('reorder'))
-            ->afterReordering(fn () => app(CategoryService::class)->normalizeSortOrder())
+            // ترتیب فقط با دکمه‌های «بالا/پایین» درون هم‌والدها عوض می‌شود؛ reorder سراسری Filament عمداً خاموش است
+            // (آرایه‌ی شناسه از مرورگر می‌آید و ترتیب والد و فرزند را خراب می‌کرد). ببینید CategoryService::move
             ->columns([
                 TextColumn::make('name')
                     ->label('نام')
@@ -185,6 +183,8 @@ class CategoryResource extends Resource
                     ->using(function (Model $record, array $data, EditAction $action): Model {
                         return self::guarded($action, fn (): Category => app(CategoryService::class)->update(self::asCategory($record), $data), $record);
                     }),
+                self::moveAction('up'),
+                self::moveAction('down'),
                 self::toggleActiveAction(),
                 DeleteAction::make()
                     ->modalDescription('اگر دسته خبر یا زیردسته داشته باشد حذف نمی‌شود.')
@@ -240,6 +240,30 @@ class CategoryResource extends Resource
     public static function getRecordTitle(?Model $record): string
     {
         return $record instanceof Category ? $record->getTranslation('name', 'fa') : 'دسته';
+    }
+
+    /**
+     * جابه‌جایی یک جا بالا/پایین در میان هم‌والدها (دسته اصلی بین دسته‌های اصلی، زیردسته زیر والد خودش).
+     * فقط کلید رکورد و جهت از کاربر می‌آید؛ ترتیب جدید را سرور محاسبه می‌کند، پس درخواست دستکاری‌شده ترتیب را خراب نمی‌کند.
+     */
+    private static function moveAction(string $direction): Action
+    {
+        $isUp = $direction === 'up';
+
+        return Action::make('move'.ucfirst($direction))
+            ->label($isUp ? 'بالا' : 'پایین')
+            ->icon($isUp ? Heroicon::OutlinedArrowUp : Heroicon::OutlinedArrowDown)
+            ->iconButton()
+            ->color('gray')
+            ->tooltip($isUp ? 'یک جا بالاتر (در میان هم‌والدها)' : 'یک جا پایین‌تر (در میان هم‌والدها)')
+            ->visible(fn (Category $record): bool => ! $record->trashed() && self::userCan('reorder'))
+            ->action(function (Category $record) use ($direction): void {
+                abort_unless(self::userCan('reorder'), 403);
+
+                if (! app(CategoryService::class)->move($record, $direction)) {
+                    Notification::make()->warning()->title($direction === 'up' ? 'این دسته از قبل اول گروه خود است' : 'این دسته از قبل آخر گروه خود است')->send();
+                }
+            });
     }
 
     /**
