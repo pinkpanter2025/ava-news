@@ -2,6 +2,9 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\FeatureService;
+use App\Services\SettingService;
+use App\Support\PublicSettings;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -42,6 +45,9 @@ class HandleInertiaRequests extends Middleware
                 'user' => $request->user(),
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+            // ویژگی‌ها و تنظیمات عمومی از کش خوانده می‌شوند؛ پس کوئری اضافه نمی‌زنند
+            'features' => app(FeatureService::class)->all(),
+            'settings' => PublicSettings::from(app(SettingService::class)),
         ];
     }
 }

@@ -3,6 +3,8 @@
 namespace App\Providers;
 
 use App\Models\User;
+use App\Services\FeatureService;
+use App\Services\SettingService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -17,7 +19,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // singleton: یک نمونه در هر درخواست، تا حافظه «هشدار قبلاً ثبت شد» حفظ شود
+        $this->app->singleton(FeatureService::class);
+        $this->app->singleton(SettingService::class);
     }
 
     /**

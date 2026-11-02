@@ -20,10 +20,10 @@ class CreateAdminCommandTest extends TestCase
         $this->seed(RolesAndPermissionsSeeder::class);
 
         $this->artisan('ava:create-admin')
-            ->expectsQuestion('نام', 'مدیر آزمایشی')
-            ->expectsQuestion('ایمیل', 'admin-test@example.com')
-            ->expectsQuestion('رمز عبور (حداقل ۱۲ کاراکتر)', self::TEST_PASSWORD)
-            ->expectsQuestion('تأیید رمز عبور', self::TEST_PASSWORD)
+            ->expectsQuestion('Name', 'مدیر آزمایشی')
+            ->expectsQuestion('Email', 'admin-test@example.com')
+            ->expectsQuestion('Password (at least 12 characters)', self::TEST_PASSWORD)
+            ->expectsQuestion('Confirm password', self::TEST_PASSWORD)
             ->expectsOutputToContain('admin-test@example.com')
             ->assertSuccessful();
 

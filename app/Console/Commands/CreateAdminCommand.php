@@ -19,41 +19,41 @@ class CreateAdminCommand extends Command
 
     protected $signature = 'ava:create-admin';
 
-    protected $description = 'ساخت کاربر مدیر کل (نام، ایمیل و رمز از ترمینال پرسیده می‌شود)';
+    protected $description = 'Create a super admin user (name, email and password are asked in the terminal)';
 
     public function handle(): int
     {
         // بدون نقش، کاربر بی‌دسترسی ساخته می‌شود؛ پس اول مطمئن می‌شویم seeder اجرا شده
         if (! Role::where('name', self::ROLE)->where('guard_name', 'web')->exists()) {
-            $this->error('نقش super_admin وجود ندارد. ابتدا دستور php artisan db:seed را اجرا کنید.');
+            $this->error('The super_admin role does not exist. Run php artisan db:seed first.');
 
             return self::FAILURE;
         }
 
         $name = text(
-            label: 'نام',
+            label: 'Name',
             required: true,
-            validate: fn (string $value) => mb_strlen($value) > 255 ? 'نام نباید بیشتر از ۲۵۵ کاراکتر باشد.' : null,
+            validate: fn (string $value) => mb_strlen($value) > 255 ? 'The name must not be longer than 255 characters.' : null,
         );
 
         $email = text(
-            label: 'ایمیل',
+            label: 'Email',
             required: true,
             validate: fn (string $value) => $this->validateEmail($value),
         );
 
         $plainPassword = password(
-            label: 'رمز عبور (حداقل ۱۲ کاراکتر)',
+            label: 'Password (at least 12 characters)',
             required: true,
             validate: fn (string $value) => mb_strlen($value) < self::MIN_PASSWORD_LENGTH
-                ? 'رمز عبور باید حداقل '.self::MIN_PASSWORD_LENGTH.' کاراکتر باشد.'
+                ? 'The password must be at least '.self::MIN_PASSWORD_LENGTH.' characters.'
                 : null,
         );
 
         password(
-            label: 'تأیید رمز عبور',
+            label: 'Confirm password',
             required: true,
-            validate: fn (string $value) => $value !== $plainPassword ? 'تأیید رمز با رمز عبور یکسان نیست.' : null,
+            validate: fn (string $value) => $value !== $plainPassword ? 'The password confirmation does not match.' : null,
         );
 
         // cast مدل رمز را hash می‌کند؛ ایمیل تأییدشده فرض می‌شود چون مدیر از سرور ساخته می‌شود
@@ -66,7 +66,7 @@ class CreateAdminCommand extends Command
         $user->forceFill(['email_verified_at' => now()])->save();
         $user->assignRole(self::ROLE);
 
-        $this->info("مدیر کل با ایمیل {$email} ساخته شد.");
+        $this->info("Super admin created with email {$email}.");
 
         return self::SUCCESS;
     }
@@ -78,9 +78,9 @@ class CreateAdminCommand extends Command
             ['email' => $value],
             ['email' => ['required', 'email', 'max:255', 'unique:users,email']],
             [
-                'email.email' => 'ایمیل معتبر نیست.',
-                'email.unique' => 'این ایمیل قبلاً ثبت شده است.',
-                'email.max' => 'ایمیل نباید بیشتر از ۲۵۵ کاراکتر باشد.',
+                'email.email' => 'The email is not valid.',
+                'email.unique' => 'This email is already registered.',
+                'email.max' => 'The email must not be longer than 255 characters.',
             ],
         );
 
