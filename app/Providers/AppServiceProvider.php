@@ -2,9 +2,11 @@
 
 namespace App\Providers;
 
+use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 
@@ -24,6 +26,18 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+        $this->configureSuperAdmin();
+    }
+
+    /**
+     * مدیر کل همیشه همه دسترسی‌ها را دارد (حتی دسترسی‌هایی که بعداً اضافه می‌شوند).
+     * چرا Gate::before: نیازی به همگام‌سازی دستی دسترسی‌ها با seeder نیست و
+     * اجرای دوباره seeder هم چیزی را بازنویسی نمی‌کند.
+     * null برگردانده می‌شود تا برای بقیه نقش‌ها بررسی عادی انجام شود.
+     */
+    protected function configureSuperAdmin(): void
+    {
+        Gate::before(fn (User $user) => $user->hasRole('super_admin') ? true : null);
     }
 
     /**

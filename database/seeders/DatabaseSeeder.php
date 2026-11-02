@@ -2,7 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
@@ -11,15 +10,19 @@ class DatabaseSeeder extends Seeder
     use WithoutModelEvents;
 
     /**
-     * Seed the application's database.
+     * همه seeder ها idempotent هستند؛ ترتیب بر اساس وابستگی است
+     * (منوها به دسته‌ها و صفحات لینک می‌دهند).
      */
     public function run(): void
     {
-        // User::factory(10)->create();
-
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
+        $this->call([
+            RolesAndPermissionsSeeder::class,
+            CategorySeeder::class,
+            FeatureSeeder::class,
+            SettingSeeder::class,
+            PriceItemSeeder::class,
+            PageSeeder::class,
+            MenuSeeder::class,
         ]);
     }
 }

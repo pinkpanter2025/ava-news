@@ -1,0 +1,38 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Models\Setting;
+use Illuminate\Database\Seeder;
+
+/** تنظیمات پیش‌فرض سایت */
+class SettingSeeder extends Seeder
+{
+    /** @return array<string, mixed> */
+    private function defaults(): array
+    {
+        return [
+            'site_name' => ['fa' => 'آوا نیوز', 'en' => 'Ava News'],
+            'site_tagline' => ['fa' => 'خبر دقیق، تحلیل روشن', 'en' => 'Accurate news, clear analysis'],
+            'footer_text' => [
+                'fa' => 'آوا نیوز؛ رسانه خبری مستقل با پوشش سیاست، اقتصاد و بین‌الملل.',
+                'en' => 'Ava News: an independent news outlet covering politics, economy and world affairs.',
+            ],
+            // لینک شبکه‌های اجتماعی عمداً خالی است تا مدیر در پنل پر کند
+            'social_telegram' => '',
+            'social_instagram' => '',
+            'social_x' => '',
+            'social_eitaa' => '',
+            'ai_daily_budget_usd' => 1,
+            'slider_count' => 5,
+        ];
+    }
+
+    public function run(): void
+    {
+        foreach ($this->defaults() as $key => $value) {
+            // مقدار موجود (ویرایش‌شده توسط مدیر) دست نمی‌خورد
+            Setting::firstOrCreate(['key' => $key], ['value' => $value]);
+        }
+    }
+}
