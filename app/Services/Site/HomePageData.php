@@ -1,0 +1,235 @@
+<?php
+
+namespace App\Services\Site;
+
+use App\Enums\NewsType;
+use App\Models\AdSlot;
+use App\Models\Category;
+use App\Models\News;
+use App\Models\SliderItem;
+use App\Services\Cache\SiteCache;
+use App\Services\FeatureService;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Storage;
+
+/**
+ * داده‌ی صفحه اصلی: اسلایدر، پربازدیدترین/داغ‌ترین، آخرین اخبار، گزیده، بلوک دسته‌ها، چندرسانه‌ای و تبلیغ‌ها.
+ *
+ * چرا کش با نسخه‌ی چند گروه: خروجی هم به خبرها، هم به دسته‌ها و هم به اسلایدر بستگی دارد؛
+ * نسخه‌ی هر سه در کلید است تا تغییر هر کدام فوراً اثر کند. هر بخش فقط با روشن بودن ویژگی‌اش ساخته می‌شود.
+ */
+class HomePageData
+{
+    private const TTL = 300;
+
+    private const LATEST_LIMIT = 9;
+
+    private const SIDE_LIST_LIMIT = 5;
+
+    private const SELECTED_LIMIT = 3;
+
+    private const CATEGORY_BLOCKS = 3;
+
+    private const CATEGORY_BLOCK_NEWS = 4;
+
+    private const MULTIMEDIA_LIMIT = 4;
+
+    /** «داغ‌ترین»: پربازدیدترین خبرهای این چند ساعت اخیر منتشرشده */
+    private const HOT_WINDOW_HOURS = 48;
+
+    /** «پربازدیدترین»: پربازدیدترین خبرهای این چند روز اخیر */
+    private const MOST_VIEWED_WINDOW_DAYS = 7;
+
+    /** «گزیده»: پربازدیدترین خبرهای این چند روز که جای دیگر صفحه نیامده‌اند */
+    private const SELECTED_WINDOW_DAYS = 30;
+
+    /** کلید جایگاه‌های تبلیغ صفحه اصلی */
+    private const AD_KEYS = ['home_top', 'home_sidebar', 'mobile_home'];
+
+    public function __construct(
+        private readonly SiteCache $cache,
+        private readonly FeatureService $features,
+        private readonly NewsCardPresenter $presenter,
+    ) {}
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function forLocale(string $locale): array
+    {
+        $flags = [
+            (int) $this->features->isEnabled('home_slider'),
+            (int) $this->features->isEnabled('most_viewed'),
+            (int) $this->features->isEnabled('hottest_news'),
+        ];
+        $name = implode(':', ['home', $locale, implode('', $flags), $this->cache->version(SiteCache::GROUP_CATEGORIES), $this->cache->version(SiteCache::GROUP_SLIDER)]);
+
+        /** @var array<string, mixed> */
+        $content = $this->cache->remember(SiteCache::GROUP_NEWS, $name, self::TTL, fn (): array => $this->build($locale));
+
+        // تبلیغ‌ها بازه‌ی زمانی دارند و کش جدا و کوتاه می‌گیرند
+        $content['ads'] = $this->features->isEnabled('ads') ? $this->ads() : [];
+
+        return $content;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function build(string $locale): array
+    {
+        $visible = $this->visibleCategories();
+        $visibleIds = array_values($visible->pluck('id')->all());
+
+        $slider = $this->features->isEnabled('home_slider') ? $this->slider($visibleIds, $locale) : [];
+        $latest = $this->presenter->baseQuery($visibleIds, $locale)->orderByDesc('published_at')->limit(self::LATEST_LIMIT)->get();
+
+        $shownIds = array_merge(array_column($slider, 'id'), $latest->modelKeys());
+
+        return [
+            'slider' => $slider,
+            'most_viewed' => $this->features->isEnabled('most_viewed') ? $this->cards($this->topViewed($visibleIds, $locale, now()->subDays(self::MOST_VIEWED_WINDOW_DAYS), self::SIDE_LIST_LIMIT), $locale) : [],
+            'hottest' => $this->features->isEnabled('hottest_news') ? $this->cards($this->topViewed($visibleIds, $locale, now()->subHours(self::HOT_WINDOW_HOURS), self::SIDE_LIST_LIMIT), $locale) : [],
+            'latest' => $this->cards($latest, $locale),
+            'selected' => $this->cards($this->topViewed($visibleIds, $locale, now()->subDays(self::SELECTED_WINDOW_DAYS), self::SELECTED_LIMIT, $shownIds), $locale),
+            'category_blocks' => $this->categoryBlocks($visible, $locale),
+            'multimedia' => $this->cards(
+                $this->presenter->baseQuery($visibleIds, $locale)->where('type', '!=', NewsType::Text->value)->orderByDesc('published_at')->limit(self::MULTIMEDIA_LIMIT)->get(),
+                $locale,
+            ),
+        ];
+    }
+
+    /**
+     * دسته‌های قابل‌نمایش (فعال و با والد فعال) با ترتیب مدیر.
+     *
+     * @return Collection<int, Category>
+     */
+    private function visibleCategories(): Collection
+    {
+        return Category::query()->publiclyVisible()->orderBy('sort_order')->orderBy('id')->get(['id', 'name', 'slug', 'parent_id', 'sort_order']);
+    }
+
+    /**
+     * @param  list<int>  $visibleIds
+     * @return list<array<string, mixed>>
+     */
+    private function slider(array $visibleIds, string $locale): array
+    {
+        $order = SliderItem::query()->forSite()->pluck('news_id')->all();
+        if ($order === []) {
+            return [];
+        }
+
+        $byId = $this->presenter->baseQuery($visibleIds, $locale)->whereIn('id', $order)->get()->keyBy('id');
+        $cards = [];
+
+        // ترتیب را مدیر در پنل تعیین کرده است، نه کوئری
+        foreach ($order as $id) {
+            $news = $byId->get($id);
+            if ($news instanceof News) {
+                $cards[] = $this->presenter->card($news, $locale);
+            }
+        }
+
+        return $cards;
+    }
+
+    /**
+     * @param  list<int>  $visibleIds
+     * @param  list<int>  $excludeIds
+     * @return Collection<int, News>
+     */
+    private function topViewed(array $visibleIds, string $locale, \DateTimeInterface $since, int $limit, array $excludeIds = []): Collection
+    {
+        return $this->presenter->baseQuery($visibleIds, $locale)
+            ->where('published_at', '>=', $since)
+            ->when($excludeIds !== [], fn ($query) => $query->whereNotIn('id', $excludeIds))
+            ->orderByDesc('views_count')->orderByDesc('published_at')
+            ->limit($limit)
+            ->get();
+    }
+
+    /**
+     * بلوک چند دسته‌ی اول (به ترتیب مدیر) که خبر دارند؛ خبر زیردسته‌ها هم در بلوک والد می‌آید.
+     *
+     * @param  Collection<int, Category>  $visible
+     * @return list<array{name: string, url: string, top: array<string, mixed>, items: list<array<string, mixed>>}>
+     */
+    private function categoryBlocks(Collection $visible, string $locale): array
+    {
+        $prefix = $locale === 'en' ? '/en' : '';
+        $visibleIds = array_values($visible->pluck('id')->all());
+        $children = $visible->whereNotNull('parent_id')->groupBy('parent_id');
+        $blocks = [];
+
+        foreach ($visible->whereNull('parent_id') as $root) {
+            if (count($blocks) >= self::CATEGORY_BLOCKS) {
+                break;
+            }
+
+            $ids = array_merge([$root->id], collect($children->get($root->id, []))->pluck('id')->all());
+            $news = $this->presenter->baseQuery($visibleIds, $locale)
+                ->whereIn('category_id', $ids)
+                ->orderByDesc('published_at')
+                ->limit(self::CATEGORY_BLOCK_NEWS)
+                ->get();
+
+            if ($news->isEmpty()) {
+                continue;
+            }
+
+            $cards = $this->cards($news, $locale);
+            $name = $root->getTranslation('name', $locale, false) ?: $root->getTranslation('name', 'fa', false);
+            $slug = $root->getTranslation('slug', $locale, false) ?: $root->getTranslation('slug', 'fa', false);
+
+            $blocks[] = [
+                'name' => $name,
+                'url' => $prefix.'/category/'.rawurlencode($slug),
+                'top' => $cards[0],
+                'items' => array_slice($cards, 1),
+            ];
+        }
+
+        return $blocks;
+    }
+
+    /**
+     * تبلیغ‌های تصویری فعال هر جایگاه (تبلیغ کدی در زیرقدم ۹ با iframe امن اضافه می‌شود).
+     *
+     * @return array<string, array{title: string, image: string, url: string|null, width: int, height: int}>
+     */
+    private function ads(): array
+    {
+        /** @var array<string, array{title: string, image: string, url: string|null, width: int, height: int}> */
+        return $this->cache->remember(SiteCache::GROUP_ADS, 'home', 60, function (): array {
+            $ads = [];
+
+            foreach (AdSlot::query()->live()->whereIn('key', self::AD_KEYS)->get() as $slot) {
+                if ($slot->type->value !== 'image' || $slot->image === null || $slot->image === '') {
+                    continue;
+                }
+
+                [$width, $height] = array_map('intval', explode('x', (string) $slot->size)) + [0, 0];
+                $ads[$slot->key] = [
+                    'title' => $slot->title,
+                    'image' => Storage::disk('public')->url($slot->image),
+                    'url' => $slot->url,
+                    'width' => $width,
+                    'height' => $height,
+                ];
+            }
+
+            return $ads;
+        });
+    }
+
+    /**
+     * @param  Collection<int, News>  $news
+     * @return list<array<string, mixed>>
+     */
+    private function cards(Collection $news, string $locale): array
+    {
+        return array_values($news->map(fn (News $item): array => $this->presenter->card($item, $locale))->all());
+    }
+}

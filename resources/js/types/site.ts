@@ -70,3 +70,54 @@ export type SiteShell = {
         footer: MenuNode[];
     };
 };
+
+/** کارت خبر در فهرست‌ها (app/Services/Site/NewsCardPresenter.php) */
+export type NewsCard = {
+    id: number;
+    title: string;
+    lead: string;
+    url: string;
+    type: 'text' | 'video' | 'podcast' | 'infographic';
+    breaking: boolean;
+    image: {
+        src: string;
+        thumb: string;
+        large: string;
+        alt: string;
+        width: number;
+        height: number;
+    } | null;
+    category: { name: string; url: string } | null;
+    date: string;
+    views: string;
+    reading_time: number;
+};
+
+/** بلوک یک دسته در صفحه اصلی */
+export type CategoryBlock = {
+    name: string;
+    url: string;
+    top: NewsCard;
+    items: NewsCard[];
+};
+
+/** تبلیغ تصویری یک جایگاه */
+export type AdBanner = {
+    title: string;
+    image: string;
+    url: string | null;
+    width: number;
+    height: number;
+};
+
+/** داده‌ی صفحه اصلی (app/Services/Site/HomePageData.php) */
+export type HomePageProps = {
+    slider: NewsCard[];
+    most_viewed: NewsCard[];
+    hottest: NewsCard[];
+    latest: NewsCard[];
+    selected: NewsCard[];
+    category_blocks: CategoryBlock[];
+    multimedia: NewsCard[];
+    ads: Partial<Record<'home_top' | 'home_sidebar' | 'mobile_home', AdBanner>>;
+};
