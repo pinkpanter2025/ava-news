@@ -1,5 +1,5 @@
 import type { Auth } from '@/types/auth';
-import type { Features, PublicSettings } from '@/types/site';
+import type { Features, PublicSettings, SiteShell } from '@/types/site';
 
 declare module 'react' {
     interface InputHTMLAttributes<T> {
@@ -15,6 +15,7 @@ declare module '@inertiajs/core' {
             sidebarOpen: boolean;
             features: Features;
             settings: PublicSettings;
+            site: SiteShell;
             [key: string]: unknown;
         };
     }

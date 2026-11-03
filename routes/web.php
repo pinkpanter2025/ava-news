@@ -4,7 +4,8 @@ use App\Http\Controllers\Auth\RegisterCaptchaController;
 use App\Http\Controllers\Newsletter\UnsubscribeController;
 use Illuminate\Support\Facades\Route;
 
-Route::inertia('/', 'welcome')->name('home');
+// صفحه اصلی؛ محتوای اصلی در زیرقدم ۲ فاز ۴ ساخته می‌شود
+Route::inertia('/', 'site/home')->name('home');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::inertia('dashboard', 'dashboard')->name('dashboard');

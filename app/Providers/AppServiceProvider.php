@@ -7,12 +7,16 @@ use App\Policies\ActivityPolicy;
 use App\Services\FeatureService;
 use App\Services\News\RevisionRecorder;
 use App\Services\SettingService;
+use App\Support\AdminPanelPath;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\LazyLoadingViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
@@ -82,6 +86,30 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
+     * جلوگیری از N+1 در توسعه: بارگذاری تنبل رابطه در سایت عمومی خطا می‌دهد تا همان لحظه دیده شود.
+     * چرا پنل و تست‌ها فقط لاگ می‌شوند: Filament و تست‌های فاز ۳ در جاهایی رابطه را تنبل می‌خوانند
+     * و آن بخش‌ها قبلاً بازبینی شده‌اند؛ سخت‌گیری فقط برای کد تازه‌ی سایت عمومی لازم است.
+     * روی سرور اصلی (production) خاموش است تا یک رابطه‌ی فراموش‌شده صفحه را از کار نیندازد.
+     */
+    protected function configureLazyLoading(): void
+    {
+        Model::preventLazyLoading(! app()->isProduction());
+
+        Model::handleLazyLoadingViolationUsing(function (Model $model, string $relation): void {
+            $adminPath = AdminPanelPath::resolve();
+            $inAdmin = $adminPath !== null && request()->is($adminPath.'*', 'livewire*');
+
+            if ($inAdmin || app()->runningUnitTests() || app()->runningInConsole()) {
+                Log::warning('بارگذاری تنبل رابطه: '.$model::class.'::'.$relation);
+
+                return;
+            }
+
+            throw new LazyLoadingViolationException($model, $relation);
+        });
+    }
+
+    /**
      * Configure default behaviors for production-ready applications.
      */
     protected function configureDefaults(): void
@@ -91,6 +119,8 @@ class AppServiceProvider extends ServiceProvider
         DB::prohibitDestructiveCommands(
             app()->isProduction(),
         );
+
+        $this->configureLazyLoading();
 
         Password::defaults(fn (): ?Password => app()->isProduction()
             ? Password::min(12)

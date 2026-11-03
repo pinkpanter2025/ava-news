@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Services\FeatureService;
 use App\Services\SettingService;
+use App\Services\Site\SiteShell;
 use App\Support\PublicSettings;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -48,6 +49,8 @@ class HandleInertiaRequests extends Middleware
             // ویژگی‌ها و تنظیمات عمومی از کش خوانده می‌شوند؛ پس کوئری اضافه نمی‌زنند
             'features' => app(FeatureService::class)->all(),
             'settings' => PublicSettings::from(app(SettingService::class)),
+            // قالب مشترک سایت (نوارها، منوها، تاریخ)؛ تنبل و کش‌شده تا فقط صفحه‌های Inertia هزینه‌اش را بدهند
+            'site' => fn (): array => app(SiteShell::class)->forLocale(app()->getLocale() === 'en' ? 'en' : 'fa'),
         ];
     }
 }

@@ -118,11 +118,20 @@ class News extends Model
      */
     public function publicUrl(string $locale = 'fa'): string
     {
+        return url($this->publicPath($locale));
+    }
+
+    /**
+     * مسیر نسبی خبر (بدون دامنه).
+     * چرا جدا از publicUrl: لینک‌های داخل سایت باید نسبی باشند تا با دامنه‌ی توسعه (Herd) و سرور اصلی یکسان کار کنند.
+     */
+    public function publicPath(string $locale = 'fa'): string
+    {
         $slug = $this->getTranslation('slug', $locale, false);
         // خبر بدون نامک در زبان درخواستی به نامک فارسی برمی‌گردد
         $slug = $slug !== '' ? $slug : $this->getTranslation('slug', 'fa', false);
 
-        return url('/news/'.$this->getKey().'/'.rawurlencode($slug));
+        return '/news/'.$this->getKey().'/'.rawurlencode($slug);
     }
 
     /**

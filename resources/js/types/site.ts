@@ -32,3 +32,41 @@ export type PublicSettings = {
     logo_dark?: string;
     favicon?: string;
 };
+
+/** آیتم منو؛ زیرآیتم فقط یک سطح دارد */
+export type MenuNode = {
+    id: number;
+    title: string;
+    url: string;
+    children?: MenuNode[];
+};
+
+/** خبر فوری در نوار بالای سایت */
+export type BreakingItem = {
+    id: number;
+    title: string;
+    url: string;
+};
+
+/** یک قلم نوار قیمت؛ اعداد از سمت سرور با ارقام و جداکننده‌ی زبان آماده شده‌اند */
+export type PriceTickerItem = {
+    key: string;
+    name: string;
+    price: string;
+    change: string | null;
+    direction: 'up' | 'down' | null;
+};
+
+/** داده‌ی قالب مشترک (app/Services/Site/SiteShell.php) */
+export type SiteShell = {
+    locale: 'fa' | 'en';
+    dir: 'rtl' | 'ltr';
+    date_label: string;
+    last_updated: string | null;
+    breaking: BreakingItem[];
+    prices: PriceTickerItem[];
+    menus: {
+        header: MenuNode[];
+        footer: MenuNode[];
+    };
+};
