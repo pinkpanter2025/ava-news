@@ -21,6 +21,7 @@ final readonly class DashboardAudience
         public bool $isAuthorScoped,
         public bool $canSeeConfidential,
         public bool $canSeeComments,
+        public bool $isSuperAdmin = false,
     ) {}
 
     public static function for(?User $user): self
@@ -37,6 +38,7 @@ final readonly class DashboardAudience
             isAuthorScoped: $isAuthorScoped,
             canSeeConfidential: $user->hasAnyRole(self::CONFIDENTIAL_ROLES),
             canSeeComments: ! $isAuthorScoped && self::hasCommentsPermission($user),
+            isSuperAdmin: $user->hasRole('super_admin'),
         );
     }
 
@@ -44,6 +46,12 @@ final readonly class DashboardAudience
     private static function hasCommentsPermission(User $user): bool
     {
         return $user->hasRole('super_admin') || $user->can('comments.view');
+    }
+
+    /** دبیر به بالا: آمار کل، نمودارها و فهرست‌های روز را می‌بیند (خبرنگار فقط کارت‌ها، کارها و دسترسی سریع) */
+    public function seesSiteWideStats(): bool
+    {
+        return ! $this->isAuthorScoped;
     }
 
     /** شناسه نویسنده برای فیلتر کوئری؛ null یعنی بدون محدودیت. کاربر ناشناس به شناسه ۰ می‌رسد تا چیزی نبیند */

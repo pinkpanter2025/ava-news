@@ -3,34 +3,42 @@
 namespace App\Filament\Widgets;
 
 use App\Filament\Concerns\ResolvesDashboardAudience;
-use App\Services\Dashboard\DashboardStats;
+use App\Services\Dashboard\DashboardInsights;
 use Filament\Widgets\ChartWidget;
 
-/** نمودار خطی بازدید ۷ روز اخیر با برچسب روزهای شمسی */
+/** نمودار بازدید ۷ یا ۳۰ روز اخیر (از visit_daily_stats) با برچسب شمسی؛ فقط دبیر به بالا */
 class VisitsChartWidget extends ChartWidget
 {
     use ResolvesDashboardAudience;
 
-    protected static ?int $sort = 2;
+    protected static ?int $sort = 4;
 
     protected static bool $isLazy = false;
 
-    protected ?string $heading = 'بازدید ۷ روز اخیر';
+    protected int|string|array $columnSpan = 'full';
+
+    protected ?string $heading = 'روند بازدید';
 
     protected ?string $pollingInterval = null;
 
-    protected ?string $maxHeight = '260px';
+    protected ?string $maxHeight = '280px';
+
+    public ?string $filter = '7';
 
     public static function canView(): bool
     {
-        return static::audience()->userId !== null;
+        return static::audience()->seesSiteWideStats();
+    }
+
+    /** @return array<int|string, string> */
+    protected function getFilters(): array
+    {
+        return ['7' => '۷ روز اخیر', '30' => '۳۰ روز اخیر'];
     }
 
     public function getDescription(): ?string
     {
-        $chart = app(DashboardStats::class)->visitsChart(static::audience());
-
-        return array_sum($chart['data']) === 0 ? 'داده‌ای ثبت نشده' : null;
+        return array_sum($this->series()['data']) === 0 ? 'داده‌ای ثبت نشده' : null;
     }
 
     protected function getType(): string
@@ -41,15 +49,26 @@ class VisitsChartWidget extends ChartWidget
     /** @return array<string, mixed> */
     protected function getData(): array
     {
-        $chart = app(DashboardStats::class)->visitsChart(static::audience());
+        $series = $this->series();
 
         return [
             'datasets' => [[
                 'label' => 'بازدید',
-                'data' => $chart['data'],
+                'data' => $series['data'],
                 'tension' => 0.3,
+                'fill' => true,
+                // نارنجی برند؛ زمینه‌ی کم‌رنگ زیر خط
+                'borderColor' => '#f27420',
+                'backgroundColor' => 'rgba(242, 116, 32, 0.15)',
+                'pointBackgroundColor' => '#f27420',
             ]],
-            'labels' => $chart['labels'],
+            'labels' => $series['labels'],
         ];
+    }
+
+    /** @return array{labels: list<string>, data: list<int>} */
+    private function series(): array
+    {
+        return app(DashboardInsights::class)->visitsSeries($this->filter === '30' ? 30 : 7);
     }
 }

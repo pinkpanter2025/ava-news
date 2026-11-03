@@ -3,21 +3,17 @@
 namespace Tests\Feature\Admin;
 
 use App\Enums\AiJobType;
-use App\Enums\CommentStatus;
 use App\Enums\NewsStatus;
 use App\Enums\ServiceHealth;
 use App\Filament\Resources\News\NewsResource;
 use App\Filament\Resources\News\Pages\ListNews;
 use App\Filament\Resources\PendingNews\PendingNewsResource;
-use App\Filament\Widgets\DashboardStatsOverview;
-use App\Filament\Widgets\PendingCommentsTableWidget;
-use App\Filament\Widgets\PendingNewsTableWidget;
+use App\Filament\Widgets\MyTasksWidget;
 use App\Filament\Widgets\ServicesStatusWidget;
 use App\Filament\Widgets\VisitsChartWidget;
 use App\Models\AiJob;
 use App\Models\AiProvider;
 use App\Models\Category;
-use App\Models\Comment;
 use App\Models\Media;
 use App\Models\News;
 use App\Models\PriceSource;
@@ -25,6 +21,7 @@ use App\Models\RssFeed;
 use App\Models\User;
 use App\Models\VisitDailyStat;
 use App\Services\Dashboard\DashboardAudience;
+use App\Services\Dashboard\DashboardInsights;
 use App\Services\Dashboard\DashboardStats;
 use App\Services\SettingService;
 use App\Support\Admin\DashboardLinks;
@@ -72,8 +69,8 @@ class AdminDashboardTest extends TestCase
             ->get($this->dashboardUrl())
             ->assertOk()
             ->assertSee('بازدید امروز')
-            ->assertSee('بازدید ۷ روز اخیر')
-            ->assertSee('آخرین خبرهای منتظر تأیید');
+            ->assertSee('کارهای من')
+            ->assertSee('دسترسی سریع');
     }
 
     #[DataProvider('roles')]
@@ -95,7 +92,7 @@ class AdminDashboardTest extends TestCase
                 ->get($this->dashboardUrl())
                 ->assertOk()
                 ->assertDontSee('هزینه هوش مصنوعی امروز')
-                ->assertDontSee('وضعیت سرویس‌ها');
+                ->assertDontSee('سلامت سیستم');
 
             $this->assertFalse(ServicesStatusWidget::canView());
         }
@@ -106,11 +103,10 @@ class AdminDashboardTest extends TestCase
         $users = [$this->makePanelUser('chief_editor'), $this->makePanelUser('super_admin')];
 
         foreach ($users as $user) {
-            $this->actingAs($user, 'admin')
-                ->get($this->dashboardUrl())
-                ->assertOk()
+            $this->actingAs($user, 'admin')->get($this->dashboardUrl())->assertOk();
+            Livewire::test(ServicesStatusWidget::class)
                 ->assertSee('هزینه هوش مصنوعی امروز')
-                ->assertSee('وضعیت سرویس‌ها');
+                ->assertSee('سلامت سیستم');
 
             $this->assertTrue(ServicesStatusWidget::canView());
         }
@@ -121,7 +117,7 @@ class AdminDashboardTest extends TestCase
         $editor = $this->makePanelUser('editor');
         $this->actingAs($editor, 'admin');
         $this->assertSame(PendingNewsResource::getUrl(), DashboardLinks::pendingNews());
-        Livewire::test(DashboardStatsOverview::class)->assertSeeHtml('href="'.PendingNewsResource::getUrl().'"');
+        Livewire::test(MyTasksWidget::class)->assertSeeHtml('href="'.PendingNewsResource::getUrl().'"');
 
         // خبرنگار صف تأیید ندارد؛ لینکش فهرست اخبار با فیلتر «منتظر تأیید» است
         $reporter = $this->makePanelUser('reporter');
@@ -139,18 +135,6 @@ class AdminDashboardTest extends TestCase
             ->test(ListNews::class)
             ->assertCanSeeTableRecords([$mine])
             ->assertCanNotSeeTableRecords([$draft]);
-    }
-
-    public function test_comments_table_is_hidden_for_reporter_and_shown_for_editor(): void
-    {
-        $reporter = $this->makePanelUser('reporter');
-        $editor = $this->makePanelUser('editor');
-
-        $this->actingAs($reporter, 'admin');
-        $this->assertFalse(PendingCommentsTableWidget::canView());
-
-        $this->actingAs($editor, 'admin');
-        $this->assertTrue(PendingCommentsTableWidget::canView());
     }
 
     public function test_reporter_sees_only_own_news_stats(): void
@@ -174,10 +158,10 @@ class AdminDashboardTest extends TestCase
         // کش خبرنگار اول نباید به خبرنگار دوم نشت کند
         $this->assertSame(['visits_today' => 100, 'published_today' => 2, 'pending_news' => 1], $otherOverview);
 
-        $this->actingAs($mine, 'admin');
-        Livewire::test(PendingNewsTableWidget::class)
-            ->assertSee($myPending->getTranslation('title', 'fa'))
-            ->assertDontSee($otherPending->getTranslation('title', 'fa'));
+        // «کارهای من» خبرنگار فقط خبرهای منتظر خودش را می‌شمارد
+        $tasks = collect(app(DashboardInsights::class)->tasks(DashboardAudience::for($mine), false))->keyBy('key');
+        $this->assertSame(1, $tasks['pending_news']['count']);
+        $this->assertNotSame($myPending->id, $otherPending->id);
     }
 
     public function test_editor_sees_overall_stats(): void
@@ -189,35 +173,6 @@ class AdminDashboardTest extends TestCase
         $editor = $this->makePanelUser('editor');
 
         $this->assertSame(2, app(DashboardStats::class)->overview(DashboardAudience::for($editor))['pending_news']);
-    }
-
-    public function test_pending_comments_table_shows_guest_and_user_without_extra_queries_per_row(): void
-    {
-        $news = $this->makeNews($this->makePanelUser('reporter'), NewsStatus::Published, now());
-        $member = User::factory()->create(['name' => 'کاربر نمونه']);
-        foreach (range(1, 5) as $i) {
-            Comment::create([
-                'news_id' => $news->id,
-                'user_id' => $i % 2 === 0 ? $member->id : null,
-                'guest_name' => $i % 2 === 0 ? null : "مهمان {$i}",
-                'body' => str_repeat('متن نظر ', 30),
-                'status' => CommentStatus::Pending,
-            ]);
-        }
-        Comment::create(['news_id' => $news->id, 'body' => 'نظر تأییدشده', 'status' => CommentStatus::Approved]);
-
-        $this->actingAs($this->makePanelUser('editor'), 'admin');
-        Livewire::test(PendingCommentsTableWidget::class)
-            ->assertSee('کاربر نمونه')
-            ->assertSee('مهمان 1')
-            ->assertDontSee('نظر تأییدشده');
-
-        // بدون N+1: تعداد کوئری به تعداد ردیف‌ها وابسته نیست
-        DB::flushQueryLog();
-        DB::enableQueryLog();
-        Cache::flush();
-        Livewire::test(PendingCommentsTableWidget::class);
-        $this->assertLessThan(20, count(DB::getQueryLog()));
     }
 
     public function test_results_are_cached_for_five_minutes(): void
@@ -279,8 +234,11 @@ class AdminDashboardTest extends TestCase
         $this->assertTrue($cost['is_over_budget']);
 
         $this->actingAs($this->makePanelUser('chief_editor'), 'admin');
-        Livewire::test(DashboardStatsOverview::class)
-            ->assertSee('هشدار: از سقف روزانه گذشته است');
+        // در «سلامت سیستم» هزینه‌ی بیش از سقف قرمز است و نوار پیشرفت پر می‌شود
+        $item = collect(app(DashboardStats::class)->servicesStatus())->keyBy('key')['ai_cost'];
+        $this->assertSame(ServiceHealth::Error, $item['health']);
+        $this->assertSame(100, $item['meter']);
+        Livewire::test(ServicesStatusWidget::class)->assertSee('دلار از سقف');
     }
 
     public function test_ai_cost_default_budget_is_one_dollar(): void
@@ -300,9 +258,8 @@ class AdminDashboardTest extends TestCase
         $this->assertSame(ServiceHealth::NotConfigured, $services['ai']['health']);
         $this->assertLessThanOrEqual(140, mb_strlen($services['rss']['details'][0]));
 
-        $this->actingAs($this->makePanelUser('super_admin'), 'admin')
-            ->get($this->dashboardUrl())
-            ->assertOk()
+        $this->actingAs($this->makePanelUser('super_admin'), 'admin');
+        Livewire::test(ServicesStatusWidget::class)
             ->assertSee('فید خراب')
             ->assertSee('منبع قیمت خراب')
             ->assertSee('هشدار')
@@ -326,9 +283,8 @@ class AdminDashboardTest extends TestCase
     {
         AiProvider::create(['name' => 'ارائه‌دهنده امن', 'driver' => 'openai', 'model' => 'm', 'api_key' => 'sk-super-secret-key-123', 'is_active' => true, 'is_default' => true]);
 
-        $this->actingAs($this->makePanelUser('super_admin'), 'admin')
-            ->get($this->dashboardUrl())
-            ->assertOk()
+        $this->actingAs($this->makePanelUser('super_admin'), 'admin');
+        Livewire::test(ServicesStatusWidget::class)
             ->assertSee('ارائه‌دهنده امن')
             ->assertDontSee('sk-super-secret-key-123')
             ->assertDontSee('api_key');
@@ -338,9 +294,8 @@ class AdminDashboardTest extends TestCase
     {
         config(['backup.monitor_backups.0.disks' => ['disk-that-does-not-exist']]);
 
-        $this->actingAs($this->makePanelUser('super_admin'), 'admin')
-            ->get($this->dashboardUrl())
-            ->assertOk()
+        $this->actingAs($this->makePanelUser('super_admin'), 'admin');
+        Livewire::test(ServicesStatusWidget::class)
             ->assertSee('آخرین بکاپ');
 
         $backup = collect(app(DashboardStats::class)->servicesStatus())->firstWhere('key', 'backup');
@@ -379,9 +334,8 @@ class AdminDashboardTest extends TestCase
     {
         $this->putFakeBackup(now()->subDays(10)->getTimestamp(), 1);
 
-        $this->actingAs($this->makePanelUser('super_admin'), 'admin')
-            ->get($this->dashboardUrl())
-            ->assertOk()
+        $this->actingAs($this->makePanelUser('super_admin'), 'admin');
+        Livewire::test(ServicesStatusWidget::class)
             ->assertSee('آخرین بکاپ')
             ->assertSee('خطا');
     }
@@ -422,9 +376,8 @@ class AdminDashboardTest extends TestCase
         $services = collect(app(DashboardStats::class)->servicesStatus());
         $this->assertTrue($services->every(fn (array $service): bool => $service['health'] === ServiceHealth::NotConfigured));
 
-        $this->actingAs($this->makePanelUser('super_admin'), 'admin')
-            ->get($this->dashboardUrl())
-            ->assertOk()
+        $this->actingAs($this->makePanelUser('super_admin'), 'admin');
+        Livewire::test(ServicesStatusWidget::class)
             ->assertSee('تنظیم نشده')
             ->assertSee('وضعیت کلی: هنوز راه‌اندازی نشده')
             ->assertDontSee('وضعیت کلی: خطا');

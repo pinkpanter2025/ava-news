@@ -28,7 +28,7 @@ use Throwable;
  * چرا یک سرویس مرکزی: ویجت‌ها فقط نمایش می‌دهند، کوئری و کش یک جا می‌ماند و جدا از Filament تست می‌شود.
  * همه روزها به وقت app timezone (Asia/Tehran) حساب می‌شوند، نه UTC.
  *
- * @phpstan-type ServiceItem array{key: string, label: string, health: ServiceHealth, summary: string, details: list<string>}
+ * @phpstan-type ServiceItem array{key: string, label: string, health: ServiceHealth, summary: string, details: list<string>, meter: int|null}
  */
 class DashboardStats
 {
@@ -166,6 +166,8 @@ class DashboardStats
             $this->aiProviderStatus(),
             $this->priceSourcesStatus(),
             $this->backupStatus(),
+            $this->queueItem(),
+            $this->aiCostItem(),
         ]);
     }
 
@@ -180,6 +182,35 @@ class DashboardStats
         return VisitDailyStat::query()->when($audience->authorId() !== null, fn (Builder $query) => $query
             ->where('visitable_type', (new News)->getMorphClass())
             ->whereIn('visitable_id', News::query()->where('author_id', $audience->authorId())->select('id')));
+    }
+
+    /** @return ServiceItem */
+    private function queueItem(): array
+    {
+        $queue = app(DashboardInsights::class)->queueStatus();
+
+        return $this->item('queue', 'صف کارها', $queue['health'], $queue['summary']);
+    }
+
+    /**
+     * هزینه‌ی هوش مصنوعی امروز نسبت به سقف روزانه؛ نوار پیشرفت دارد (meter = درصد مصرف).
+     *
+     * @return ServiceItem
+     */
+    private function aiCostItem(): array
+    {
+        $cost = $this->aiCost();
+        $percent = $cost['budget'] > 0 ? (int) min(100, round($cost['spent'] / $cost['budget'] * 100)) : 0;
+        $summary = PersianFormat::number($cost['spent'], 4).' دلار از سقف '.PersianFormat::number($cost['budget'], 2).' دلار';
+
+        $health = match (true) {
+            $cost['spent'] <= 0.0 => ServiceHealth::NotConfigured,
+            $cost['is_over_budget'] => ServiceHealth::Error,
+            $percent >= 80 => ServiceHealth::Warning,
+            default => ServiceHealth::Healthy,
+        };
+
+        return $this->item('ai_cost', 'هزینه هوش مصنوعی امروز', $health, $summary, [], $percent);
     }
 
     /** @return ServiceItem */
@@ -321,9 +352,9 @@ class DashboardStats
      * @param  list<string>  $details
      * @return ServiceItem
      */
-    private function item(string $key, string $label, ServiceHealth $health, string $summary, array $details = []): array
+    private function item(string $key, string $label, ServiceHealth $health, string $summary, array $details = [], ?int $meter = null): array
     {
-        return ['key' => $key, 'label' => $label, 'health' => $health, 'summary' => $summary, 'details' => $details];
+        return ['key' => $key, 'label' => $label, 'health' => $health, 'summary' => $summary, 'details' => $details, 'meter' => $meter];
     }
 
     /**

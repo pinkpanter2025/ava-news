@@ -7,14 +7,12 @@ use App\Filament\Concerns\ResolvesDashboardAudience;
 use App\Services\Dashboard\DashboardStats;
 use Filament\Widgets\Widget;
 
-/** کارت وضعیت سرویس‌ها؛ محرمانه: فقط سردبیر ارشد و مدیر کل (برای بقیه اصلاً رندر نمی‌شود) */
+/** سلامت سیستم (RSS، قیمت، هوش مصنوعی، بکاپ، صف)؛ بارگذاری تنبل؛ محرمانه: فقط سردبیر ارشد و مدیر کل (برای بقیه اصلاً رندر نمی‌شود) */
 class ServicesStatusWidget extends Widget
 {
     use ResolvesDashboardAudience;
 
-    protected static ?int $sort = 3;
-
-    protected static bool $isLazy = false;
+    protected static ?int $sort = 8;
 
     protected int|string|array $columnSpan = 'full';
 

@@ -185,6 +185,13 @@ class NewsTable
                 ->placeholder('همه')
                 ->trueLabel('فقط فوری')
                 ->falseLabel('غیر فوری'),
+            // لینک «کارهای من» در داشبورد: خبرهای منتشرنشده‌ای که هنوز تصویر اصلی ندارند
+            Filter::make('needs_image')
+                ->label('نیاز به آپلود تصویر')
+                ->toggle()
+                ->query(fn (Builder $query): Builder => $query
+                    ->whereNull('featured_media_id')
+                    ->whereIn('status', [NewsStatus::Draft, NewsStatus::Pending, NewsStatus::Scheduled, NewsStatus::Rejected])),
             TernaryFilter::make('is_featured')
                 ->label('گزیده')
                 ->placeholder('همه')
