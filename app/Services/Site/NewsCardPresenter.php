@@ -30,11 +30,23 @@ class NewsCardPresenter
      */
     public function baseQuery(array $visibleCategoryIds, string $locale): Builder
     {
-        return News::query()
+        return $this->decorate(News::query(), $visibleCategoryIds, $locale);
+    }
+
+    /**
+     * همان قالب کوئری روی یک کوئری دلخواه (مثلاً کوئری Scout در جستجو).
+     *
+     * @param  Builder<News>  $query
+     * @param  list<int>  $visibleCategoryIds
+     * @return Builder<News>
+     */
+    public function decorate(Builder $query, array $visibleCategoryIds, string $locale): Builder
+    {
+        return $query
             ->select(self::COLUMNS)
             ->published()
             ->whereIn('category_id', $visibleCategoryIds)
-            ->when($locale === 'en', fn (Builder $query) => $query->where('en_enabled', true))
+            ->when($locale === 'en', fn (Builder $inner) => $inner->where('en_enabled', true))
             ->with([
                 'category' => fn (BelongsTo $relation) => $relation->select(['id', 'name', 'slug', 'parent_id']),
                 'featuredMedia' => fn (BelongsTo $relation) => $relation->select(['id', 'path', 'disk', 'sizes', 'alt', 'width', 'height']),

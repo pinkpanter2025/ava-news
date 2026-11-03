@@ -5,6 +5,7 @@ use App\Http\Controllers\Newsletter\UnsubscribeController;
 use App\Http\Controllers\Site\CaptchaImageController;
 use App\Http\Controllers\Site\CommentController;
 use App\Http\Controllers\Site\HomeController;
+use App\Http\Controllers\Site\ListingController;
 use App\Http\Controllers\Site\NewsController;
 use App\Http\Controllers\Site\PollVoteController;
 use App\Services\Captcha\CaptchaService;
@@ -17,6 +18,12 @@ Route::get('news/{id}/{slug}', [NewsController::class, 'show'])->whereNumber('id
 Route::get('n/{id}', [NewsController::class, 'short'])->whereNumber('id')->name('news.short');
 Route::post('news/{id}/comments', [CommentController::class, 'store'])->whereNumber('id')->middleware('throttle:comments')->name('news.comments.store');
 Route::post('polls/{poll}/vote', [PollVoteController::class, 'store'])->whereNumber('poll')->middleware('throttle:poll-vote')->name('polls.vote');
+// فهرست‌ها: دسته، برچسب، نویسنده، جستجو (با سقف درخواست) و آرشیو شمسی
+Route::get('category/{slug}', [ListingController::class, 'category'])->name('category.show');
+Route::get('tag/{slug}', [ListingController::class, 'tag'])->name('tag.show');
+Route::get('author/{username}', [ListingController::class, 'author'])->name('author.show');
+Route::get('search', [ListingController::class, 'search'])->middleware('throttle:60,1')->name('search');
+Route::get('archive', [ListingController::class, 'archive'])->name('archive');
 // تصویر کپچای فرم‌های عمومی (نظر، تماس)
 Route::get('captcha/{scope}', CaptchaImageController::class)->whereIn('scope', CaptchaService::PUBLIC_FORM_SCOPES)->middleware('throttle:register-captcha')->name('captcha.public');
 

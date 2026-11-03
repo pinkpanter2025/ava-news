@@ -1,0 +1,158 @@
+/* استایل صفحه‌های فهرستی (دسته، برچسب، نویسنده، جستجو، آرشیو)، صفحه‌بندی و جدول قیمت */
+
+.s-listing {
+    padding-block: 20px 0;
+}
+
+.s-listing__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 8px 16px;
+    margin-bottom: 16px;
+}
+
+.s-listing__title {
+    margin: 0;
+    font-size: 24px;
+    line-height: 40px;
+    font-weight: 800;
+}
+
+@media (min-width: 900px) {
+    .s-listing__title {
+        font-size: 26px;
+    }
+}
+
+.s-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 20px;
+}
+
+.s-listing__layout {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 32px;
+    align-items: flex-start;
+}
+
+.s-listing__main {
+    flex: 999 1 560px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+.s-listing__side {
+    flex: 1 1 280px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+.s-empty {
+    padding: 32px 16px;
+    border: 1px dashed var(--border-site);
+    border-radius: var(--r-md);
+    text-align: center;
+    color: var(--ink-muted);
+}
+
+.s-featured {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.s-featured .s-img {
+    border-radius: var(--r-lg);
+}
+
+.s-featured__title {
+    font-size: 22px;
+    line-height: 38px;
+    font-weight: 800;
+}
+
+.s-featured__lead {
+    color: var(--ink-muted);
+}
+
+.s-pagination {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    justify-content: center;
+}
+
+.s-page {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    height: 44px;
+    padding-inline: 12px;
+    border: 1px solid var(--border-site);
+    border-radius: var(--r-md);
+    font-weight: 600;
+}
+
+.s-page--on {
+    background: var(--brand-navy);
+    border-color: var(--brand-navy);
+    color: var(--on-navy) !important;
+}
+
+.s-archive {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 12px;
+    margin-bottom: 24px;
+    padding: 16px;
+    border: 1px solid var(--border-site);
+    border-radius: var(--r-lg);
+    background: var(--surface-subtle);
+}
+
+.s-archive .s-form__cell {
+    flex: 1 1 120px;
+}
+
+.s-tablewrap {
+    overflow-x: auto;
+    border: 1px solid var(--border-site);
+    border-radius: var(--r-md);
+}
+
+.s-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+}
+
+.s-table th,
+.s-table td {
+    padding: 10px 14px;
+    text-align: start;
+    border-bottom: 1px solid var(--border-site);
+}
+
+.s-table thead th {
+    background: var(--surface-subtle);
+    font-weight: 700;
+}
+
+.s-table tbody tr:last-child th,
+.s-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.s-table tbody th {
+    font-weight: 600;
+}

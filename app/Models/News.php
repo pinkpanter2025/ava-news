@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Laravel\Scout\Searchable;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
 
@@ -51,7 +52,36 @@ use Spatie\Activitylog\Support\LogOptions;
 #[UsePolicy(NewsPolicy::class)]
 class News extends Model
 {
-    use LogsActivity, SanitizesTranslations, SoftDeletes;
+    use LogsActivity, SanitizesTranslations, Searchable, SoftDeletes;
+
+    /**
+     * فقط خبر منتشرشده در نمایه‌ی جستجو می‌ماند (پیش‌نویس و رد‌شده هرگز پیدا نمی‌شوند).
+     * خبر زمان‌بندی‌شده هم با رسیدن زمانش و ذخیره‌ی بعدی وارد می‌شود؛ فیلتر نهایی «منتشرشده تا همین لحظه» در خود کوئری سایت هم هست.
+     */
+    public function shouldBeSearchable(): bool
+    {
+        return $this->status === NewsStatus::Published;
+    }
+
+    /**
+     * داده‌ی نمایه‌ی جستجو. کلیدها همان ستون‌های جدول‌اند چون درایور database روی همین ستون‌ها جستجو می‌کند
+     * (و مقدارها را نادیده می‌گیرد)؛ برای Meilisearch مقدارها متن ساده‌ی دو زبان‌اند.
+     *
+     * @return array<string, string>
+     */
+    public function toSearchableArray(): array
+    {
+        $plain = fn (string $field): string => trim(implode(' ', array_filter(array_map(
+            fn ($text): string => trim(strip_tags((string) $text)),
+            $this->getTranslations($field),
+        ))));
+
+        return [
+            'title' => $plain('title'),
+            'lead' => $plain('lead'),
+            'body' => $plain('body'),
+        ];
+    }
 
     /** نام لاگ فعالیت‌های خبر در activitylog */
     public const LOG_NAME = 'news';

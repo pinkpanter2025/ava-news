@@ -92,10 +92,28 @@ class SiteShell
      */
     public function prices(string $locale): array
     {
+        return $this->priceRows('show_in_ticker', 'ticker:'.$locale, $locale);
+    }
+
+    /**
+     * اقلام جدول قیمت صفحه‌ی اقتصاد (همان قالب نوار، با ستون show_in_table).
+     *
+     * @return list<array{key: string, name: string, price: string, change: string|null, direction: string|null}>
+     */
+    public function priceTable(string $locale): array
+    {
+        return $this->priceRows('show_in_table', 'table:'.$locale, $locale);
+    }
+
+    /**
+     * @return list<array{key: string, name: string, price: string, change: string|null, direction: string|null}>
+     */
+    private function priceRows(string $flagColumn, string $cacheName, string $locale): array
+    {
         /** @var list<array{key: string, name: string, price: string, change: string|null, direction: string|null}> */
-        return $this->cache->remember(SiteCache::GROUP_PRICES, 'ticker:'.$locale, self::PRICES_TTL, function () use ($locale): array {
+        return $this->cache->remember(SiteCache::GROUP_PRICES, $cacheName, self::PRICES_TTL, function () use ($locale, $flagColumn): array {
             $items = PriceItem::query()
-                ->where('show_in_ticker', true)
+                ->where($flagColumn, true)
                 ->orderBy('sort_order')->orderBy('id')
                 ->get();
 
