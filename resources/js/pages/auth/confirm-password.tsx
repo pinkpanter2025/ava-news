@@ -1,66 +1,46 @@
 import { Form, Head } from '@inertiajs/react';
-import InputError from '@/components/input-error';
-import PasswordInput from '@/components/password-input';
-import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/label';
-import { Spinner } from '@/components/ui/spinner';
+import { AuthCard, Field, PasswordField } from '@/components/site/auth-ui';
 import { store } from '@/routes/password/confirm';
-import {
-    index as confirmOptions,
-    store as confirmStore,
-} from '@/actions/Laravel/Passkeys/Http/Controllers/PasskeyConfirmationController';
-import PasskeyVerify from '@/components/passkey-verify';
 
+/** تأیید دوباره‌ی رمز پیش از کار حساس */
 export default function ConfirmPassword() {
     return (
-        <>
-            <Head title="Confirm password" />
-
-            <PasskeyVerify
-                routes={{
-                    options: confirmOptions(),
-                    submit: confirmStore(),
-                }}
-                label="Confirm with passkey"
-                loadingLabel="Confirming..."
-                separator="Or confirm with password"
-            />
-
-            <Form {...store.form()} resetOnSuccess={['password']}>
+        <AuthCard
+            title="تأیید رمز"
+            description="این بخش حساس است؛ لطفاً رمز خود را دوباره وارد کنید."
+        >
+            <Head title="تأیید رمز" />
+            <Form
+                {...store.form()}
+                resetOnSuccess={['password']}
+                className="s-form s-form--plain"
+            >
                 {({ processing, errors }) => (
-                    <div className="space-y-6">
-                        <div className="grid gap-2">
-                            <Label htmlFor="password">Password</Label>
-                            <PasswordInput
+                    <>
+                        <Field
+                            id="password"
+                            label="رمز عبور"
+                            error={errors.password}
+                        >
+                            <PasswordField
                                 id="password"
                                 name="password"
-                                placeholder="Password"
                                 autoComplete="current-password"
                                 autoFocus
+                                error={errors.password}
                             />
-
-                            <InputError message={errors.password} />
-                        </div>
-
-                        <div className="flex items-center">
-                            <Button
-                                className="w-full"
-                                disabled={processing}
-                                data-test="confirm-password-button"
-                            >
-                                {processing && <Spinner />}
-                                Confirm password
-                            </Button>
-                        </div>
-                    </div>
+                        </Field>
+                        <button
+                            type="submit"
+                            className="s-btn s-btn--primary"
+                            disabled={processing}
+                            data-test="confirm-password-button"
+                        >
+                            تأیید
+                        </button>
+                    </>
                 )}
             </Form>
-        </>
+        </AuthCard>
     );
 }
-
-ConfirmPassword.layout = {
-    title: 'Confirm password',
-    description:
-        'This is a secure area of the application. Please confirm your password before continuing.',
-};

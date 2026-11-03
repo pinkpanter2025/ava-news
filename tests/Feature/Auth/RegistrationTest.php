@@ -49,7 +49,7 @@ class RegistrationTest extends TestCase
         $response = $this->post(route('register.store'), $this->payload());
 
         $this->assertAuthenticated();
-        $response->assertRedirect(route('dashboard', absolute: false));
+        $response->assertRedirect(route('home', absolute: false));
     }
 
     public function test_registered_user_is_an_active_member_with_a_normalized_username(): void
@@ -91,7 +91,7 @@ class RegistrationTest extends TestCase
         $this->assertTrue($user->is_active);
 
         // کاربر تأییدنشده به صفحه تأیید می‌رفت؛ اینجا مستقیم به داشبورد می‌رسد
-        $this->actingAs($user)->get(route('dashboard'))->assertOk();
+        $this->actingAs($user)->get(route('profile.edit'))->assertOk();
     }
 
     public function test_with_email_service_the_user_must_verify_the_email(): void

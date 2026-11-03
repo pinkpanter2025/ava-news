@@ -55,4 +55,6 @@ export type ArticlePageProps = {
     ads: AdBanner | null;
     /** آیا فرم نظر برای این بازدیدکننده کپچا می‌خواهد (مهمان و کپچا روشن) */
     captcha: boolean;
+    /** آیا عضو واردشده این خبر را ذخیره کرده است */
+    bookmarked: boolean;
 };

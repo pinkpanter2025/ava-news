@@ -4,6 +4,7 @@ namespace App\Services\Site;
 
 use App\Enums\NewsType;
 use App\Models\AdSlot;
+use App\Models\Bookmark;
 use App\Models\Category;
 use App\Models\News;
 use App\Models\Tag;
@@ -124,6 +125,28 @@ class ListingPageData
 
         return $this->listing($query, $page, $locale, $path, "author:{$author->id}:{$locale}:{$page}")
             + ['kind' => 'author', 'heading' => $author->name, 'description' => '', 'subcategories' => [], 'parent' => null, 'price_table' => [], 'ad' => null];
+    }
+
+    /**
+     * «ذخیره‌های من»: خبرهای ذخیره‌شده‌ی عضو که هنوز قابل‌نمایش‌اند. مخصوص هر کاربر است، پس کش نمی‌شود.
+     *
+     * @return array<string, mixed>
+     */
+    public function saved(User $user, int $page, string $locale, string $path): array
+    {
+        $query = $this->presenter->baseQuery($this->visibleIds(), $locale)
+            ->whereIn('news.id', Bookmark::query()->where('user_id', $user->id)->select('news_id'))
+            ->orderByDesc('published_at');
+
+        return $this->shape($query->paginate(self::PER_PAGE, ['*'], 'page', $page), $locale, $path, []) + [
+            'kind' => 'saved',
+            'heading' => $locale === 'en' ? 'Saved' : 'ذخیره‌های من',
+            'description' => '',
+            'subcategories' => [],
+            'parent' => null,
+            'price_table' => [],
+            'ad' => null,
+        ];
     }
 
     /**

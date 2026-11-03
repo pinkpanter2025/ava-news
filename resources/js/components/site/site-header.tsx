@@ -1,5 +1,5 @@
-import { router, usePage } from '@inertiajs/react';
-import { Moon, Search, Sun } from 'lucide-react';
+import { Link, router, usePage } from '@inertiajs/react';
+import { Moon, Search, Sun, User } from 'lucide-react';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { SiteLogo } from '@/components/site/site-logo';
@@ -11,7 +11,7 @@ import { localePrefix } from '@/lib/site';
 /** هدر: لوگو، تاریخ شمسی، آخرین بروزرسانی، جستجو، شبکه‌های اجتماعی، حالت تاریک و دکمه‌ی زبان */
 export function SiteHeader() {
     const { t, locale } = useTranslation();
-    const { site, features, settings } = usePage().props;
+    const { site, features, settings, auth } = usePage().props;
     const { resolvedAppearance, updateAppearance } = useAppearance();
     const [searchOpen, setSearchOpen] = useState(false);
     const [query, setQuery] = useState('');
@@ -94,6 +94,21 @@ export function SiteHeader() {
                         <span className="s-tools__divider" aria-hidden="true" />
                     </>
                 ) : null}
+
+                {/* عضو: پروفایل؛ مهمان: ورود (مسیرهای عضو فقط فارسی‌اند) */}
+                {auth.user ? (
+                    <Link
+                        href="/profile"
+                        className="s-iconbtn"
+                        aria-label={t('header.profile')}
+                    >
+                        <User className="s-icon" aria-hidden="true" />
+                    </Link>
+                ) : (
+                    <Link href="/login" className="s-iconbtn s-iconbtn--text">
+                        {t('header.login')}
+                    </Link>
+                )}
 
                 {features.dark_mode ? (
                     <button

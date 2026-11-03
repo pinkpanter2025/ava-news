@@ -1,34 +1,19 @@
 <?php
 
 use App\Http\Controllers\Settings\ProfileController;
-use App\Http\Controllers\Settings\SecurityController;
-use Illuminate\Auth\Middleware\RequirePassword;
+use App\Http\Controllers\Site\BookmarkController;
 use Illuminate\Support\Facades\Route;
 
+// بخش عضو: پروفایل، رمز، تصویر و ذخیره‌های من (فقط کاربر واردشده)
 Route::middleware(['auth'])->group(function () {
-    Route::redirect('settings', '/settings/profile');
-
-    Route::get('settings/profile', [ProfileController::class, 'edit'])->name('profile.edit');
-    Route::patch('settings/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::get('profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::patch('profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::post('profile/avatar', [ProfileController::class, 'avatar'])->middleware('throttle:10,1')->name('profile.avatar');
+    Route::put('profile/password', [ProfileController::class, 'password'])->middleware('throttle:6,1')->name('user-password.update');
 });
 
+// ذخیره‌ها فقط برای عضو با ایمیل تأییدشده (با ایمیل خاموش همه تأییدشده‌اند)
 Route::middleware(['auth', 'verified'])->group(function () {
-    Route::delete('settings/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
-
-    Route::get('settings/security', [SecurityController::class, 'edit'])
-        ->middleware(RequirePassword::class)
-        ->name('security.edit');
-
-    Route::put('settings/password', [SecurityController::class, 'update'])
-        ->middleware('throttle:6,1')
-        ->name('user-password.update');
-
-    Route::inertia('settings/appearance', 'settings/appearance')->name('appearance.edit');
+    Route::get('saved', [BookmarkController::class, 'index'])->name('saved');
+    Route::post('news/{id}/bookmark', [BookmarkController::class, 'toggle'])->whereNumber('id')->middleware('throttle:60,1')->name('news.bookmark');
 });
-
-Route::get('.well-known/passkey-endpoints', function () {
-    return response()->json([
-        'enroll' => route('security.edit'),
-        'manage' => route('security.edit'),
-    ]);
-})->name('well-known.passkeys');

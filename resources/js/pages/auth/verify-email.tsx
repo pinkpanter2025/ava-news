@@ -1,46 +1,39 @@
-// Components
-import { Form, Head } from '@inertiajs/react';
-import TextLink from '@/components/text-link';
-import { Button } from '@/components/ui/button';
-import { Spinner } from '@/components/ui/spinner';
+import { Form, Head, Link } from '@inertiajs/react';
+import { AuthCard, StatusMessage } from '@/components/site/auth-ui';
 import { logout } from '@/routes';
 import { send } from '@/routes/verification';
 
+/** درخواست تأیید ایمیل بعد از ثبت‌نام */
 export default function VerifyEmail({ status }: { status?: string }) {
     return (
-        <>
-            <Head title="Email verification" />
-
-            {status === 'verification-link-sent' && (
-                <div className="mb-4 text-center text-sm font-medium text-green-600">
-                    A new verification link has been sent to the email address
-                    you provided during registration.
-                </div>
-            )}
-
-            <Form {...send.form()} className="space-y-6 text-center">
+        <AuthCard
+            title="تأیید ایمیل"
+            description="لینک تأیید به ایمیل شما ارسال شد. روی آن بزنید تا حساب فعال شود."
+        >
+            <Head title="تأیید ایمیل" />
+            {status === 'verification-link-sent' ? (
+                <StatusMessage>
+                    لینک تأیید تازه به ایمیل شما ارسال شد.
+                </StatusMessage>
+            ) : null}
+            <Form {...send.form()} className="s-form s-form--plain">
                 {({ processing }) => (
                     <>
-                        <Button disabled={processing} variant="secondary">
-                            {processing && <Spinner />}
-                            Resend verification email
-                        </Button>
-
-                        <TextLink
-                            href={logout()}
-                            className="mx-auto block text-sm"
+                        <button
+                            type="submit"
+                            className="s-btn s-btn--primary"
+                            disabled={processing}
                         >
-                            Log out
-                        </TextLink>
+                            ارسال دوباره‌ی لینک تأیید
+                        </button>
+                        <div className="s-auth__links">
+                            <Link href={logout()} method="post" as="button">
+                                خروج
+                            </Link>
+                        </div>
                     </>
                 )}
             </Form>
-        </>
+        </AuthCard>
     );
 }
-
-VerifyEmail.layout = {
-    title: 'Email verification',
-    description:
-        'Please verify your email address by clicking on the link we just emailed to you.',
-};

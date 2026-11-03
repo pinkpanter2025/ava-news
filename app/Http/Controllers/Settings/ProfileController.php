@@ -3,60 +3,82 @@
 namespace App\Http\Controllers\Settings;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Settings\ProfileDeleteRequest;
+use App\Http\Requests\Settings\PasswordUpdateRequest;
 use App\Http\Requests\Settings\ProfileUpdateRequest;
-use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Models\User;
+use App\Services\Media\ImageProcessor;
+use App\Services\Media\InvalidImageException;
+use App\Support\EmailSwitch;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
+/** پروفایل عضو سایت: نام و ایمیل، تصویر پروفایل و رمز عبور */
 class ProfileController extends Controller
 {
-    /**
-     * Show the user's profile settings page.
-     */
     public function edit(Request $request): Response
     {
-        return Inertia::render('settings/profile', [
-            'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
+        /** @var User $user */
+        $user = $request->user();
+
+        return Inertia::render('site/profile', [
+            'mustVerifyEmail' => EmailSwitch::enabled(),
             'status' => $request->session()->get('status'),
+            'avatarUrl' => $user->avatar ? Storage::disk(ImageProcessor::DISK)->url($user->avatar) : null,
+            'passwordRules' => Password::defaults()->toPasswordRulesString(),
         ]);
     }
 
-    /**
-     * Update the user's profile information.
-     */
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
-        $request->user()->fill($request->validated());
+        /** @var User $user */
+        $user = $request->user();
+        $user->fill($request->validated());
 
-        if ($request->user()->isDirty('email')) {
-            $request->user()->email_verified_at = null;
+        // ایمیل تازه باید دوباره تأیید شود
+        if ($user->isDirty('email')) {
+            $user->email_verified_at = null;
         }
 
-        $request->user()->save();
+        $user->save();
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Profile updated.')]);
-
-        return to_route('profile.edit');
+        return to_route('profile.edit')->with('status', 'profile-updated');
     }
 
     /**
-     * Delete the user's profile.
+     * تصویر پروفایل: از همان پردازشگر تصویر پنل می‌گذرد (نوع واقعی فایل، حجم، حذف EXIF، تبدیل به WebP).
+     * فایل قبلی پاک نمی‌شود؛ فقط اتصال عوض می‌شود.
      */
-    public function destroy(ProfileDeleteRequest $request): RedirectResponse
+    public function avatar(Request $request, ImageProcessor $images): RedirectResponse
     {
+        $request->validate(['avatar' => ['required', 'file', 'max:'.(int) (ImageProcessor::MAX_BYTES / 1024)]]);
+
+        /** @var User $user */
         $user = $request->user();
 
-        Auth::logout();
+        try {
+            $media = $images->process((string) $request->file('avatar')?->getRealPath(), $user->id);
+        } catch (InvalidImageException $exception) {
+            throw ValidationException::withMessages(['avatar' => $exception->getMessage()]);
+        }
 
-        $user->delete();
+        $user->avatar = $media->path;
+        $user->save();
 
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
+        return to_route('profile.edit')->with('status', 'avatar-updated');
+    }
 
-        return redirect('/');
+    public function password(PasswordUpdateRequest $request): RedirectResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $user->password = $request->string('password')->toString();
+        $user->save();
+
+        return to_route('profile.edit')->with('status', 'password-updated');
     }
 }

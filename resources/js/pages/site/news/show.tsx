@@ -1,5 +1,13 @@
-import { Head, Link, usePage } from '@inertiajs/react';
-import { Calendar, Clock, Eye, Link2, Printer, User } from 'lucide-react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
+import {
+    Bookmark,
+    Calendar,
+    Clock,
+    Eye,
+    Link2,
+    Printer,
+    User,
+} from 'lucide-react';
 import { useState } from 'react';
 import { AdBanner } from '@/components/site/ad-banner';
 import { CommentsSection } from '@/components/site/comments-section';
@@ -25,9 +33,10 @@ export default function NewsShow({
     comments,
     ads,
     captcha,
+    bookmarked,
 }: ArticlePageProps) {
     const { t, locale } = useTranslation();
-    const { features, settings } = usePage().props;
+    const { features, settings, auth } = usePage().props;
     const [fontIndex, setFontIndex] = useState(DEFAULT_FONT_INDEX);
     const [, copy] = useClipboard();
     const [copied, setCopied] = useState(false);
@@ -188,6 +197,29 @@ export default function NewsShow({
                                     />
                                 </button>
                             ) : null}
+                            {/* ذخیره‌ی خبر: عضو با یک کلیک؛ مهمان به صفحه‌ی ورود می‌رود */}
+                            <button
+                                type="button"
+                                className={`s-tool ${bookmarked ? 's-bookmark--on' : ''}`}
+                                aria-pressed={bookmarked}
+                                onClick={() =>
+                                    auth.user
+                                        ? router.post(
+                                              `/news/${article.id}/bookmark`,
+                                              {},
+                                              { preserveScroll: true },
+                                          )
+                                        : router.visit('/login')
+                                }
+                            >
+                                <Bookmark
+                                    className="s-icon"
+                                    aria-hidden="true"
+                                />
+                                {bookmarked
+                                    ? t('article.saved')
+                                    : t('article.save')}
+                            </button>
                             {features.short_link ? (
                                 <button
                                     type="button"

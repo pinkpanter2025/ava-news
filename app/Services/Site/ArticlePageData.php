@@ -4,6 +4,7 @@ namespace App\Services\Site;
 
 use App\Enums\CommentStatus;
 use App\Models\AdSlot;
+use App\Models\Bookmark;
 use App\Models\Category;
 use App\Models\Comment;
 use App\Models\News;
@@ -79,6 +80,8 @@ class ArticlePageData
             'poll' => $this->features->isEnabled('polls') ? $this->poll($news, $locale, $request) : null,
             'comments' => $this->features->isEnabled('comments') ? $this->comments($news, $locale) : [],
             'ads' => $this->features->isEnabled('ads') ? $this->sidebarAd() : null,
+            // وضعیت ذخیره‌ی همین خبر برای عضو واردشده (مخصوص کاربر، پس کش نمی‌شود)
+            'bookmarked' => $request->user() !== null && Bookmark::query()->where('user_id', $request->user()->id)->where('news_id', $news->id)->exists(),
         ];
     }
 

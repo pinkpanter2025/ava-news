@@ -42,7 +42,7 @@ class InactiveUserTest extends TestCase
 
         $user->forceFill(['is_active' => false])->save();
 
-        $this->get(route('dashboard'))->assertRedirect(route('login'));
+        $this->get(route('profile.edit'))->assertRedirect(route('login'));
         $this->assertGuest('web');
     }
 }

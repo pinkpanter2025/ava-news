@@ -1,117 +1,91 @@
-import { Form, Head } from '@inertiajs/react';
-import InputError from '@/components/input-error';
-import PasswordInput from '@/components/password-input';
-import TextLink from '@/components/text-link';
-import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Spinner } from '@/components/ui/spinner';
+import { Form, Head, Link } from '@inertiajs/react';
+import {
+    AuthCard,
+    Field,
+    PasswordField,
+    StatusMessage,
+    TextInput,
+} from '@/components/site/auth-ui';
 import { register } from '@/routes';
 import { store } from '@/routes/login';
 import { request } from '@/routes/password';
-import PasskeyVerify from '@/components/passkey-verify';
 
 type Props = {
     status?: string;
     canResetPassword: boolean;
 };
 
+/** ورود عضو سایت (ایمیل و رمز) */
 export default function Login({ status, canResetPassword }: Props) {
     return (
-        <>
-            <Head title="Log in" />
-
-            <PasskeyVerify />
+        <AuthCard
+            title="ورود به حساب"
+            description="ایمیل و رمز خود را وارد کنید."
+        >
+            <Head title="ورود" />
+            {status ? <StatusMessage>{status}</StatusMessage> : null}
 
             <Form
                 {...store.form()}
                 resetOnSuccess={['password']}
-                className="flex flex-col gap-6"
+                className="s-form s-form--plain"
             >
                 {({ processing, errors }) => (
                     <>
-                        <div className="grid gap-6">
-                            <div className="grid gap-2">
-                                <Label htmlFor="email">Email address</Label>
-                                <Input
-                                    id="email"
-                                    type="email"
-                                    name="email"
-                                    required
-                                    autoFocus
-                                    tabIndex={1}
-                                    autoComplete="email"
-                                    placeholder="email@example.com"
-                                />
-                                <InputError message={errors.email} />
-                            </div>
+                        <Field id="email" label="ایمیل" error={errors.email}>
+                            <TextInput
+                                id="email"
+                                type="email"
+                                name="email"
+                                required
+                                autoFocus
+                                autoComplete="email"
+                                dir="ltr"
+                                error={errors.email}
+                            />
+                        </Field>
+                        <Field
+                            id="password"
+                            label="رمز عبور"
+                            error={errors.password}
+                        >
+                            <PasswordField
+                                id="password"
+                                name="password"
+                                required
+                                autoComplete="current-password"
+                                error={errors.password}
+                            />
+                        </Field>
 
-                            <div className="grid gap-2">
-                                <div className="flex items-center">
-                                    <Label htmlFor="password">Password</Label>
-                                    {canResetPassword && (
-                                        <TextLink
-                                            href={request()}
-                                            className="ml-auto text-sm"
-                                            tabIndex={5}
-                                        >
-                                            Forgot your password?
-                                        </TextLink>
-                                    )}
-                                </div>
-                                <PasswordInput
-                                    id="password"
-                                    name="password"
-                                    required
-                                    tabIndex={2}
-                                    autoComplete="current-password"
-                                    placeholder="Password"
-                                />
-                                <InputError message={errors.password} />
-                            </div>
+                        <label className="s-check">
+                            <input type="checkbox" name="remember" />
+                            <span>مرا به خاطر بسپار</span>
+                        </label>
 
-                            <div className="flex items-center space-x-3">
-                                <Checkbox
-                                    id="remember"
-                                    name="remember"
-                                    tabIndex={3}
-                                />
-                                <Label htmlFor="remember">Remember me</Label>
-                            </div>
+                        <button
+                            type="submit"
+                            className="s-btn s-btn--primary"
+                            disabled={processing}
+                            data-test="login-button"
+                        >
+                            ورود
+                        </button>
 
-                            <Button
-                                type="submit"
-                                className="mt-4 w-full"
-                                tabIndex={4}
-                                disabled={processing}
-                                data-test="login-button"
-                            >
-                                {processing && <Spinner />}
-                                Log in
-                            </Button>
-                        </div>
-
-                        <div className="text-center text-sm text-muted-foreground">
-                            Don't have an account?{' '}
-                            <TextLink href={register()} tabIndex={5}>
-                                Sign up
-                            </TextLink>
+                        <div className="s-auth__links">
+                            {canResetPassword ? (
+                                <Link href={request()}>
+                                    رمز را فراموش کرده‌اید؟
+                                </Link>
+                            ) : null}
+                            <span>
+                                حساب ندارید؟{' '}
+                                <Link href={register()}>ثبت‌نام</Link>
+                            </span>
                         </div>
                     </>
                 )}
             </Form>
-
-            {status && (
-                <div className="mb-4 text-center text-sm font-medium text-green-600">
-                    {status}
-                </div>
-            )}
-        </>
+        </AuthCard>
     );
 }
-
-Login.layout = {
-    title: 'Log in to your account',
-    description: 'Enter your email and password below to log in',
-};

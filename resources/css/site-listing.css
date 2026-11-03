@@ -229,3 +229,141 @@
     padding: 0;
     list-style: none;
 }
+
+/* ---------- ورود، ثبت‌نام و پروفایل ---------- */
+.s-auth {
+    display: flex;
+    justify-content: center;
+    padding-block: 32px 0;
+}
+
+.s-auth__card {
+    width: 100%;
+    max-width: 460px;
+    padding: 24px;
+    border: 1px solid var(--border-site);
+    border-radius: var(--r-lg);
+    background: var(--surface-card);
+}
+
+.s-auth__title {
+    margin: 0 0 4px;
+    font-size: 24px;
+    line-height: 38px;
+    font-weight: 800;
+}
+
+.s-auth__desc {
+    margin: 0 0 16px;
+    color: var(--ink-muted);
+}
+
+.s-form--plain {
+    margin-top: 12px;
+    padding: 0;
+    border: 0;
+}
+
+.s-auth__links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    justify-content: space-between;
+    font-size: 14px;
+}
+
+.site .s-auth__links a,
+.s-linkbtn {
+    color: var(--brand-navy-600);
+    text-decoration: underline;
+}
+
+.s-linkbtn,
+.s-auth__links button {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    cursor: pointer;
+    color: var(--brand-navy-600);
+    text-decoration: underline;
+}
+
+.s-check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+}
+
+.s-check input {
+    width: 20px;
+    height: 20px;
+}
+
+.s-passfield {
+    position: relative;
+}
+
+.s-passfield .s-field {
+    padding-inline-end: 48px;
+}
+
+.s-passfield__btn {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    border: 0;
+    background: none;
+    color: var(--ink-muted);
+    cursor: pointer;
+}
+
+.s-profile {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    padding-block: 24px 0;
+    max-width: 640px;
+}
+
+.s-profile__block {
+    padding: 20px;
+    border: 1px solid var(--border-site);
+    border-radius: var(--r-lg);
+}
+
+.s-profile__avatar {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    margin-top: 12px;
+}
+
+.s-avatar {
+    width: 72px;
+    height: 72px;
+    border-radius: 999px;
+    object-fit: cover;
+    background: var(--surface-subtle);
+}
+
+.s-avatar--empty {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--brand-navy);
+    color: var(--on-navy);
+    font-size: 28px;
+    font-weight: 800;
+}
+
+.s-bookmark--on {
+    background: var(--brand-orange);
+    border-color: var(--brand-orange);
+    color: var(--on-orange);
+}

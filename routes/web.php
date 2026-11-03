@@ -38,10 +38,6 @@ Route::get('newsletter/confirm/{subscriber}', [NewsletterController::class, 'con
 // تصویر کپچای فرم‌های عمومی (نظر، تماس)
 Route::get('captcha/{scope}', CaptchaImageController::class)->whereIn('scope', CaptchaService::PUBLIC_FORM_SCOPES)->middleware('throttle:register-captcha')->name('captcha.public');
 
-Route::middleware(['auth', 'verified'])->group(function () {
-    Route::inertia('dashboard', 'dashboard')->name('dashboard');
-});
-
 require __DIR__.'/settings.php';
 
 // کپچای تصویری فرم ثبت‌نام؛ فقط مهمان‌ها، با سقف تعداد درخواست
