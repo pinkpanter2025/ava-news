@@ -7,6 +7,7 @@ use App\Services\Captcha\CaptchaService;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Features;
 use Tests\TestCase;
 
@@ -109,6 +110,31 @@ class RegistrationTest extends TestCase
 
         config(['mail.enabled' => true]);
         $this->get(route('login'))->assertInertia(fn ($page) => $page->where('canResetPassword', true));
+    }
+
+    public function test_password_reset_and_verification_routes_are_closed_without_the_email_service(): void
+    {
+        config(['mail.enabled' => false]);
+
+        $this->get('/forgot-password')->assertNotFound();
+        $this->post('/forgot-password', ['email' => 'a@example.com'])->assertNotFound();
+        $this->get('/reset-password/some-token')->assertNotFound();
+        $this->post('/reset-password', ['token' => 't', 'email' => 'a@example.com', 'password' => 'password', 'password_confirmation' => 'password'])->assertNotFound();
+        $this->actingAs(User::factory()->unverified()->create())->get('/email/verify')->assertNotFound();
+        $this->post('/email/verification-notification')->assertNotFound();
+
+        config(['mail.enabled' => true]);
+        auth('web')->logout();
+
+        $this->get('/forgot-password')->assertOk();
+    }
+
+    public function test_frontend_route_helpers_exist_whatever_the_email_switch_is(): void
+    {
+        // Wayfinder از روی مسیرهای ثبت‌شده فایل TypeScript می‌سازد؛ اگر این مسیرها شرطی ثبت شوند build و tsc خراب می‌شود
+        foreach (['password.request', 'password.email', 'password.reset', 'password.update', 'verification.notice', 'verification.send'] as $name) {
+            $this->assertTrue(Route::has($name), $name);
+        }
     }
 
     // ---- کپچای ثبت‌نام ----

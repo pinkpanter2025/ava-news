@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\HandleRedirectsAndNotFound;
 use App\Http\Middleware\LogoutInactiveUser;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -17,6 +18,9 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
+
+        // سراسری، چون آدرس ۴۰۴ هیچ route ای ندارد و middleware گروه web برایش اجرا نمی‌شود
+        $middleware->append(HandleRedirectsAndNotFound::class);
 
         $middleware->web(append: [
             // اول از همه، تا کاربر غیرفعال قبل از ساخت props اینرشیا خارج شود

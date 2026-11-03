@@ -33,6 +33,10 @@ class SiteCache
 
     public const GROUP_ADS = 'ads';
 
+    public const GROUP_PRICES = 'prices';
+
+    public const GROUP_REDIRECTS = 'redirects';
+
     /** پیشوند همه کلیدهای کش سایت */
     private const PREFIX = 'ava:site:';
 
@@ -46,6 +50,8 @@ class SiteCache
         self::GROUP_MENUS,
         self::GROUP_PAGES,
         self::GROUP_ADS,
+        self::GROUP_PRICES,
+        self::GROUP_REDIRECTS,
     ];
 
     /** نسخه فعلی یک گروه (اگر هنوز نباشد ساخته می‌شود) */
@@ -129,6 +135,18 @@ class SiteCache
     public function forgetAds(): void
     {
         $this->bump(self::GROUP_ADS);
+    }
+
+    /** قیمت بازار (اقلام، ترتیب، نمایش در نوار و جدول، قیمت جدید) */
+    public function forgetPrices(): void
+    {
+        $this->bump(self::GROUP_PRICES);
+    }
+
+    /** ریدایرکت‌ها (ساخت، ویرایش، حذف، تغییر نامک خبر)؛ middleware نقشه‌ی ریدایرکت را از همین گروه می‌خواند */
+    public function forgetRedirects(): void
+    {
+        $this->bump(self::GROUP_REDIRECTS);
     }
 
     /** پاک کردن همه گروه‌های ثابت (مثلاً پس از تغییر بزرگ داده) */

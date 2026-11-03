@@ -26,6 +26,11 @@ class RolesAndPermissionsSeeder extends Seeder
         'menus.view', 'menus.update',
         'newsletter.view', 'newsletter.create', 'newsletter.delete', 'newsletter.export', 'newsletter.send',
         'ads.view', 'ads.update',
+        'prices.view', 'prices.update',
+        'rss.view', 'rss.manage',
+        'ai.manage',
+        'seo.view', 'seo.recalculate',
+        'redirects.view', 'redirects.manage',
         'settings.view', 'settings.update',
         'users.view', 'users.create', 'users.update', 'users.delete',
     ];
@@ -56,9 +61,14 @@ class RolesAndPermissionsSeeder extends Seeder
             'menus.view', 'menus.update',
             'newsletter.view', 'newsletter.create', 'newsletter.delete', 'newsletter.export', 'newsletter.send',
             'ads.view', 'ads.update',
+            'prices.view', 'prices.update',
+            'seo.view', 'seo.recalculate',
+            'redirects.view', 'redirects.manage',
         ];
+        // سردبیر: مدیریت RSS؛ هوش مصنوعی (کلید API و هزینه) فقط مدیر کل
         $chiefEditor = [
             ...$editor,
+            'rss.view', 'rss.manage',
             'settings.view', 'users.view',
         ];
 

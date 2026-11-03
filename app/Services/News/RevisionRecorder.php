@@ -4,6 +4,7 @@ namespace App\Services\News;
 
 use App\Models\News;
 use App\Models\Revision;
+use App\Services\Seo\NewsSeoScorer;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
@@ -95,6 +96,9 @@ class RevisionRecorder
      */
     public function syncTags(News $news): void
     {
+        // شمارش برچسب در امتیاز سئو است؛ برچسب‌ها همین الان همگام شده‌اند
+        app(NewsSeoScorer::class)->refresh($news);
+
         $revision = $this->recordedFor[$news] ?? null;
         // یک‌بار مصرف: همین تکمیل برای این ذخیره است
         unset($this->recordedFor[$news]);

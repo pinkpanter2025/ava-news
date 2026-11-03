@@ -49,6 +49,9 @@ class EditNews extends EditRecord
             $data[$field] = $news->getTranslations($field);
         }
 
+        // کلمه کلیدی اصلی دوزبانه؛ جزو TRANSLATED_FIELDS نیست تا بازگردانی نسخه آن را پاک نکند
+        $data['focus_keyword'] = $news->getTranslations('focus_keyword');
+
         // author_id در مدل Hidden است و attributesToArray آن را نمی‌دهد؛ فرم آن را صریحاً می‌خواهد
         $data['author_id'] = $news->author_id;
 

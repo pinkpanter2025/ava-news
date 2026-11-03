@@ -3,13 +3,26 @@
 namespace App\Models;
 
 use App\Enums\RssItemStatus;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
-/** آیتم خام دریافت‌شده از RSS */
+/**
+ * آیتم خام دریافت‌شده از RSS
+ *
+ * @property int $id
+ * @property int $rss_feed_id
+ * @property string $guid
+ * @property string $original_title
+ * @property string|null $original_body
+ * @property string|null $original_url
+ * @property string $fingerprint
+ * @property RssItemStatus $status
+ * @property CarbonInterface|null $created_at
+ */
 #[Fillable(['rss_feed_id', 'guid', 'original_title', 'original_body', 'original_url', 'fingerprint', 'status'])]
 class RssItem extends Model
 {

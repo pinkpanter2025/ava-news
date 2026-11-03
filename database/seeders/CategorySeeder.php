@@ -78,7 +78,8 @@ class CategorySeeder extends Seeder
     {
         [$nameFa, $nameEn, $slugFa, $slugEn] = $row;
 
-        return Category::withTrashed()->where('slug_fa', $slugFa)->first()
+        // نامک فارسی یا انگلیسی: اگر مدیر یکی از آن‌ها را در پنل عوض کرده باشد، دسته‌ی موجود دوباره ساخته نمی‌شود (یکتایی هر دو ستون)
+        return Category::withTrashed()->where(fn ($query) => $query->where('slug_fa', $slugFa)->orWhere('slug_en', $slugEn))->first()
             ?? Category::create([
                 'name' => ['fa' => $nameFa, 'en' => $nameEn],
                 'slug' => ['fa' => $slugFa, 'en' => $slugEn],

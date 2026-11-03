@@ -12,4 +12,26 @@ enum AiJobStatus: string
     case Running = 'running';
     case Completed = 'completed';
     case Failed = 'failed';
+
+    /** برچسب فارسی برای پنل */
+    public function label(): string
+    {
+        return match ($this) {
+            self::Pending => 'در انتظار',
+            self::Running => 'در حال اجرا',
+            self::Completed => 'انجام شد',
+            self::Failed => 'ناموفق',
+        };
+    }
+
+    /** رنگ نشان وضعیت (همراه با متن، نه به‌تنهایی) */
+    public function color(): string
+    {
+        return match ($this) {
+            self::Pending => 'gray',
+            self::Running => 'warning',
+            self::Completed => 'success',
+            self::Failed => 'danger',
+        };
+    }
 }

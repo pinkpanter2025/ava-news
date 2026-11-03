@@ -16,21 +16,27 @@ use App\Services\Media\InvalidImageException;
 use App\Services\News\CategoryOptions;
 use App\Services\News\NewsFormData;
 use App\Services\News\TagService;
+use App\Services\Seo\NewsSeoInputFactory;
+use App\Services\Seo\SeoAnalyzer;
 use App\Support\Slug;
 use Closure;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\RichEditor\RichContentRenderer;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Callout;
+use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
+use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
@@ -71,7 +77,7 @@ class NewsForm
         $isPersian = $locale === 'fa';
         $dir = $isPersian ? 'rtl' : 'ltr';
 
-        return [
+        $fields = [
             // کلید نسخه انگلیسی بالای تب انگلیسی؛ سایت عمومی فقط خبرهای روشن را در نسخه انگلیسی نشان می‌دهد
             ...($isPersian ? [] : [
                 Toggle::make('en_enabled')
@@ -84,7 +90,7 @@ class NewsForm
                 ->required($isPersian ? true : fn (Get $get): bool => (bool) $get('en_enabled') || self::englishHasContent($get))
                 ->maxLength(255)
                 ->extraInputAttributes(['dir' => $dir])
-                ->live(onBlur: true)
+                ->live(debounce: 800)
                 // نامک را فقط وقتی خودکار پر می‌کنیم که خالی باشد یا هنوز مقدار خودکار تیتر قبلی را داشته باشد (ویرایش دستی حفظ شود)
                 ->afterStateUpdated(function (Get $get, Set $set, ?string $old, ?string $state) use ($locale): void {
                     $current = (string) $get("slug.{$locale}");
@@ -113,13 +119,70 @@ class NewsForm
                 ->label('لید')
                 ->rows(3)
                 ->maxLength(600)
+                ->live(debounce: 800)
                 ->extraInputAttributes(['dir' => $dir]),
             ArticleRichEditor::make("body.{$locale}")
                 ->label('متن خبر')
+                ->live(debounce: 1500)
                 ->required($isPersian ? true : fn (Get $get): bool => (bool) $get('en_enabled'))
+                ->extraInputAttributes(['dir' => $dir]),
+            TextInput::make("focus_keyword.{$locale}")
+                ->label('کلمه کلیدی اصلی')
+                ->helperText('یک کلمه یا عبارت کوتاه که کاربران جستجو می‌کنند؛ نوار سئو بر اساس آن امتیاز می‌دهد.')
+                ->maxLength(100)
+                ->live(debounce: 600)
                 ->extraInputAttributes(['dir' => $dir]),
             ...SeoFields::make($locale),
         ];
+
+        // فرم اصلی (دو سوم) + نوار سئوی زنده‌ی همین زبان در ستون کناری (یک سوم)
+        return [
+            Grid::make(['default' => 1, 'lg' => 3])->schema([
+                Group::make($fields)->columnSpan(['lg' => 2]),
+                Group::make([self::seoBar($locale)])->columnSpan(['lg' => 1]),
+            ]),
+        ];
+    }
+
+    /**
+     * نوار سئوی زنده. با هر تغییر فیلدهای live دوباره رندر می‌شود؛ تحلیل خالص و سبک است (SeoAnalyzer)
+     * و هیچ کوئری دیتابیسی ندارد. نسخه‌ی انگلیسی فقط وقتی «نسخه انگلیسی» روشن است نشان داده می‌شود.
+     */
+    private static function seoBar(string $locale): View
+    {
+        return View::make('filament.admin.seo-bar')
+            ->viewData(function (Get $get) use ($locale): array {
+                $enabled = $locale === 'fa' || (bool) $get('en_enabled');
+
+                return [
+                    'locale' => $locale,
+                    'enabled' => $enabled,
+                    'report' => $enabled ? app(SeoAnalyzer::class)->analyze(app(NewsSeoInputFactory::class)->fromFormState(self::formState($get), $locale)) : null,
+                ];
+            });
+    }
+
+    /**
+     * state لازم برای تحلیل سئو از فیلدهای فرم (هر کدام جدا با $get، چون $get کل فرم را یک‌جا نمی‌دهد).
+     * متن ویرایشگر ممکن است آرایه‌ی TipTap باشد؛ به HTML تبدیل می‌شود.
+     *
+     * @return array<string, mixed>
+     */
+    private static function formState(Get $get): array
+    {
+        $state = [];
+        foreach (['title', 'lead', 'slug', 'seo_title', 'seo_description', 'focus_keyword', 'featured_alt'] as $field) {
+            $state[$field] = $get($field);
+        }
+
+        $body = $get('body');
+        $state['body'] = is_array($body)
+            ? array_map(fn (mixed $value): mixed => is_array($value) ? RichContentRenderer::make($value)->toHtml() : $value, $body)
+            : [];
+        $state['featured_image'] = $get('featured_image');
+        $state['tags'] = $get('tags');
+
+        return $state;
     }
 
     /** @return list<mixed> */
@@ -135,6 +198,7 @@ class NewsForm
             Select::make('tags')
                 ->label('برچسب‌ها')
                 ->multiple()
+                ->live()
                 ->relationship('tags', 'name')
                 ->getOptionLabelFromRecordUsing(fn (Tag $tag): string => $tag->getTranslation('name', 'fa'))
                 ->searchable(['name->fa', 'name->en'])
@@ -197,6 +261,7 @@ class NewsForm
                 ->disabled(fn (?News $record): bool => ! self::sliderToggleCanBeUsed($record)),
             FileUpload::make('featured_image')
                 ->label('تصویر اصلی')
+                ->live()
                 ->helperText('فقط JPG، PNG یا WebP تا ۵ مگابایت. تصویر به WebP تبدیل و در چند اندازه ذخیره می‌شود.')
                 ->disk(ImageProcessor::DISK)
                 ->visibility('public')
@@ -221,10 +286,12 @@ class NewsForm
             // تصویر بین خبرها مشترک است: فقط آپلودکننده یا دبیر به بالا alt را عوض می‌کند (سمت سرور هم در NewsFormData اجبار می‌شود)
             TextInput::make('featured_alt.fa')
                 ->label('متن جایگزین تصویر (فارسی)')
+                ->live(onBlur: true)
                 ->maxLength(255)
                 ->disabled(fn (Get $get): bool => ! self::canEditFeaturedAlt($get('featured_image'))),
             TextInput::make('featured_alt.en')
                 ->label('متن جایگزین تصویر (انگلیسی)')
+                ->live(onBlur: true)
                 ->maxLength(255)
                 ->extraInputAttributes(['dir' => 'ltr'])
                 ->disabled(fn (Get $get): bool => ! self::canEditFeaturedAlt($get('featured_image'))),

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\RequireEmailService;
 use Laravel\Fortify\Features;
 
 return [
@@ -101,7 +102,8 @@ return [
     |
     */
 
-    'middleware' => ['web'],
+    // RequireEmailService: مسیرهای فراموشی رمز و تأیید ایمیل بدون سرویس ایمیل (EMAIL_ENABLED=false) ۴۰۴ می‌دهند
+    'middleware' => ['web', RequireEmailService::class],
 
     /*
     |--------------------------------------------------------------------------
@@ -162,12 +164,10 @@ return [
 
     'features' => [
         Features::registration(),
-        // فراموشی رمز و تأیید ایمیل به ایمیل واقعی نیاز دارند؛ با EMAIL_ENABLED=false کلاً خاموش‌اند
-        // (env مستقیم، چون config/mail.php بعد از این فایل بارگذاری می‌شود)
-        ...(filter_var(env('EMAIL_ENABLED', false), FILTER_VALIDATE_BOOL) ? [
-            Features::resetPasswords(),
-            Features::emailVerification(),
-        ] : []),
+        // همیشه ثبت می‌شوند (فایل‌های مسیر فرانت‌اند به آن‌ها وابسته‌اند)؛ با EMAIL_ENABLED=false
+        // میدلور RequireEmailService آن‌ها را ۴۰۴ می‌کند
+        Features::resetPasswords(),
+        Features::emailVerification(),
         Features::twoFactorAuthentication([
             'confirm' => true,
             'confirmPassword' => true,

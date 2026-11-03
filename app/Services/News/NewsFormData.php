@@ -33,6 +33,9 @@ class NewsFormData
     /** فیلدهای دوزبانه خبر */
     public const TRANSLATED_FIELDS = ['title', 'lead', 'body', 'slug', 'seo_title', 'seo_description'];
 
+    /** سقف طول کلمه کلیدی اصلی (نویسه) */
+    private const MAX_FOCUS_KEYWORD = 100;
+
     /** فیلدهای انگلیسی که فقط وقتی معنا دارند که تیتر انگلیسی وجود داشته باشد */
     private const LOCALES = ['fa', 'en'];
 
@@ -56,6 +59,7 @@ class NewsFormData
 
         return DB::transaction(function () use ($news, $data, $actor, $managesAll): News {
             $this->fillTranslations($news, $data);
+            $this->applyFocusKeyword($news, $data);
             $this->applyEnglishVersion($news, $data);
 
             $news->type = NewsType::tryFrom((string) ($data['type'] ?? '')) ?? $news->type ?? NewsType::Text;
@@ -102,6 +106,30 @@ class NewsFormData
     public function applyTexts(News $news, array $data): void
     {
         $this->fillTranslations($news, $data);
+    }
+
+    /**
+     * کلمه کلیدی اصلی سئو (دوزبانه، متن تک‌خطی). کلید نیامده در داده یعنی بدون تغییر (ایمپورت، بازگردانی).
+     * چرا جدا از fillTranslations: جزو TRANSLATED_FIELDS نیست تا بازگردانی نسخه قدیمی آن را پاک نکند.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function applyFocusKeyword(News $news, array $data): void
+    {
+        if (! array_key_exists('focus_keyword', $data)) {
+            return;
+        }
+
+        $values = [];
+        foreach (self::LOCALES as $locale) {
+            $text = mb_substr($this->sanitizer->singleLineText((string) data_get($data, "focus_keyword.{$locale}", '')), 0, self::MAX_FOCUS_KEYWORD);
+
+            if ($text !== '') {
+                $values[$locale] = $text;
+            }
+        }
+
+        $this->replaceTranslations($news, 'focus_keyword', $values);
     }
 
     /**

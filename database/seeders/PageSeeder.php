@@ -34,8 +34,11 @@ class PageSeeder extends Seeder
     public function run(): void
     {
         foreach ($this->pages() as $page) {
-            // کلید یکتا ستون مجازی slug_fa است؛ صفحه حذف‌نرم‌شده هم دوباره ساخته نمی‌شود
-            $exists = Page::withTrashed()->where('slug_fa', $page['slug']['fa'])->exists();
+            // کلید یکتا ستون‌های مجازی slug_fa و slug_en است؛ صفحه حذف‌نرم‌شده هم دوباره ساخته نمی‌شود
+            // و اگر مدیر یکی از نامک‌ها را در پنل عوض کرده باشد، هنوز همان صفحه شناخته می‌شود (وگرنه درج تکراری خطای یکتایی می‌داد)
+            $exists = Page::withTrashed()
+                ->where(fn ($query) => $query->where('slug_fa', $page['slug']['fa'])->orWhere('slug_en', $page['slug']['en']))
+                ->exists();
 
             if (! $exists) {
                 Page::create([...$page, 'is_active' => true]);

@@ -2,12 +2,24 @@
 
 namespace App\Models;
 
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-/** منبع RSS */
+/**
+ * منبع RSS
+ *
+ * @property int $id
+ * @property string $title
+ * @property string $url
+ * @property int|null $default_category_id
+ * @property int $fetch_interval_minutes
+ * @property bool $is_active
+ * @property CarbonInterface|null $last_fetched_at
+ * @property string|null $last_error
+ */
 #[Fillable(['title', 'url', 'default_category_id', 'fetch_interval_minutes', 'is_active', 'last_fetched_at', 'last_error'])]
 class RssFeed extends Model
 {

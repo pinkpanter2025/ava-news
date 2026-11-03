@@ -3,11 +3,25 @@
 namespace App\Models;
 
 use App\Enums\PriceRecordSource;
+use App\Observers\PriceObserver;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/** یک رکورد تاریخچه قیمت */
+/**
+ * یک رکورد تاریخچه قیمت
+ *
+ * @property int $id
+ * @property int $price_item_id
+ * @property string $price
+ * @property string|null $change_percent
+ * @property PriceRecordSource $source
+ * @property int|null $price_source_id
+ * @property CarbonInterface $recorded_at
+ */
+#[ObservedBy(PriceObserver::class)]
 #[Fillable(['price_item_id', 'price', 'change_percent', 'source', 'price_source_id', 'recorded_at'])]
 class PriceHistory extends Model
 {

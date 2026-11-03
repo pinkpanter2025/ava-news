@@ -9,6 +9,8 @@ use App\Services\Media\MediaUsageSync;
 use App\Services\News\NewsWorkflowException;
 use App\Services\News\PendingNewsCounter;
 use App\Services\News\RevisionRecorder;
+use App\Services\Redirects\RedirectService;
+use App\Services\Seo\NewsSeoScorer;
 use App\Support\ReadingTime;
 
 /**
@@ -25,6 +27,8 @@ class NewsObserver
         private readonly RevisionRecorder $revisions,
         private readonly SiteCache $siteCache,
         private readonly MediaUsageSync $mediaUsage,
+        private readonly NewsSeoScorer $seoScorer,
+        private readonly RedirectService $redirects,
     ) {}
 
     public function saving(News $news): void
@@ -48,6 +52,8 @@ class NewsObserver
         PendingNewsCounter::flush();
         $this->forgetSiteCache($news);
         $this->syncMediaUsage($news);
+        $this->refreshSeoScore($news);
+        $this->redirectChangedSlugs($news);
     }
 
     public function deleted(News $news): void
@@ -66,6 +72,39 @@ class NewsObserver
     {
         PendingNewsCounter::flush();
         $this->forgetEverythingAbout($news);
+    }
+
+    /**
+     * نامک خبری که قبل و بعد از ذخیره «منتشرشده» است عوض شود، آدرس قدیمی باید با ۳۰۱ به آدرس تازه برود
+     * (لینک‌های قدیمی، گوگل و شبکه‌های اجتماعی نشکنند). برای هر زبان جدا بررسی می‌شود.
+     */
+    private function redirectChangedSlugs(News $news): void
+    {
+        if (! $news->wasChanged('slug') || $news->getOriginal('status') !== NewsStatus::Published || $news->status !== NewsStatus::Published) {
+            return;
+        }
+
+        $old = json_decode((string) $news->getRawOriginal('slug'), true);
+        if (! is_array($old)) {
+            return;
+        }
+
+        foreach (['fa', 'en'] as $locale) {
+            $this->redirects->handleSlugChange($news, (string) ($old[$locale] ?? ''), $news->getTranslation('slug', $locale, false));
+        }
+    }
+
+    /**
+     * امتیاز سئو فقط وقتی دوباره حساب می‌شود که فیلد مؤثر در تحلیل عوض شده باشد (یا خبر تازه باشد).
+     * برچسب‌ها بعد از ذخیره‌ی خبر همگام می‌شوند؛ امتیاز با شمارش برچسب در RevisionRecorder::syncTags دوباره حساب می‌شود.
+     */
+    private function refreshSeoScore(News $news): void
+    {
+        $fields = ['title', 'lead', 'body', 'slug', 'seo_title', 'seo_description', 'focus_keyword', 'featured_media_id'];
+
+        if ($news->wasRecentlyCreated || $news->wasChanged($fields) || $news->seo_score === null) {
+            $this->seoScorer->refresh($news);
+        }
     }
 
     /**
