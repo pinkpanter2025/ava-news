@@ -16,6 +16,7 @@ use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Feature\Admin\InteractsWithAdminPanel;
 use Tests\Feature\Admin\News\BuildsNews;
@@ -226,6 +227,8 @@ class ArticlePageTest extends TestCase
         $category = Category::query()->findOrFail($this->news->category_id);
         $this->published(['category_id' => $category->id]);
         Cache::flush();
+        // ثبت بازدید (آمارگیر) در شمارش کوئری‌های خود صفحه نیاید
+        Queue::fake();
 
         DB::enableQueryLog();
         $this->get($this->path())->assertOk()->assertInertia(fn (Assert $page) => $page->has('related', 1));

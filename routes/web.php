@@ -11,13 +11,14 @@ use App\Http\Controllers\Site\NewsController;
 use App\Http\Controllers\Site\NewsletterController;
 use App\Http\Controllers\Site\PageController;
 use App\Http\Controllers\Site\PollVoteController;
+use App\Http\Middleware\TrackVisit;
 use App\Services\Captcha\CaptchaService;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', HomeController::class)->name('home');
 
 // صفحه‌ی خبر، لینک کوتاه، نظر و رأی‌گیری (شناسه‌ها عددی‌اند تا با مسیرهای دیگر قاطی نشوند)
-Route::get('news/{id}/{slug}', [NewsController::class, 'show'])->whereNumber('id')->name('news.show');
+Route::get('news/{id}/{slug}', [NewsController::class, 'show'])->whereNumber('id')->middleware(TrackVisit::class)->name('news.show');
 Route::get('n/{id}', [NewsController::class, 'short'])->whereNumber('id')->name('news.short');
 Route::post('news/{id}/comments', [CommentController::class, 'store'])->whereNumber('id')->middleware('throttle:comments')->name('news.comments.store');
 Route::post('polls/{poll}/vote', [PollVoteController::class, 'store'])->whereNumber('poll')->middleware('throttle:poll-vote')->name('polls.vote');
