@@ -7,9 +7,12 @@ use App\Services\FeatureService;
 use App\Services\News\RevisionRecorder;
 use App\Services\SettingService;
 use Carbon\CarbonImmutable;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 
@@ -34,6 +37,18 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->configureDefaults();
         $this->configureSuperAdmin();
+        $this->configureRateLimiters();
+    }
+
+    /**
+     * سقف دریافت تصویر کپچای ثبت‌نام برای هر IP در دقیقه؛ دکمه «کد جدید» برای کاربر عادی کافی است
+     * ولی جلوی پر کردن session و مصرف CPU (ساخت تصویر) را می‌گیرد.
+     */
+    protected function configureRateLimiters(): void
+    {
+        RateLimiter::for('register-captcha', fn (Request $request): Limit => Limit::perMinute(
+            (int) config('captcha.image_requests_per_minute', 30),
+        )->by((string) $request->ip()));
     }
 
     /**

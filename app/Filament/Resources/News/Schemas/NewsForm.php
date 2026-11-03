@@ -72,9 +72,16 @@ class NewsForm
         $dir = $isPersian ? 'rtl' : 'ltr';
 
         return [
+            // کلید نسخه انگلیسی بالای تب انگلیسی؛ سایت عمومی فقط خبرهای روشن را در نسخه انگلیسی نشان می‌دهد
+            ...($isPersian ? [] : [
+                Toggle::make('en_enabled')
+                    ->label('نسخه انگلیسی')
+                    ->helperText('روشن: تیتر و متن انگلیسی اجباری است و خبر در نسخه انگلیسی سایت نمایش داده می‌شود. خاموش: تب انگلیسی اختیاری است.')
+                    ->live(),
+            ]),
             TextInput::make("title.{$locale}")
                 ->label('تیتر')
-                ->required($isPersian ? true : fn (Get $get): bool => self::englishHasContent($get))
+                ->required($isPersian ? true : fn (Get $get): bool => (bool) $get('en_enabled') || self::englishHasContent($get))
                 ->maxLength(255)
                 ->extraInputAttributes(['dir' => $dir])
                 ->live(onBlur: true)
@@ -109,7 +116,7 @@ class NewsForm
                 ->extraInputAttributes(['dir' => $dir]),
             ArticleRichEditor::make("body.{$locale}")
                 ->label('متن خبر')
-                ->required($isPersian)
+                ->required($isPersian ? true : fn (Get $get): bool => (bool) $get('en_enabled'))
                 ->extraInputAttributes(['dir' => $dir]),
             ...SeoFields::make($locale),
         ];

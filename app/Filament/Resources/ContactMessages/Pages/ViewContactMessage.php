@@ -25,6 +25,7 @@ class ViewContactMessage extends ViewRecord
     {
         return [
             ContactMessageResource::replyAction(),
+            ContactMessageResource::recordReplyAction(),
             ContactMessageResource::toggleReadAction(),
         ];
     }

@@ -24,7 +24,7 @@ class RolesAndPermissionsSeeder extends Seeder
         'contact_messages.view', 'contact_messages.reply', 'contact_messages.delete',
         'pages.view', 'pages.create', 'pages.update', 'pages.delete', 'pages.restore',
         'menus.view', 'menus.update',
-        'newsletter.view', 'newsletter.create', 'newsletter.delete', 'newsletter.export',
+        'newsletter.view', 'newsletter.create', 'newsletter.delete', 'newsletter.export', 'newsletter.send',
         'ads.view', 'ads.update',
         'settings.view', 'settings.update',
         'users.view', 'users.create', 'users.update', 'users.delete',
@@ -54,7 +54,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'contact_messages.view', 'contact_messages.reply',
             'pages.view', 'pages.create', 'pages.update', 'pages.delete', 'pages.restore',
             'menus.view', 'menus.update',
-            'newsletter.view', 'newsletter.create', 'newsletter.delete', 'newsletter.export',
+            'newsletter.view', 'newsletter.create', 'newsletter.delete', 'newsletter.export', 'newsletter.send',
             'ads.view', 'ads.update',
         ];
         $chiefEditor = [

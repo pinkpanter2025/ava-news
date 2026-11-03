@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\AdminActionException;
 use App\Services\Contact\ContactMessageService;
 use App\Services\Contact\UnreadContactMessagesCounter;
+use App\Support\EmailSwitch;
 use App\Support\PersianFormat;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -163,6 +164,7 @@ class ContactMessageResource extends Resource
                 ViewAction::make()->label('مشاهده'),
                 self::toggleReadAction(),
                 self::replyAction(),
+                self::recordReplyAction(),
                 DeleteAction::make()
                     ->modalDescription('این پیام برای همیشه حذف می‌شود و قابل بازگردانی نیست.'),
             ])
@@ -214,6 +216,8 @@ class ContactMessageResource extends Resource
             ->label('پاسخ با ایمیل')
             ->icon(Heroicon::OutlinedArrowUturnLeft)
             ->color('primary')
+            ->disabled(fn (): bool => ! EmailSwitch::enabled())
+            ->tooltip(fn (): ?string => EmailSwitch::enabled() ? null : EmailSwitch::DISABLED_MESSAGE)
             ->modalHeading('پاسخ با ایمیل')
             ->modalDescription(fn (ContactMessage $record): string => 'ایمیل به '.$record->email.' ارسال می‌شود.')
             ->modalSubmitActionLabel('ارسال پاسخ')
@@ -232,6 +236,39 @@ class ContactMessageResource extends Resource
                     Notification::make()->success()->title('پاسخ در صف ارسال قرار گرفت')->send();
                 } catch (AdminActionException $exception) {
                     Notification::make()->danger()->title('ارسال نشد')->body($exception->getMessage())->send();
+                    $action->halt();
+                }
+            });
+    }
+
+    /**
+     * ثبت پاسخ متنی بدون ایمیل (دبیر به بالا): برای وقتی که با تلفن یا راه دیگری جواب داده شده
+     * یا سرویس ایمیل خاموش است. «پاسخ داده شد» و متن پاسخ ذخیره می‌شود ولی هیچ ایمیلی نمی‌رود.
+     */
+    public static function recordReplyAction(): Action
+    {
+        return Action::make('recordReply')
+            ->label('ثبت پاسخ (بدون ایمیل)')
+            ->icon(Heroicon::OutlinedPencilSquare)
+            ->color('gray')
+            ->modalHeading('ثبت پاسخ متنی')
+            ->modalDescription('فقط ذخیره می‌شود و برای مخاطب ایمیلی ارسال نمی‌شود.')
+            ->modalSubmitActionLabel('ثبت پاسخ')
+            ->schema([
+                Textarea::make('body')
+                    ->label('متن پاسخ')
+                    ->required()
+                    ->rows(7)
+                    ->maxLength(ContactMessageService::MAX_REPLY_LENGTH),
+            ])
+            ->visible(fn (ContactMessage $record): bool => self::userCan('reply', $record))
+            ->action(function (ContactMessage $record, array $data, Action $action): void {
+                try {
+                    app(ContactMessageService::class)->recordReply($record, (string) ($data['body'] ?? ''), self::actor());
+
+                    Notification::make()->success()->title('پاسخ ثبت شد')->send();
+                } catch (AdminActionException $exception) {
+                    Notification::make()->danger()->title('ثبت نشد')->body($exception->getMessage())->send();
                     $action->halt();
                 }
             });

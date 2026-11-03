@@ -15,8 +15,11 @@ use Illuminate\Contracts\Session\Session;
  */
 class CaptchaService
 {
-    /** کلید session؛ هر بار ساخت تصویر جدید، کد قبلی را جایگزین می‌کند */
-    private const SESSION_KEY = 'captcha.admin_login';
+    /** حوزه پیش‌فرض: ورود پنل؛ هر حوزه کلید session جدا دارد تا کپچای ثبت‌نام و ورود پنل همدیگر را باطل نکنند */
+    public const SCOPE_ADMIN_LOGIN = 'admin_login';
+
+    /** حوزه ثبت‌نام عضو در سایت عمومی */
+    public const SCOPE_REGISTER = 'register';
 
     public function __construct(private readonly Session $session) {}
 
@@ -29,11 +32,11 @@ class CaptchaService
      * ساخت کد تازه و ذخیره HMAC آن؛ کد خام فقط برای کشیدن تصویر برگردانده می‌شود.
      * تست‌ها هم کد را از همین متد می‌گیرند تا همان مسیر واقعی (ذخیره، انقضا، یک‌بارمصرفی) آزموده شود.
      */
-    public function generate(): string
+    public function generate(string $scope = self::SCOPE_ADMIN_LOGIN): string
     {
         $code = $this->randomDigits((int) config('captcha.length', 5));
 
-        $this->session->put(self::SESSION_KEY, [
+        $this->session->put($this->key($scope), [
             'hash' => $this->hash($code),
             'expires_at' => now()->addSeconds((int) config('captcha.ttl_seconds', 300))->getTimestamp(),
         ]);
@@ -42,9 +45,9 @@ class CaptchaService
     }
 
     /** بررسی کد واردشده؛ کد ذخیره‌شده در هر حالت حذف می‌شود (یک‌بارمصرف) */
-    public function verify(?string $input): bool
+    public function verify(?string $input, string $scope = self::SCOPE_ADMIN_LOGIN): bool
     {
-        $stored = $this->session->pull(self::SESSION_KEY);
+        $stored = $this->session->pull($this->key($scope));
 
         if (! is_array($stored) || ! is_string($stored['hash'] ?? null) || ! is_int($stored['expires_at'] ?? null)) {
             return false;
@@ -60,9 +63,14 @@ class CaptchaService
     }
 
     /** باطل کردن کد فعلی بدون بررسی (مثلاً وقتی تلاش ورود پیش از رسیدن به بررسی کپچا متوقف شد) */
-    public function forget(): void
+    public function forget(string $scope = self::SCOPE_ADMIN_LOGIN): void
     {
-        $this->session->forget(self::SESSION_KEY);
+        $this->session->forget($this->key($scope));
+    }
+
+    private function key(string $scope): string
+    {
+        return 'captcha.'.$scope;
     }
 
     /** random_int امن رمزنگاری است؛ mt_rand قابل پیش‌بینی است و برای کپچا مناسب نیست */

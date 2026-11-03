@@ -35,12 +35,13 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property int|null $featured_media_id
  * @property CarbonInterface|null $published_at
  * @property int $reading_time
+ * @property bool $en_enabled
  * @property bool $is_auto_generated
  * @property CarbonInterface|null $created_at
  * @property CarbonInterface|null $updated_at
  * @property CarbonInterface|null $deleted_at
  */
-#[Fillable(['title', 'lead', 'body', 'slug', 'seo_title', 'seo_description', 'type', 'status', 'reject_reason', 'is_breaking', 'breaking_until', 'category_id', 'author_id', 'featured_media_id', 'published_at', 'views_count', 'reading_time', 'is_auto_generated', 'rss_item_id', 'source_url'])]
+#[Fillable(['title', 'lead', 'body', 'slug', 'seo_title', 'seo_description', 'type', 'status', 'reject_reason', 'is_breaking', 'en_enabled', 'breaking_until', 'category_id', 'author_id', 'featured_media_id', 'published_at', 'views_count', 'reading_time', 'is_auto_generated', 'rss_item_id', 'source_url'])]
 // فیلدهای داخلی (دلیل رد، نویسنده، منشأ خودکار، منبع) هرگز در toArray/JSON و پاسخ Inertia نمی‌آیند؛ دسترسی مستقیم به attribute همچنان کار می‌کند
 #[Hidden(['source_url', 'reject_reason', 'author_id', 'is_auto_generated', 'rss_item_id'])]
 #[ObservedBy(NewsObserver::class)]
@@ -65,6 +66,7 @@ class News extends Model
         'type' => 'text',
         'status' => 'draft',
         'is_breaking' => false,
+        'en_enabled' => false,
     ];
 
     /**
@@ -93,6 +95,7 @@ class News extends Model
             'type' => NewsType::class,
             'status' => NewsStatus::class,
             'is_breaking' => 'boolean',
+            'en_enabled' => 'boolean',
             'breaking_until' => 'datetime',
             'published_at' => 'datetime',
             'views_count' => 'integer',

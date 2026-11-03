@@ -33,6 +33,12 @@ class NewsletterSubscriberPolicy
         return $user->can('newsletter.delete');
     }
 
+    /** ارسال خبرنامه به مشترکین فعال (فقط با سرویس ایمیل روشن کار می‌کند) */
+    public function send(User $user): bool
+    {
+        return $user->can('newsletter.send');
+    }
+
     /** خروجی CSV/اکسل فهرست مشترکین */
     public function export(User $user): bool
     {

@@ -1,4 +1,5 @@
 import { Form, Head } from '@inertiajs/react';
+import { useState } from 'react';
 import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
 import TextLink from '@/components/text-link';
@@ -11,15 +12,24 @@ import { store } from '@/routes/register';
 
 type Props = {
     passwordRules: string;
+    captchaEnabled: boolean;
 };
 
-export default function Register({ passwordRules }: Props) {
+// آدرس تصویر کپچای ثبت‌نام؛ هر درخواست کد تازه می‌سازد
+const CAPTCHA_URL = '/captcha/register';
+
+export default function Register({ passwordRules, captchaEnabled }: Props) {
+    // با تغییر این عدد مرورگر تصویر و کد تازه می‌گیرد (دکمه «کد جدید» و بعد از هر تلاش)
+    const [captchaVersion, setCaptchaVersion] = useState(() => Date.now());
+    const refreshCaptcha = () => setCaptchaVersion(Date.now());
+
     return (
         <>
             <Head title="Register" />
             <Form
                 {...store.form()}
                 resetOnSuccess={['password', 'password_confirmation']}
+                onFinish={refreshCaptcha}
                 disableWhileProcessing
                 className="flex flex-col gap-6"
             >
@@ -45,12 +55,30 @@ export default function Register({ passwordRules }: Props) {
                             </div>
 
                             <div className="grid gap-2">
+                                <Label htmlFor="username">Username</Label>
+                                <Input
+                                    id="username"
+                                    type="text"
+                                    required
+                                    tabIndex={2}
+                                    autoComplete="username"
+                                    name="username"
+                                    placeholder="letters, numbers, dot, underscore (3-30)"
+                                    minLength={3}
+                                    maxLength={30}
+                                    pattern="[A-Za-z0-9._]{3,30}"
+                                    dir="ltr"
+                                />
+                                <InputError message={errors.username} />
+                            </div>
+
+                            <div className="grid gap-2">
                                 <Label htmlFor="email">Email address</Label>
                                 <Input
                                     id="email"
                                     type="email"
                                     required
-                                    tabIndex={2}
+                                    tabIndex={3}
                                     autoComplete="email"
                                     name="email"
                                     placeholder="email@example.com"
@@ -63,7 +91,7 @@ export default function Register({ passwordRules }: Props) {
                                 <PasswordInput
                                     id="password"
                                     required
-                                    tabIndex={3}
+                                    tabIndex={4}
                                     autoComplete="new-password"
                                     name="password"
                                     placeholder="Password"
@@ -79,7 +107,7 @@ export default function Register({ passwordRules }: Props) {
                                 <PasswordInput
                                     id="password_confirmation"
                                     required
-                                    tabIndex={4}
+                                    tabIndex={5}
                                     autoComplete="new-password"
                                     name="password_confirmation"
                                     placeholder="Confirm password"
@@ -90,10 +118,46 @@ export default function Register({ passwordRules }: Props) {
                                 />
                             </div>
 
+                            {captchaEnabled && (
+                                <div className="grid gap-2">
+                                    <Label htmlFor="captcha">
+                                        Security code
+                                    </Label>
+                                    <div className="flex items-center gap-3">
+                                        <img
+                                            src={`${CAPTCHA_URL}?v=${captchaVersion}`}
+                                            alt="Security code"
+                                            width={170}
+                                            height={56}
+                                            className="rounded border"
+                                        />
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            onClick={refreshCaptcha}
+                                        >
+                                            New code
+                                        </Button>
+                                    </div>
+                                    <Input
+                                        id="captcha"
+                                        type="text"
+                                        inputMode="numeric"
+                                        required
+                                        tabIndex={6}
+                                        autoComplete="off"
+                                        name="captcha"
+                                        placeholder="Enter the digits above"
+                                        dir="ltr"
+                                    />
+                                    <InputError message={errors.captcha} />
+                                </div>
+                            )}
+
                             <Button
                                 type="submit"
                                 className="mt-2 w-full"
-                                tabIndex={5}
+                                tabIndex={7}
                                 data-test="register-user-button"
                             >
                                 {processing && <Spinner />}
@@ -103,7 +167,7 @@ export default function Register({ passwordRules }: Props) {
 
                         <div className="text-center text-sm text-muted-foreground">
                             Already have an account?{' '}
-                            <TextLink href={login()} tabIndex={6}>
+                            <TextLink href={login()} tabIndex={8}>
                                 Log in
                             </TextLink>
                         </div>

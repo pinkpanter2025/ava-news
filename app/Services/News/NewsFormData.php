@@ -56,6 +56,7 @@ class NewsFormData
 
         return DB::transaction(function () use ($news, $data, $actor, $managesAll): News {
             $this->fillTranslations($news, $data);
+            $this->applyEnglishVersion($news, $data);
 
             $news->type = NewsType::tryFrom((string) ($data['type'] ?? '')) ?? $news->type ?? NewsType::Text;
             $news->category_id = $this->resolveCategoryId($data['category_id'] ?? null, $news);
@@ -101,6 +102,38 @@ class NewsFormData
     public function applyTexts(News $news, array $data): void
     {
         $this->fillTranslations($news, $data);
+    }
+
+    /**
+     * کلید «نسخه انگلیسی»: فقط وقتی روشن است تیتر و متن انگلیسی اجباری است.
+     * سمت سرور هم اجبار می‌شود، چون فرم قابل دست‌کاری است و سایت عمومی خبر ناقص را در نسخه انگلیسی نشان می‌داد.
+     * کلیدی که در داده نیامده مقدار قبلی را نگه می‌دارد.
+     *
+     * @param  array<string, mixed>  $data
+     *
+     * @throws ValidationException
+     */
+    private function applyEnglishVersion(News $news, array $data): void
+    {
+        if (array_key_exists('en_enabled', $data)) {
+            $news->en_enabled = (bool) $data['en_enabled'];
+        }
+
+        if (! $news->en_enabled) {
+            return;
+        }
+
+        $errors = [];
+        if ($news->getTranslation('title', 'en', false) === '') {
+            $errors['data.title.en'] = 'برای نسخه انگلیسی، تیتر انگلیسی لازم است.';
+        }
+        if ($news->getTranslation('body', 'en', false) === '') {
+            $errors['data.body.en'] = 'برای نسخه انگلیسی، متن انگلیسی لازم است.';
+        }
+
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
     }
 
     /**

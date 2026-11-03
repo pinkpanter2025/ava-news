@@ -162,8 +162,12 @@ return [
 
     'features' => [
         Features::registration(),
-        Features::resetPasswords(),
-        Features::emailVerification(),
+        // فراموشی رمز و تأیید ایمیل به ایمیل واقعی نیاز دارند؛ با EMAIL_ENABLED=false کلاً خاموش‌اند
+        // (env مستقیم، چون config/mail.php بعد از این فایل بارگذاری می‌شود)
+        ...(filter_var(env('EMAIL_ENABLED', false), FILTER_VALIDATE_BOOL) ? [
+            Features::resetPasswords(),
+            Features::emailVerification(),
+        ] : []),
         Features::twoFactorAuthentication([
             'confirm' => true,
             'confirmPassword' => true,

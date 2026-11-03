@@ -7,6 +7,7 @@ use App\Models\ContactMessage;
 use App\Models\User;
 use App\Services\AdminActionException;
 use App\Services\Content\ContentSanitizer;
+use App\Support\EmailSwitch;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Mail;
@@ -41,33 +42,23 @@ class ContactMessageService
     /**
      * پاسخ با ایمیل. ایمیل در صف می‌رود و ثبت «پاسخ داده شد» (زمان، پاسخ‌دهنده، متن) همین‌جا انجام می‌شود.
      * اگر صف در دسترس نباشد تراکنش برمی‌گردد و پیام «پاسخ داده‌نشده» می‌ماند.
+     * با خاموش بودن سرویس ایمیل (EMAIL_ENABLED) رد می‌شود؛ در آن حالت فقط ثبت پاسخ متنی ممکن است.
      *
      * @throws AdminActionException
      */
     public function reply(ContactMessage $message, string $body, User $actor): ContactMessage
     {
-        if (! Gate::forUser($actor)->allows('reply', $message)) {
-            throw new AdminActionException($message->isReplied()
-                ? 'به این پیام قبلاً پاسخ داده شده است.'
-                : 'شما اجازه پاسخ به پیام‌های تماس را ندارید.');
+        $this->authorizeReply($message, $actor);
+
+        if (! EmailSwitch::enabled()) {
+            throw new AdminActionException(EmailSwitch::DISABLED_MESSAGE.'؛ فقط می‌توانید پاسخ را ثبت کنید.');
         }
 
         $email = $this->validatedEmail($message->email);
-        $replyBody = $this->sanitizer->multilineText($body);
-
-        if ($replyBody === '') {
-            throw new AdminActionException('متن پاسخ نمی‌تواند خالی باشد.');
-        }
-        if (mb_strlen($replyBody) > self::MAX_REPLY_LENGTH) {
-            throw new AdminActionException('متن پاسخ حداکثر '.self::MAX_REPLY_LENGTH.' نویسه می‌تواند باشد.');
-        }
+        $replyBody = $this->cleanReplyBody($body);
 
         DB::transaction(function () use ($message, $replyBody, $actor, $email): void {
-            $message->replied_at = now();
-            $message->replied_by = $actor->getKey();
-            $message->reply_body = $replyBody;
-            $message->is_read = true;
-            $message->save();
+            $this->markReplied($message, $replyBody, $actor);
 
             Mail::to($email)->queue(new ContactReplyMail(
                 mailSubject: $this->replySubject($message->subject),
@@ -77,15 +68,77 @@ class ContactMessageService
             ));
         });
 
-        // آدرس ایمیل مخاطب در لاگ نمی‌آید (داده شخصی)
+        $this->logReply($message, $actor, 'replied', 'پاسخ به پیام تماس');
+
+        return $message;
+    }
+
+    /**
+     * ثبت پاسخ متنی بدون ارسال ایمیل (مثلاً وقتی با تلفن جواب داده شده یا سرویس ایمیل خاموش است).
+     * همان «پاسخ داده شد» را ثبت می‌کند تا پیام در صف کار نماند.
+     *
+     * @throws AdminActionException
+     */
+    public function recordReply(ContactMessage $message, string $body, User $actor): ContactMessage
+    {
+        $this->authorizeReply($message, $actor);
+
+        $replyBody = $this->cleanReplyBody($body);
+
+        DB::transaction(fn () => $this->markReplied($message, $replyBody, $actor));
+
+        $this->logReply($message, $actor, 'reply_recorded', 'ثبت پاسخ متنی به پیام تماس (بدون ایمیل)');
+
+        return $message;
+    }
+
+    /** @throws AdminActionException */
+    private function authorizeReply(ContactMessage $message, User $actor): void
+    {
+        if (! Gate::forUser($actor)->allows('reply', $message)) {
+            throw new AdminActionException($message->isReplied()
+                ? 'به این پیام قبلاً پاسخ داده شده است.'
+                : 'شما اجازه پاسخ به پیام‌های تماس را ندارید.');
+        }
+    }
+
+    /**
+     * متن پاسخ را متن ساده می‌کند و طول را می‌سنجد.
+     *
+     * @throws AdminActionException
+     */
+    private function cleanReplyBody(string $body): string
+    {
+        $replyBody = $this->sanitizer->multilineText($body);
+
+        if ($replyBody === '') {
+            throw new AdminActionException('متن پاسخ نمی‌تواند خالی باشد.');
+        }
+        if (mb_strlen($replyBody) > self::MAX_REPLY_LENGTH) {
+            throw new AdminActionException('متن پاسخ حداکثر '.self::MAX_REPLY_LENGTH.' نویسه می‌تواند باشد.');
+        }
+
+        return $replyBody;
+    }
+
+    private function markReplied(ContactMessage $message, string $replyBody, User $actor): void
+    {
+        $message->replied_at = now();
+        $message->replied_by = $actor->getKey();
+        $message->reply_body = $replyBody;
+        $message->is_read = true;
+        $message->save();
+    }
+
+    /** آدرس ایمیل مخاطب در لاگ نمی‌آید (داده شخصی) */
+    private function logReply(ContactMessage $message, User $actor, string $event, string $description): void
+    {
         activity('contact')
             ->performedOn($message)
             ->causedBy($actor)
-            ->event('replied')
+            ->event($event)
             ->withProperties(['message_id' => $message->getKey()])
-            ->log('پاسخ به پیام تماس');
-
-        return $message;
+            ->log($description);
     }
 
     /**

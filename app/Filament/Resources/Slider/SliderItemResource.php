@@ -103,6 +103,11 @@ class SliderItemResource extends Resource
                 TextColumn::make('title')
                     ->label('تیتر خبر')
                     ->state(fn (SliderItem $record): string => $record->newsWithTrashed?->getTranslation('title', 'fa') ?? '—')
+                    // تیتر در جدول خبر است، پس جستجو با whereHas روی رابطه (شامل خبر حذف‌شده) انجام می‌شود
+                    ->searchable(query: fn (Builder $query, string $search): Builder => $query->whereHas(
+                        'newsWithTrashed',
+                        fn (Builder $news) => self::whereTitleLike($news, $search),
+                    ))
                     ->limit(70)
                     ->wrap(),
                 TextColumn::make('state')
@@ -184,17 +189,29 @@ class SliderItemResource extends Resource
      */
     private static function searchEligibleNews(string $search): array
     {
-        $term = '%'.addcslashes($search, '%_\\').'%';
-
-        return app(SliderService::class)->eligibleNews()
-            ->where(fn (Builder $inner) => $inner
-                ->whereRaw("json_unquote(json_extract(`title`, '$.fa')) collate utf8mb4_unicode_ci like ?", [$term])
-                ->orWhereRaw("json_unquote(json_extract(`title`, '$.en')) collate utf8mb4_unicode_ci like ?", [$term]))
+        return self::whereTitleLike(app(SliderService::class)->eligibleNews(), $search)
             ->orderByDesc('published_at')
             ->limit(self::SEARCH_LIMIT)
             ->get(['id', 'title'])
             ->mapWithKeys(fn (News $news): array => [(int) $news->getKey() => $news->getTranslation('title', 'fa')])
             ->all();
+    }
+
+    /**
+     * شرط جستجوی تیتر فارسی یا انگلیسی خبر؛ نویسه‌های خاص LIKE خنثی می‌شوند و طول عبارت محدود است.
+     *
+     * @template TBuilder of Builder
+     *
+     * @param  TBuilder  $query
+     * @return TBuilder
+     */
+    private static function whereTitleLike(Builder $query, string $search): Builder
+    {
+        $term = '%'.addcslashes(mb_substr(trim($search), 0, 80), '%_\\').'%';
+
+        return $query->where(fn (Builder $inner) => $inner
+            ->whereRaw("json_unquote(json_extract(`title`, '$.fa')) collate utf8mb4_unicode_ci like ?", [$term])
+            ->orWhereRaw("json_unquote(json_extract(`title`, '$.en')) collate utf8mb4_unicode_ci like ?", [$term]));
     }
 
     private static function stateLabel(SliderItem $item): string

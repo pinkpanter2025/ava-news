@@ -7,7 +7,9 @@ use App\Models\NewsletterSubscriber;
 use App\Models\User;
 use App\Services\AdminActionException;
 use App\Services\Newsletter\NewsletterExporter;
+use App\Services\Newsletter\NewsletterSender;
 use App\Services\Newsletter\NewsletterService;
+use App\Support\EmailSwitch;
 use App\Support\PersianFormat;
 use BackedEnum;
 use Closure;
@@ -17,6 +19,7 @@ use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
@@ -156,6 +159,7 @@ class NewsletterSubscriberResource extends Resource
                         }
                     })
                     ->successNotificationTitle('مشترک اضافه شد'),
+                self::sendAction(),
                 self::exportAction(NewsletterExporter::FORMAT_CSV, 'خروجی CSV'),
                 self::exportAction(NewsletterExporter::FORMAT_XLSX, 'خروجی اکسل'),
             ])
@@ -197,6 +201,46 @@ class NewsletterSubscriberResource extends Resource
     public static function getRecordTitle(?Model $record): string
     {
         return $record instanceof NewsletterSubscriber ? $record->email : 'مشترک';
+    }
+
+    /**
+     * ارسال خبرنامه به همه مشترکین فعال (در صف).
+     * وقتی سرویس ایمیل خاموش است دکمه غیرفعال می‌ماند و دلیلش را نشان می‌دهد؛ سمت سرور هم NewsletterSender رد می‌کند.
+     */
+    private static function sendAction(): Action
+    {
+        return Action::make('sendNewsletter')
+            ->label('ارسال خبرنامه')
+            ->icon(Heroicon::OutlinedPaperAirplane)
+            ->color('primary')
+            ->visible(fn (): bool => self::userCan('send'))
+            ->disabled(fn (): bool => ! EmailSwitch::enabled())
+            ->tooltip(fn (): ?string => EmailSwitch::enabled() ? null : EmailSwitch::DISABLED_MESSAGE)
+            ->modalHeading('ارسال خبرنامه')
+            ->modalDescription('خبرنامه برای همه مشترکین فعال (تأییدشده و لغونکرده) در صف ارسال قرار می‌گیرد. لینک لغو عضویت خودکار در ایمیل است.')
+            ->modalSubmitActionLabel('ارسال')
+            ->schema([
+                TextInput::make('subject')
+                    ->label('موضوع')
+                    ->required()
+                    ->maxLength(NewsletterSender::MAX_SUBJECT_LENGTH),
+                Textarea::make('body')
+                    ->label('متن')
+                    ->required()
+                    ->rows(10)
+                    ->maxLength(NewsletterSender::MAX_BODY_LENGTH),
+            ])
+            ->action(function (array $data, Action $action): void {
+                try {
+                    $count = app(NewsletterSender::class)->send((string) ($data['subject'] ?? ''), (string) ($data['body'] ?? ''), self::actor());
+
+                    Notification::make()->success()->title('خبرنامه در صف ارسال قرار گرفت')
+                        ->body('تعداد گیرندگان: '.PersianFormat::number($count))->send();
+                } catch (AdminActionException $exception) {
+                    Notification::make()->danger()->title('ارسال نشد')->body($exception->getMessage())->send();
+                    $action->halt();
+                }
+            });
     }
 
     /**
