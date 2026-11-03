@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>آوا نیوز — صفحه خبر</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:Vazirmatn;src:url("/_blob/ccd6c82fa375c4ef444ce65f7fbe8d35") format("woff2");font-weight:100 900;font-display:swap}
+body{margin:0;background:#ffffff;font-family:Vazirmatn,Tahoma,sans-serif;color:#13182b}
+a{color:#13182b;text-decoration:none}a:hover{color:#b4500c}
+.wrap{max-width:1280px;margin:0 auto;padding:0 24px;box-sizing:border-box}
+.img{background:#eceef2;display:flex;align-items:center;justify-content:center;color:#5a6178;font-size:13px}
+.meta{font-size:13px;line-height:20px;color:#5a6178}
+.sec{margin:0;font-size:20px;line-height:32px;font-weight:700;padding-bottom:8px;border-bottom:3px solid #f27420;display:inline-block}
+.secrow{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:1px solid #dde1e8;margin-bottom:12px}
+.item{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid #dde1e8}
+.icon{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.tool{height:40px;min-width:40px;padding:0 10px;display:flex;align-items:center;justify-content:center;gap:6px;border:1px solid #dde1e8;border-radius:8px;background:#ffffff;color:#13182b;font:600 13px Vazirmatn,Tahoma,sans-serif;cursor:pointer}
+.tool:hover{border-color:#13213f}
+.navlink{color:#ffffff;font-size:15px;font-weight:600;padding:0 14px;height:48px;display:flex;align-items:center}
+.navlink:hover{color:#ffffff;background:#1d3461}
+.navlink.on{box-shadow:inset 0 -3px 0 #f27420}
+.tag{display:inline-flex;height:32px;align-items:center;padding:0 12px;border-radius:999px;background:#f6f7f9;border:1px solid #dde1e8;font-size:13px;font-weight:600;color:#1d3461}
+.opt{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 14px;border:1px solid #dde1e8;border-radius:8px;background:#ffffff;font:600 14px Vazirmatn,Tahoma,sans-serif;color:#13182b;cursor:pointer;text-align:right}
+.opt.on{border-color:#f27420;background:#fff4ec}
+.field{height:44px;box-sizing:border-box;border:1px solid #dde1e8;border-radius:8px;padding:0 14px;font:400 15px Vazirmatn,Tahoma,sans-serif;background:#ffffff;color:#13182b;width:100%}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #ffffff;">
+
+  <!-- نوارها و هدر (همان صفحه اصلی) -->
+  <div style="background: #13213f; color: #ffffff;"><div class="wrap" style="height: 40px; display: flex; align-items: center; gap: 16px; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden;"><span style="background: #c4202b; font-size: 13px; font-weight: 700; padding: 2px 10px; border-radius: 4px;">فوری</span><span>تیتر خبر فوری اول در این نوار متحرک نمایش داده می‌شود</span></div></div>
+  <div style="background: #f6f7f9; border-bottom: 1px solid #dde1e8;"><div class="wrap" style="height: 40px; display: flex; align-items: center; gap: 28px; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden;"><span><span style="color: #5a6178; font-weight: 400;">دلار </span>۶۸٬۴۵۰ <span style="color: #1a7f4b;">▲ ۰٫۸٪</span></span><span><span style="color: #5a6178; font-weight: 400;">یورو </span>۷۴٬۱۲۰ <span style="color: #c4202b;">▼ ۰٫۳٪</span></span><span><span style="color: #5a6178; font-weight: 400;">سکه امامی </span>۸۲٬۵۰۰٬۰۰۰ <span style="color: #1a7f4b;">▲ ۱٫۲٪</span></span></div></div>
+  <header class="wrap" style="display: flex; align-items: center; justify-content: space-between; gap: 24px; padding-top: 16px; padding-bottom: 16px; flex-wrap: wrap;">
+    <a href="Main.dc.html" style="display: flex; align-items: center; gap: 10px;" aria-label="آوا نیوز، صفحه اصلی">
+      <span style="display: flex; align-items: center; gap: 4px; height: 36px;" aria-hidden="true"><i style="display: block; width: 6px; height: 13px; border-radius: 999px; background: #f27420;"></i><i style="display: block; width: 6px; height: 25px; border-radius: 999px; background: #f27420;"></i><i style="display: block; width: 6px; height: 36px; border-radius: 999px; background: #f27420;"></i><i style="display: block; width: 6px; height: 21px; border-radius: 999px; background: #f27420;"></i><i style="display: block; width: 6px; height: 11px; border-radius: 999px; background: #f27420;"></i></span>
+      <span style="font-size: 28px; font-weight: 900; line-height: 1;">آوا <span style="color: #f27420;">نیوز</span></span>
+    </a>
+    <div style="flex: 1 1 280px; max-width: 400px; display: flex; gap: 8px;">
+      <label for="q2" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0);">جستجو در اخبار</label>
+      <input id="q2" type="search" class="field" placeholder="جستجو در اخبار…" style="background: #f6f7f9;">
+    </div>
+  </header>
+  <nav style="background: #13213f;" aria-label="منوی اصلی"><div class="wrap" style="display: flex; flex-wrap: wrap;"><a href="Main.dc.html" class="navlink">خانه</a><a href="#" class="navlink">سیاست</a><a href="#" class="navlink on">اقتصاد</a><a href="#" class="navlink">بین‌الملل</a><a href="#" class="navlink">چندرسانه‌ای</a><a href="#" class="navlink">آرشیو</a></div></nav>
+
+  <main class="wrap" style="padding-top: 24px; padding-bottom: 48px;">
+    <!-- مسیر صفحه -->
+    <nav aria-label="مسیر صفحه" style="font-size: 13px; color: #5a6178; display: flex; gap: 8px; margin-bottom: 20px;"><a href="Main.dc.html" style="color: #5a6178;">خانه</a><span aria-hidden="true">‹</span><a href="#" style="color: #5a6178;">اقتصاد</a><span aria-hidden="true">‹</span><a href="#" style="color: #5a6178;">بازار ارز</a></nav>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 40px; align-items: flex-start;">
+
+      <!-- ستون خبر -->
+      <article style="flex: 999 1 600px; min-width: 0; display: flex; flex-direction: column; gap: 20px;">
+        <div style="display: flex; gap: 8px; align-items: center;">
+          <span style="background: #c4202b; color: #ffffff; font-size: 13px; font-weight: 700; padding: 2px 10px; border-radius: 4px;">فوری</span>
+          <a href="#" style="font-size: 14px; font-weight: 700; color: #b4500c;">اقتصاد · بازار ارز</a>
+        </div>
+        <h1 style="margin: 0; font-size: 32px; line-height: 50px; font-weight: 800;">تیتر کامل خبر در این بخش قرار می‌گیرد و می‌تواند تا دو خط ادامه پیدا کند</h1>
+        <p style="margin: 0; font-size: 17px; line-height: 32px; color: #3c4358; font-weight: 500; padding: 16px 20px; background: #f6f7f9; border-radius: 8px; border-top: 3px solid #f27420;">لید خبر: خلاصه یک یا دو جمله‌ای از مهم‌ترین نکته خبر که خواننده را برای ادامه مطالعه آماده می‌کند.</p>
+
+        <!-- متا و ابزارها -->
+        <div style="display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; align-items: center; padding: 12px 0; border-top: 1px solid #dde1e8; border-bottom: 1px solid #dde1e8;">
+          <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center;" class="meta">
+            <span style="display: flex; align-items: center; gap: 6px;"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><a href="#" style="color: #1d3461; font-weight: 600;">نام نویسنده</a></span>
+            <span style="display: flex; align-items: center; gap: 6px;"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>۱۱ آبان ۱۴۰۵ · ۱۳:۴۵</span>
+            <span style="display: flex; align-items: center; gap: 6px;"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>۱٬۲۳۴ بازدید</span>
+            <span style="display: flex; align-items: center; gap: 6px;"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>زمان مطالعه: ۴ دقیقه</span>
+          </div>
+          <div style="display: flex; gap: 6px; align-items: center;">
+            <button type="button" class="tool" onClick="{{bigger}}" aria-label="بزرگ کردن متن">+A</button>
+            <button type="button" class="tool" onClick="{{smaller}}" aria-label="کوچک کردن متن">−A</button>
+            <button type="button" class="tool" aria-label="نسخه چاپی"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4v-7h16v7h-2"/><rect x="6" y="14" width="12" height="7"/></svg></button>
+            <button type="button" class="tool" onClick="{{copy}}"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/></svg>{{copyLabel}}</button>
+          </div>
+        </div>
+
+        <figure style="margin: 0;">
+          <div class="img" style="aspect-ratio: 16 / 9; border-radius: 12px;">تصویر اصلی خبر (آپلود دستی مدیر)</div>
+          <figcaption class="meta" style="margin-top: 8px;">زیرنویس تصویر</figcaption>
+        </figure>
+
+        <!-- متن خبر -->
+        <div style="font-size: {{fs}}px; line-height: {{lh}}px; display: flex; flex-direction: column; gap: 18px;">
+          <p style="margin: 0;">پاراگراف اول متن خبر. در سایت واقعی این متن از پنل مدیریت یا خط تولید خودکار و پس از تأیید مدیر نمایش داده می‌شود. اندازه این متن با دکمه‌های بالا تغییر می‌کند.</p>
+          <p style="margin: 0;">پاراگراف دوم متن خبر، با فاصله خطوط زیاد برای خوانایی بهتر متن فارسی در موبایل و دسکتاپ.</p>
+          <h2 style="margin: 8px 0 0; font-size: 22px; line-height: 36px; font-weight: 700;">میان‌تیتر خبر</h2>
+          <p style="margin: 0;">پاراگراف سوم متن خبر بعد از میان‌تیتر. میان‌تیترها به خواننده کمک می‌کنند متن بلند را سریع‌تر مرور کند.</p>
+          <blockquote style="margin: 0; padding: 4px 20px; border-right: 4px solid #f27420; color: #1d3461; font-weight: 600;">نقل‌قول مهم از متن خبر در این قالب نمایش داده می‌شود.</blockquote>
+          <p style="margin: 0;">پاراگراف پایانی متن خبر.</p>
+        </div>
+
+        <!-- برچسب‌ها و اشتراک -->
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
+          <span style="font-size: 14px; font-weight: 700; margin-left: 4px;">برچسب‌ها:</span>
+          <a href="#" class="tag">بازار ارز</a><a href="#" class="tag">دلار</a><a href="#" class="tag">بانک مرکزی</a>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 14px 16px; background: #f6f7f9; border-radius: 8px;">
+          <span style="font-size: 14px; font-weight: 700; flex: 1;">اشتراک‌گذاری این خبر</span>
+          <button type="button" class="tool">تلگرام</button><button type="button" class="tool">واتساپ</button><button type="button" class="tool">ایکس</button><button type="button" class="tool">ایتا</button>
+        </div>
+
+        <!-- اخبار مرتبط انتهای خبر -->
+        <section style="margin-top: 12px;">
+          <div class="secrow"><h2 class="sec">اخبار مرتبط</h2></div>
+          <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 20px;">
+            <a href="#" style="display: flex; flex-direction: column; gap: 8px;"><div class="img" style="aspect-ratio: 16 / 9; border-radius: 8px;">تصویر</div><span style="font-size: 15px; line-height: 26px; font-weight: 700;">تیتر خبر مرتبط اول</span><span class="meta">۲ ساعت پیش</span></a>
+            <a href="#" style="display: flex; flex-direction: column; gap: 8px;"><div class="img" style="aspect-ratio: 16 / 9; border-radius: 8px;">تصویر</div><span style="font-size: 15px; line-height: 26px; font-weight: 700;">تیتر خبر مرتبط دوم</span><span class="meta">۵ ساعت پیش</span></a>
+            <a href="#" style="display: flex; flex-direction: column; gap: 8px;"><div class="img" style="aspect-ratio: 16 / 9; border-radius: 8px;">تصویر</div><span style="font-size: 15px; line-height: 26px; font-weight: 700;">تیتر خبر مرتبط سوم</span><span class="meta">دیروز</span></a>
+          </div>
+        </section>
+
+        <!-- نظرسنجی (اختیاری) -->
+        <section style="border: 1px solid #dde1e8; border-radius: 12px; padding: 20px;">
+          <div style="font-size: 13px; font-weight: 700; color: #b4500c; margin-bottom: 4px;">نظرسنجی</div>
+          <h2 style="margin: 0 0 14px; font-size: 18px; line-height: 30px; font-weight: 700;">سؤال نظرسنجی مرتبط با این خبر؟</h2>
+          <div style="display: flex; flex-direction: column; gap: 8px;">
+            <sc-for list="{{poll}}" as="p" hint-placeholder-count="3">
+              <button type="button" class="{{p.cls}}" onClick="{{p.pick}}"><span style="width: 16px; height: 16px; border-radius: 999px; border: 2px solid #5a6178; box-sizing: border-box; flex: none; background: {{p.dot}};"></span>{{p.label}}</button>
+            </sc-for>
+          </div>
+        </section>
+
+        <!-- نظرات -->
+        <section>
+          <div class="secrow"><h2 class="sec">نظرات (۲)</h2></div>
+          <div style="display: flex; flex-direction: column; gap: 12px; margin-bottom: 20px;">
+            <div style="padding: 16px; background: #f6f7f9; border-radius: 8px;"><div style="display: flex; justify-content: space-between; margin-bottom: 6px;"><strong style="font-size: 14px;">کاربر مهمان</strong><span class="meta">۱ ساعت پیش</span></div><p style="margin: 0; font-size: 15px; line-height: 26px;">متن نظر تأییدشده کاربر.</p></div>
+            <div style="padding: 16px; background: #f6f7f9; border-radius: 8px;"><div style="display: flex; justify-content: space-between; margin-bottom: 6px;"><strong style="font-size: 14px;">نام کاربر</strong><span class="meta">۳ ساعت پیش</span></div><p style="margin: 0; font-size: 15px; line-height: 26px;">متن نظر تأییدشده دیگر.</p></div>
+          </div>
+          <form style="display: flex; flex-direction: column; gap: 12px; border: 1px solid #dde1e8; border-radius: 12px; padding: 20px;" onSubmit="{{send}}">
+            <strong style="font-size: 16px;">ارسال نظر</strong>
+            <div style="display: flex; flex-wrap: wrap; gap: 12px;">
+              <div style="flex: 1 1 200px; display: flex; flex-direction: column; gap: 6px;"><label for="cn" style="font-size: 14px; font-weight: 600;">نام</label><input id="cn" class="field" placeholder="نام شما (اختیاری)"></div>
+              <div style="flex: 1 1 200px; display: flex; flex-direction: column; gap: 6px;"><label for="ce" style="font-size: 14px; font-weight: 600;">ایمیل</label><input id="ce" type="email" class="field" placeholder="منتشر نمی‌شود"></div>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 6px;"><label for="ct" style="font-size: 14px; font-weight: 600;">متن نظر</label><textarea id="ct" class="field" style="height: 110px; padding: 10px 14px; resize: vertical;"></textarea></div>
+            <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;">
+              <div style="display: flex; gap: 8px; align-items: center;"><span style="height: 44px; padding: 0 14px; display: flex; align-items: center; background: #eceef2; border-radius: 8px; font-weight: 800; letter-spacing: 4px; color: #1d3461;">۷ ۴ ۲ ۹</span><label for="cap" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0);">کد امنیتی</label><input id="cap" class="field" style="width: 120px;" placeholder="کد امنیتی"></div>
+              <button type="submit" style="height: 44px; padding: 0 24px; border: 0; border-radius: 8px; background: #f27420; color: #13213f; font: 700 15px Vazirmatn, Tahoma, sans-serif; cursor: pointer;">ارسال نظر</button>
+            </div>
+            <sc-if value="{{sent}}" hint-placeholder-val="{{false}}"><div style="padding: 12px 14px; border-radius: 8px; background: #e7f4ed; color: #13542f; font-size: 14px; font-weight: 600;">نظر شما ثبت شد و پس از تأیید مدیر منتشر می‌شود.</div></sc-if>
+            <span class="meta">همه نظرات پس از تأیید مدیر منتشر می‌شوند.</span>
+          </form>
+        </section>
+      </article>
+
+      <!-- ستون کناری -->
+      <aside style="flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 28px;">
+        <section>
+          <div class="secrow"><h2 class="sec">در همین موضوع</h2></div>
+          <a href="#" class="item"><div class="img" style="width: 96px; aspect-ratio: 4 / 3; flex: none; border-radius: 8px;"></div><span style="display: flex; flex-direction: column; gap: 2px;"><span style="font-size: 15px; line-height: 26px; font-weight: 700;">تیتر خبر هم‌موضوع اول</span><span class="meta">۱ ساعت پیش</span></span></a>
+          <a href="#" class="item"><div class="img" style="width: 96px; aspect-ratio: 4 / 3; flex: none; border-radius: 8px;"></div><span style="display: flex; flex-direction: column; gap: 2px;"><span style="font-size: 15px; line-height: 26px; font-weight: 700;">تیتر خبر هم‌موضوع دوم</span><span class="meta">۳ ساعت پیش</span></span></a>
+          <a href="#" class="item"><div class="img" style="width: 96px; aspect-ratio: 4 / 3; flex: none; border-radius: 8px;"></div><span style="display: flex; flex-direction: column; gap: 2px;"><span style="font-size: 15px; line-height: 26px; font-weight: 700;">تیتر خبر هم‌موضوع سوم</span><span class="meta">دیروز</span></span></a>
+          <a href="#" class="item" style="border-bottom: 0;"><div class="img" style="width: 96px; aspect-ratio: 4 / 3; flex: none; border-radius: 8px;"></div><span style="display: flex; flex-direction: column; gap: 2px;"><span style="font-size: 15px; line-height: 26px; font-weight: 700;">تیتر خبر هم‌موضوع چهارم</span><span class="meta">دیروز</span></span></a>
+        </section>
+        <div style="height: 250px; border: 1px dashed #c3c9d4; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #5a6178; font-size: 14px; background: #f6f7f9;">جایگاه تبلیغ ۳۰۰×۲۵۰</div>
+        <section>
+          <div class="secrow"><h2 class="sec">پربازدیدترین</h2></div>
+          <a href="#" class="item"><span style="font-size: 26px; font-weight: 900; color: #f27420; width: 26px; line-height: 1;">۱</span><span style="font-size: 15px; line-height: 26px; font-weight: 700;">پربازدیدترین خبر امروز</span></a>
+          <a href="#" class="item"><span style="font-size: 26px; font-weight: 900; color: #f27420; width: 26px; line-height: 1;">۲</span><span style="font-size: 15px; line-height: 26px; font-weight: 700;">دومین خبر پربازدید روز</span></a>
+          <a href="#" class="item" style="border-bottom: 0;"><span style="font-size: 26px; font-weight: 900; color: #f27420; width: 26px; line-height: 1;">۳</span><span style="font-size: 15px; line-height: 26px; font-weight: 700;">سومین خبر پربازدید روز</span></a>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <footer style="background: #13213f; color: #ffffff;"><div class="wrap" style="padding-top: 24px; padding-bottom: 24px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; font-size: 13px; color: #c5ccdb;"><span style="font-size: 22px; font-weight: 900; color: #ffffff;">آوا <span style="color: #f27420;">نیوز</span></span><span>کلیه حقوق برای آوا نیوز محفوظ است.</span></div></footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":3300}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { size: 18, copied: false, vote: -1, sent: false };
+  }
+  renderVals() {
+    const s = this.state.size;
+    const opts = ['گزینه اول', 'گزینه دوم', 'گزینه سوم'];
+    return {
+      fs: s,
+      lh: Math.round(s * 1.9),
+      bigger: () => this.setState({ size: Math.min(22, s + 2) }),
+      smaller: () => this.setState({ size: Math.max(14, s - 2) }),
+      copy: () => this.setState({ copied: true }),
+      copyLabel: this.state.copied ? 'کپی شد' : 'لینک کوتاه',
+      poll: opts.map((l, i) => ({
+        label: l,
+        cls: this.state.vote === i ? 'opt on' : 'opt',
+        dot: this.state.vote === i ? '#f27420' : 'transparent',
+        pick: () => this.setState({ vote: i })
+      })),
+      sent: this.state.sent,
+      send: (e) => { e.preventDefault(); this.setState({ sent: true }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

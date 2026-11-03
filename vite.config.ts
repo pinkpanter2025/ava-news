@@ -68,6 +68,8 @@ export default defineConfig({
             // مستندات و تعریف ایجنت‌ها به‌صورت دستی نوشته می‌شوند و نباید بازفرمت شوند
             '.claude/**',
             'CLAUDE.md',
+            // طرح‌های مرجع فاز ۴ (خروجی ابزار طراحی)؛ فقط مرجع‌اند و بازفرمت نمی‌شوند
+            'docs/design/**',
             'composer.json',
             'resources/js/components/ui/*',
             'resources/views/mail/*',

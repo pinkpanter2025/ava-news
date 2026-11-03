@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>آوا نیوز — صفحه اصلی</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:Vazirmatn;src:url("/_blob/ccd6c82fa375c4ef444ce65f7fbe8d35") format("woff2");font-weight:100 900;font-display:swap}
+body{margin:0;background:#ffffff;font-family:Vazirmatn,Tahoma,sans-serif;color:#13182b}
+a{color:#13182b;text-decoration:none}a:hover{color:#b4500c}
+.wrap{max-width:1280px;margin:0 auto;padding:0 24px;box-sizing:border-box}
+.img{background:#eceef2;display:flex;align-items:center;justify-content:center;color:#5a6178;font-size:13px}
+.meta{font-size:13px;line-height:20px;color:#5a6178}
+.cat{font-size:13px;line-height:20px;font-weight:600;color:#b4500c}
+.sec{margin:0;font-size:20px;line-height:32px;font-weight:700;padding-bottom:8px;border-bottom:3px solid #f27420;display:inline-block}
+.secrow{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:1px solid #dde1e8;margin-bottom:16px}
+.more{font-size:14px;font-weight:600;color:#b4500c;padding-bottom:10px}
+.item{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid #dde1e8}
+.item:last-child{border-bottom:0}
+.icon{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.iconbtn{width:44px;height:44px;display:flex;align-items:center;justify-content:center;border:1px solid #dde1e8;border-radius:8px;background:#ffffff;color:#13182b;cursor:pointer}
+.tab{flex:1;height:44px;border:0;background:none;font:600 15px Vazirmatn,Tahoma,sans-serif;color:#5a6178;cursor:pointer;border-bottom:3px solid transparent}
+.tab.on{color:#13182b;border-bottom-color:#f27420}
+.dot{width:10px;height:10px;border-radius:999px;border:0;padding:0;background:#ffffff;opacity:.5;cursor:pointer}
+.dot.on{opacity:1;width:28px;background:#f27420}
+.navlink{color:#ffffff;font-size:15px;font-weight:600;padding:0 14px;height:48px;display:flex;align-items:center;gap:4px}
+.navlink:hover{color:#ffffff;background:#1d3461}
+.navlink.on{box-shadow:inset 0 -3px 0 #f27420}
+.num{font-size:28px;font-weight:900;color:#f27420;line-height:1;width:28px;flex:none}
+@keyframes tick{from{transform:translateX(0)}to{transform:translateX(50%)}}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #ffffff;">
+
+  <!-- نوار خبر فوری -->
+  <div style="background: #13213f; color: #ffffff;">
+    <div class="wrap" style="height: 40px; display: flex; align-items: center; gap: 16px; overflow: hidden;">
+      <span style="flex: none; background: #c4202b; color: #ffffff; font-size: 13px; font-weight: 700; padding: 2px 10px; border-radius: 4px;">فوری</span>
+      <div style="flex: 1; overflow: hidden; white-space: nowrap; font-size: 14px; font-weight: 600;">
+        <span>تیتر خبر فوری اول در این نوار متحرک نمایش داده می‌شود</span>
+        <span style="opacity: .5; padding: 0 12px;">•</span>
+        <span>تیتر خبر فوری دوم پس از آن حرکت می‌کند</span>
+        <span style="opacity: .5; padding: 0 12px;">•</span>
+        <span>تیتر خبر فوری سوم</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- نوار قیمت بازار -->
+  <div style="background: #f6f7f9; border-bottom: 1px solid #dde1e8;">
+    <div class="wrap" style="height: 40px; display: flex; align-items: center; gap: 28px; overflow: hidden; white-space: nowrap; font-size: 14px; font-weight: 600;">
+      <span><span style="color: #5a6178; font-weight: 400;">دلار </span>۶۸٬۴۵۰ <span style="color: #1a7f4b;">▲ ۰٫۸٪</span></span>
+      <span><span style="color: #5a6178; font-weight: 400;">یورو </span>۷۴٬۱۲۰ <span style="color: #c4202b;">▼ ۰٫۳٪</span></span>
+      <span><span style="color: #5a6178; font-weight: 400;">سکه امامی </span>۸۲٬۵۰۰٬۰۰۰ <span style="color: #1a7f4b;">▲ ۱٫۲٪</span></span>
+      <span><span style="color: #5a6178; font-weight: 400;">طلای ۱۸ </span>۷٬۹۸۰٬۰۰۰ <span style="color: #c4202b;">▼ ۰٫۱٪</span></span>
+      <span><span style="color: #5a6178; font-weight: 400;">بورس </span>۲٬۸۱۰٬۴۰۰ <span style="color: #1a7f4b;">▲ ۰٫۴٪</span></span>
+    </div>
+  </div>
+
+  <!-- هدر -->
+  <header class="wrap" style="display: flex; align-items: center; justify-content: space-between; gap: 24px; padding-top: 20px; padding-bottom: 20px; flex-wrap: wrap;">
+    <a href="#" style="display: flex; align-items: center; gap: 12px;" aria-label="آوا نیوز، صفحه اصلی">
+      <span style="display: flex; align-items: center; gap: 4px; height: 44px;" aria-hidden="true">
+        <i style="display: block; width: 7px; height: 16px; border-radius: 999px; background: #f27420;"></i>
+        <i style="display: block; width: 7px; height: 30px; border-radius: 999px; background: #f27420;"></i>
+        <i style="display: block; width: 7px; height: 44px; border-radius: 999px; background: #f27420;"></i>
+        <i style="display: block; width: 7px; height: 26px; border-radius: 999px; background: #f27420;"></i>
+        <i style="display: block; width: 7px; height: 13px; border-radius: 999px; background: #f27420;"></i>
+      </span>
+      <span style="font-size: 34px; font-weight: 900; line-height: 1; color: #13182b;">آوا <span style="color: #f27420;">نیوز</span></span>
+    </a>
+    <div style="display: flex; flex-direction: column; gap: 2px;">
+      <span style="font-size: 14px; font-weight: 600;">یکشنبه ۱۱ آبان ۱۴۰۵</span>
+      <span class="meta">آخرین بروزرسانی: ۱۴:۳۰</span>
+    </div>
+    <div style="flex: 1 1 320px; max-width: 440px; display: flex; gap: 8px;">
+      <label for="q" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0);">جستجو در اخبار</label>
+      <input id="q" type="search" placeholder="جستجو در اخبار…" style="flex: 1; min-width: 0; height: 44px; box-sizing: border-box; border: 1px solid #dde1e8; border-radius: 8px; padding: 0 14px; font: 400 15px Vazirmatn, Tahoma, sans-serif; color: #13182b; background: #f6f7f9;">
+      <button type="button" style="height: 44px; padding: 0 18px; border: 0; border-radius: 8px; background: #13213f; color: #ffffff; font: 600 14px Vazirmatn, Tahoma, sans-serif; cursor: pointer;">جستجو</button>
+    </div>
+    <div style="display: flex; gap: 8px; align-items: center;">
+      <button type="button" class="iconbtn" aria-label="تلگرام"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4 3 11l6 2 2 6 3-4 5 4z"/><path d="m9 13 8-6"/></svg></button>
+      <button type="button" class="iconbtn" aria-label="اینستاگرام"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".6"/></svg></button>
+      <button type="button" class="iconbtn" aria-label="ایکس"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4l16 16M20 4 4 20"/></svg></button>
+      <span style="width: 1px; height: 28px; background: #dde1e8;"></span>
+      <button type="button" class="iconbtn" aria-label="حالت تاریک"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button>
+      <a href="#" class="iconbtn" style="width: auto; padding: 0 12px; font-size: 14px; font-weight: 700;">EN</a>
+    </div>
+  </header>
+
+  <!-- منوی اصلی -->
+  <nav style="background: #13213f;" aria-label="منوی اصلی">
+    <div class="wrap" style="display: flex; flex-wrap: wrap;">
+      <a href="#" class="navlink on">خانه</a>
+      <a href="#" class="navlink">سیاست <svg class="icon" style="width: 14px; height: 14px;" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></a>
+      <a href="#" class="navlink">اقتصاد <svg class="icon" style="width: 14px; height: 14px;" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></a>
+      <a href="#" class="navlink">بین‌الملل <svg class="icon" style="width: 14px; height: 14px;" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></a>
+      <a href="#" class="navlink">چندرسانه‌ای <svg class="icon" style="width: 14px; height: 14px;" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></a>
+      <a href="#" class="navlink">آرشیو</a>
+    </div>
+  </nav>
+
+  <main class="wrap" style="padding-top: 32px; padding-bottom: 48px; display: flex; flex-direction: column; gap: 40px;">
+
+    <!-- اسلایدر + پربازدیدها -->
+    <section style="display: flex; flex-wrap: wrap; gap: 24px;">
+      <div style="flex: 999 1 560px; min-width: 0; position: relative; border-radius: 12px; overflow: hidden; background: #13213f;">
+        <div class="img" style="aspect-ratio: 16 / 9; background: #1d3461; color: #9db4ec;">تصویر خبر ویژه {{slideNo}}</div>
+        <div style="position: absolute; inset: auto 0 0 0; padding: 32px; background: rgba(11, 18, 32, .78); color: #ffffff;">
+          <span style="display: inline-block; font-size: 13px; font-weight: 700; color: #13213f; background: #f27420; padding: 2px 10px; border-radius: 4px;">{{slide.cat}}</span>
+          <h2 style="margin: 10px 0 8px; font-size: 32px; line-height: 48px; font-weight: 800;">{{slide.title}}</h2>
+          <p style="margin: 0 0 16px; font-size: 15px; line-height: 26px; color: #dfe4ee; max-width: 640px;">{{slide.lead}}</p>
+          <div style="display: flex; gap: 8px; align-items: center;">
+            <sc-for list="{{dots}}" as="d" hint-placeholder-count="4">
+              <button type="button" class="{{d.cls}}" onClick="{{d.go}}" aria-label="{{d.label}}"></button>
+            </sc-for>
+          </div>
+        </div>
+      </div>
+
+      <aside style="flex: 1 1 320px; min-width: 0; border: 1px solid #dde1e8; border-radius: 12px; padding: 0 20px 8px; display: flex; flex-direction: column;">
+        <div style="display: flex; border-bottom: 1px solid #dde1e8;" role="tablist">
+          <button type="button" role="tab" class="{{tabMost}}" onClick="{{showMost}}">پربازدیدترین</button>
+          <button type="button" role="tab" class="{{tabHot}}" onClick="{{showHot}}">داغ‌ترین</button>
+        </div>
+        <sc-for list="{{side}}" as="s" hint-placeholder-count="5">
+          <a href="#" class="item" style="align-items: flex-start;">
+            <span class="num">{{s.n}}</span>
+            <span style="display: flex; flex-direction: column; gap: 2px;">
+              <span style="font-size: 15px; line-height: 26px; font-weight: 700;">{{s.title}}</span>
+              <span class="meta">{{s.meta}}</span>
+            </span>
+          </a>
+        </sc-for>
+      </aside>
+    </section>
+
+    <!-- جایگاه تبلیغ -->
+    <div style="height: 96px; border: 1px dashed #c3c9d4; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #5a6178; font-size: 14px; background: #f6f7f9;">جایگاه تبلیغ ۹۷۰×۹۰</div>
+
+    <!-- آخرین اخبار + ستون کناری -->
+    <section style="display: flex; flex-wrap: wrap; gap: 32px;">
+      <div style="flex: 999 1 560px; min-width: 0;">
+        <div class="secrow"><h2 class="sec">آخرین اخبار</h2><a href="#" class="more">همه اخبار ←</a></div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 24px;">
+          <sc-for list="{{latest}}" as="n" hint-placeholder-count="6">
+            <a href="#" style="display: flex; flex-direction: column; border: 1px solid #dde1e8; border-radius: 8px; overflow: hidden; background: #ffffff;">
+              <div class="img" style="aspect-ratio: 16 / 9; position: relative;">تصویر خبر
+                <sc-if value="{{n.breaking}}" hint-placeholder-val="{{false}}"><span style="position: absolute; top: 8px; right: 8px; background: #c4202b; color: #ffffff; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 4px;">فوری</span></sc-if>
+              </div>
+              <div style="padding: 16px; display: flex; flex-direction: column; gap: 6px;">
+                <span class="cat">{{n.cat}}</span>
+                <span style="font-size: 16px; line-height: 28px; font-weight: 700;">{{n.title}}</span>
+                <span class="meta">{{n.meta}}</span>
+              </div>
+            </a>
+          </sc-for>
+        </div>
+      </div>
+      <aside style="flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 24px;">
+        <div>
+          <div class="secrow"><h2 class="sec">گزیده</h2></div>
+          <a href="#" class="item"><div class="img" style="width: 96px; aspect-ratio: 4 / 3; flex: none; border-radius: 8px;"></div><span style="font-size: 15px; line-height: 26px; font-weight: 700;">تیتر خبر گزیده اول در دو خط</span></a>
+          <a href="#" class="item"><div class="img" style="width: 96px; aspect-ratio: 4 / 3; flex: none; border-radius: 8px;"></div><span style="font-size: 15px; line-height: 26px; font-weight: 700;">تیتر خبر گزیده دوم در دو خط</span></a>
+          <a href="#" class="item"><div class="img" style="width: 96px; aspect-ratio: 4 / 3; flex: none; border-radius: 8px;"></div><span style="font-size: 15px; line-height: 26px; font-weight: 700;">تیتر خبر گزیده سوم در دو خط</span></a>
+        </div>
+        <div style="height: 250px; border: 1px dashed #c3c9d4; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #5a6178; font-size: 14px; background: #f6f7f9;">جایگاه تبلیغ ۳۰۰×۲۵۰</div>
+      </aside>
+    </section>
+
+    <!-- بلوک دسته‌ها -->
+    <section style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 32px;">
+      <sc-for list="{{cats}}" as="c" hint-placeholder-count="3">
+        <div>
+          <div class="secrow"><h2 class="sec">{{c.name}}</h2><a href="#" class="more">بیشتر ←</a></div>
+          <a href="#" style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 4px;">
+            <div class="img" style="aspect-ratio: 16 / 9; border-radius: 8px;">تصویر خبر</div>
+            <span style="font-size: 18px; line-height: 30px; font-weight: 800;">{{c.top}}</span>
+          </a>
+          <a href="#" class="item"><span style="font-size: 15px; line-height: 26px; font-weight: 600;">{{c.a}}</span></a>
+          <a href="#" class="item"><span style="font-size: 15px; line-height: 26px; font-weight: 600;">{{c.b}}</span></a>
+          <a href="#" class="item"><span style="font-size: 15px; line-height: 26px; font-weight: 600;">{{c.c}}</span></a>
+        </div>
+      </sc-for>
+    </section>
+
+    <!-- چندرسانه‌ای -->
+    <section style="background: #13213f; border-radius: 12px; padding: 32px; color: #ffffff;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 1px solid #2a3654; margin-bottom: 24px;">
+        <h2 style="margin: 0; font-size: 20px; line-height: 32px; font-weight: 700; padding-bottom: 8px; border-bottom: 3px solid #f27420;">چندرسانه‌ای</h2>
+        <a href="#" style="font-size: 14px; font-weight: 600; color: #ff9a4d; padding-bottom: 10px;">همه ←</a>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 24px;">
+        <a href="#" style="color: #ffffff; display: flex; flex-direction: column; gap: 10px;">
+          <div class="img" style="aspect-ratio: 16 / 9; border-radius: 8px; background: #1d3461; color: #9db4ec; position: relative;"><span style="width: 52px; height: 52px; border-radius: 999px; background: #f27420; display: flex; align-items: center; justify-content: center;"><svg class="icon" viewBox="0 0 24 24" style="color: #13213f; fill: #13213f;" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></span></div>
+          <span style="font-size: 13px; font-weight: 600; color: #ff9a4d;">ویدیو · ۳:۲۴</span>
+          <span style="font-size: 16px; line-height: 28px; font-weight: 700;">عنوان گزارش ویدیویی</span>
+        </a>
+        <a href="#" style="color: #ffffff; display: flex; flex-direction: column; gap: 10px;">
+          <div class="img" style="aspect-ratio: 16 / 9; border-radius: 8px; background: #1d3461; color: #9db4ec;"><svg class="icon" viewBox="0 0 24 24" style="width: 44px; height: 44px; color: #f27420;" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></div>
+          <span style="font-size: 13px; font-weight: 600; color: #ff9a4d;">پادکست · ۱۸ دقیقه</span>
+          <span style="font-size: 16px; line-height: 28px; font-weight: 700;">عنوان قسمت پادکست</span>
+        </a>
+        <a href="#" style="color: #ffffff; display: flex; flex-direction: column; gap: 10px;">
+          <div class="img" style="aspect-ratio: 16 / 9; border-radius: 8px; background: #1d3461; color: #9db4ec;"><svg class="icon" viewBox="0 0 24 24" style="width: 44px; height: 44px; color: #f27420;" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></div>
+          <span style="font-size: 13px; font-weight: 600; color: #ff9a4d;">اینفوگرافی</span>
+          <span style="font-size: 16px; line-height: 28px; font-weight: 700;">عنوان اینفوگرافی</span>
+        </a>
+      </div>
+    </section>
+
+    <!-- خبرنامه -->
+    <section style="display: flex; flex-wrap: wrap; gap: 24px; align-items: center; justify-content: space-between; border: 1px solid #dde1e8; border-radius: 12px; padding: 28px 32px; background: #f6f7f9;">
+      <div>
+        <h2 style="margin: 0 0 4px; font-size: 20px; line-height: 32px; font-weight: 700;">خبرنامه آوا نیوز</h2>
+        <p style="margin: 0; font-size: 15px; line-height: 26px; color: #5a6178;">مهم‌ترین اخبار روز را هر صبح در ایمیل خود دریافت کنید.</p>
+      </div>
+      <form style="display: flex; gap: 8px; flex: 1 1 320px; max-width: 460px;" onSubmit="{{noSubmit}}">
+        <label for="nl" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0);">ایمیل</label>
+        <input id="nl" type="email" placeholder="ایمیل شما" style="flex: 1; min-width: 0; height: 44px; box-sizing: border-box; border: 1px solid #dde1e8; border-radius: 8px; padding: 0 14px; font: 400 15px Vazirmatn, Tahoma, sans-serif; background: #ffffff;">
+        <button type="submit" style="height: 44px; padding: 0 22px; border: 0; border-radius: 8px; background: #f27420; color: #13213f; font: 700 15px Vazirmatn, Tahoma, sans-serif; cursor: pointer;">عضویت</button>
+      </form>
+    </section>
+  </main>
+
+  <!-- فوتر -->
+  <footer style="background: #13213f; color: #ffffff;">
+    <div class="wrap" style="padding-top: 40px; padding-bottom: 24px; display: flex; flex-wrap: wrap; gap: 40px; justify-content: space-between;">
+      <div style="max-width: 360px; display: flex; flex-direction: column; gap: 12px;">
+        <span style="font-size: 28px; font-weight: 900;">آوا <span style="color: #f27420;">نیوز</span></span>
+        <p style="margin: 0; font-size: 14px; line-height: 24px; color: #c5ccdb;">[متن کوتاه معرفی رسانه — از تنظیمات سایت قابل ویرایش]</p>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 8px; font-size: 14px;">
+        <strong style="font-size: 15px;">دسته‌ها</strong>
+        <a href="#" style="color: #c5ccdb;">سیاست</a><a href="#" style="color: #c5ccdb;">اقتصاد</a><a href="#" style="color: #c5ccdb;">بین‌الملل</a><a href="#" style="color: #c5ccdb;">چندرسانه‌ای</a>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 8px; font-size: 14px;">
+        <strong style="font-size: 15px;">آوا نیوز</strong>
+        <a href="#" style="color: #c5ccdb;">درباره ما</a><a href="#" style="color: #c5ccdb;">تماس با ما</a><a href="#" style="color: #c5ccdb;">آرشیو اخبار</a><a href="#" style="color: #c5ccdb;">خبرنامه</a>
+      </div>
+    </div>
+    <div class="wrap" style="border-top: 1px solid #2a3654; padding-top: 16px; padding-bottom: 16px; font-size: 13px; color: #c5ccdb;">کلیه حقوق برای آوا نیوز محفوظ است.</div>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2360}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { slide: 0, tab: 'most' };
+  }
+  renderVals() {
+    const slides = [
+      { cat: 'سیاست', title: 'تیتر خبر ویژه اول در اسلایدر صفحه اصلی', lead: 'لید کوتاه خبر ویژه در یک یا دو خط، برای معرفی موضوع اصلی خبر.' },
+      { cat: 'اقتصاد', title: 'تیتر خبر ویژه دوم در اسلایدر صفحه اصلی', lead: 'لید کوتاه خبر ویژه دوم در یک یا دو خط.' },
+      { cat: 'بین‌الملل', title: 'تیتر خبر ویژه سوم در اسلایدر صفحه اصلی', lead: 'لید کوتاه خبر ویژه سوم در یک یا دو خط.' },
+      { cat: 'چندرسانه‌ای', title: 'تیتر خبر ویژه چهارم در اسلایدر صفحه اصلی', lead: 'لید کوتاه خبر ویژه چهارم در یک یا دو خط.' }
+    ];
+    const fa = (n) => String(n).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
+    const s = this.state.slide;
+    const most = ['پربازدیدترین خبر امروز در این جایگاه', 'دومین خبر پربازدید روز', 'سومین خبر پربازدید روز', 'چهارمین خبر پربازدید روز', 'پنجمین خبر پربازدید روز'];
+    const hot = ['داغ‌ترین خبر ساعت اخیر در این جایگاه', 'دومین خبر داغ ساعت اخیر', 'سومین خبر داغ ساعت اخیر', 'چهارمین خبر داغ ساعت اخیر', 'پنجمین خبر داغ ساعت اخیر'];
+    const list = this.state.tab === 'most' ? most : hot;
+    return {
+      slide: slides[s],
+      slideNo: fa(s + 1),
+      dots: slides.map((x, i) => ({ cls: i === s ? 'dot on' : 'dot', label: 'خبر ویژه ' + fa(i + 1), go: () => this.setState({ slide: i }) })),
+      tabMost: this.state.tab === 'most' ? 'tab on' : 'tab',
+      tabHot: this.state.tab === 'hot' ? 'tab on' : 'tab',
+      showMost: () => this.setState({ tab: 'most' }),
+      showHot: () => this.setState({ tab: 'hot' }),
+      side: list.map((t, i) => ({ n: fa(i + 1), title: t, meta: this.state.tab === 'most' ? fa(3200 - i * 450) + ' بازدید' : fa(i + 1) + ' ساعت پیش' })),
+      latest: [
+        { cat: 'اقتصاد', title: 'تیتر آخرین خبر اول در دو یا سه خط', meta: '۱۰ دقیقه پیش', breaking: true },
+        { cat: 'سیاست', title: 'تیتر آخرین خبر دوم در دو یا سه خط', meta: '۲۵ دقیقه پیش', breaking: false },
+        { cat: 'بین‌الملل', title: 'تیتر آخرین خبر سوم در دو یا سه خط', meta: '۴۰ دقیقه پیش', breaking: false },
+        { cat: 'اقتصاد', title: 'تیتر آخرین خبر چهارم در دو یا سه خط', meta: '۱ ساعت پیش', breaking: false },
+        { cat: 'سیاست', title: 'تیتر آخرین خبر پنجم در دو یا سه خط', meta: '۱ ساعت پیش', breaking: false },
+        { cat: 'بین‌الملل', title: 'تیتر آخرین خبر ششم در دو یا سه خط', meta: '۲ ساعت پیش', breaking: false }
+      ],
+      cats: [
+        { name: 'سیاست', top: 'تیتر خبر اصلی دسته سیاست', a: 'تیتر خبر دوم دسته سیاست', b: 'تیتر خبر سوم دسته سیاست', c: 'تیتر خبر چهارم دسته سیاست' },
+        { name: 'اقتصاد', top: 'تیتر خبر اصلی دسته اقتصاد', a: 'تیتر خبر دوم دسته اقتصاد', b: 'تیتر خبر سوم دسته اقتصاد', c: 'تیتر خبر چهارم دسته اقتصاد' },
+        { name: 'بین‌الملل', top: 'تیتر خبر اصلی دسته بین‌الملل', a: 'تیتر خبر دوم دسته بین‌الملل', b: 'تیتر خبر سوم دسته بین‌الملل', c: 'تیتر خبر چهارم دسته بین‌الملل' }
+      ],
+      noSubmit: (e) => e.preventDefault()
+    };
+  }
+}
+</script>
+</body>
+</html>
