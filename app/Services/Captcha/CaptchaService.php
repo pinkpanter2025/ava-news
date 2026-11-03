@@ -21,6 +21,14 @@ class CaptchaService
     /** حوزه ثبت‌نام عضو در سایت عمومی */
     public const SCOPE_REGISTER = 'register';
 
+    /** حوزه‌ی فرم نظر و فرم تماس در سایت عمومی */
+    public const SCOPE_COMMENT = 'comment';
+
+    public const SCOPE_CONTACT = 'contact';
+
+    /** حوزه‌هایی که تصویرشان از آدرس عمومی /captcha/{scope} قابل دریافت است */
+    public const PUBLIC_FORM_SCOPES = [self::SCOPE_COMMENT, self::SCOPE_CONTACT];
+
     public function __construct(private readonly Session $session) {}
 
     public function isEnabled(): bool

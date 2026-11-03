@@ -4,6 +4,7 @@
 
 @import './site.css';
 @import './site-content.css';
+@import './site-article.css';
 
 @source '../views';
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';

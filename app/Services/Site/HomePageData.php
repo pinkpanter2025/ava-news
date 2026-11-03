@@ -88,10 +88,10 @@ class HomePageData
 
         return [
             'slider' => $slider,
-            'most_viewed' => $this->features->isEnabled('most_viewed') ? $this->cards($this->topViewed($visibleIds, $locale, now()->subDays(self::MOST_VIEWED_WINDOW_DAYS), self::SIDE_LIST_LIMIT), $locale) : [],
-            'hottest' => $this->features->isEnabled('hottest_news') ? $this->cards($this->topViewed($visibleIds, $locale, now()->subHours(self::HOT_WINDOW_HOURS), self::SIDE_LIST_LIMIT), $locale) : [],
+            'most_viewed' => $this->features->isEnabled('most_viewed') ? $this->cards($this->presenter->topViewed($visibleIds, $locale, now()->subDays(self::MOST_VIEWED_WINDOW_DAYS), self::SIDE_LIST_LIMIT), $locale) : [],
+            'hottest' => $this->features->isEnabled('hottest_news') ? $this->cards($this->presenter->topViewed($visibleIds, $locale, now()->subHours(self::HOT_WINDOW_HOURS), self::SIDE_LIST_LIMIT), $locale) : [],
             'latest' => $this->cards($latest, $locale),
-            'selected' => $this->cards($this->topViewed($visibleIds, $locale, now()->subDays(self::SELECTED_WINDOW_DAYS), self::SELECTED_LIMIT, $shownIds), $locale),
+            'selected' => $this->cards($this->presenter->topViewed($visibleIds, $locale, now()->subDays(self::SELECTED_WINDOW_DAYS), self::SELECTED_LIMIT, $shownIds), $locale),
             'category_blocks' => $this->categoryBlocks($visible, $locale),
             'multimedia' => $this->cards(
                 $this->presenter->baseQuery($visibleIds, $locale)->where('type', '!=', NewsType::Text->value)->orderByDesc('published_at')->limit(self::MULTIMEDIA_LIMIT)->get(),
@@ -133,21 +133,6 @@ class HomePageData
         }
 
         return $cards;
-    }
-
-    /**
-     * @param  list<int>  $visibleIds
-     * @param  list<int>  $excludeIds
-     * @return Collection<int, News>
-     */
-    private function topViewed(array $visibleIds, string $locale, \DateTimeInterface $since, int $limit, array $excludeIds = []): Collection
-    {
-        return $this->presenter->baseQuery($visibleIds, $locale)
-            ->where('published_at', '>=', $since)
-            ->when($excludeIds !== [], fn ($query) => $query->whereNotIn('id', $excludeIds))
-            ->orderByDesc('views_count')->orderByDesc('published_at')
-            ->limit($limit)
-            ->get();
     }
 
     /**

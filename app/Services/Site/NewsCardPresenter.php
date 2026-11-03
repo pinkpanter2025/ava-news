@@ -6,8 +6,10 @@ use App\Models\Category;
 use App\Models\Media;
 use App\Models\News;
 use App\Support\PersianFormat;
+use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Collection;
 
 /**
  * تبدیل خبر به «کارت» سبک برای سایت عمومی (فهرست‌ها، اسلایدر، ستون‌ها).
@@ -37,6 +39,39 @@ class NewsCardPresenter
                 'category' => fn (BelongsTo $relation) => $relation->select(['id', 'name', 'slug', 'parent_id']),
                 'featuredMedia' => fn (BelongsTo $relation) => $relation->select(['id', 'path', 'disk', 'sizes', 'alt', 'width', 'height']),
             ]);
+    }
+
+    /**
+     * پربازدیدترین خبرهای منتشرشده از یک تاریخ به بعد.
+     *
+     * @param  list<int>  $visibleCategoryIds
+     * @param  list<int>  $excludeIds
+     * @return Collection<int, News>
+     */
+    public function topViewed(array $visibleCategoryIds, string $locale, DateTimeInterface $since, int $limit, array $excludeIds = []): Collection
+    {
+        return $this->baseQuery($visibleCategoryIds, $locale)
+            ->where('published_at', '>=', $since)
+            ->when($excludeIds !== [], fn (Builder $query) => $query->whereNotIn('id', $excludeIds))
+            ->orderByDesc('views_count')->orderByDesc('published_at')
+            ->limit($limit)
+            ->get();
+    }
+
+    /**
+     * کارت چند خبر پشت هم.
+     *
+     * @param  iterable<News>  $news
+     * @return list<array<string, mixed>>
+     */
+    public function cards(iterable $news, string $locale): array
+    {
+        $cards = [];
+        foreach ($news as $item) {
+            $cards[] = $this->card($item, $locale);
+        }
+
+        return $cards;
     }
 
     /**
