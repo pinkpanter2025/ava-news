@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\User;
+use App\Policies\ActivityPolicy;
 use App\Services\FeatureService;
 use App\Services\News\RevisionRecorder;
 use App\Services\SettingService;
@@ -15,6 +16,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Spatie\Activitylog\Models\Activity;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -38,6 +40,23 @@ class AppServiceProvider extends ServiceProvider
         $this->configureDefaults();
         $this->configureSuperAdmin();
         $this->configureRateLimiters();
+        $this->configureActivityLog();
+    }
+
+    /**
+     * مدل Activity متعلق به پکیج است، پس policy آن دستی ثبت می‌شود؛
+     * و آی‌پی عامل هر رویداد هنگام ثبت از درخواست جاری پر می‌شود.
+     * چرا نه در کنسول: دستور artisan و صف درخواست واقعی ندارند و آی‌پی 127.0.0.1 گمراه‌کننده می‌شود.
+     */
+    protected function configureActivityLog(): void
+    {
+        Gate::policy(Activity::class, ActivityPolicy::class);
+
+        Activity::creating(function (Activity $activity): void {
+            if ($activity->getAttribute('ip_address') === null && (! app()->runningInConsole() || app()->runningUnitTests())) {
+                $activity->setAttribute('ip_address', request()->ip());
+            }
+        });
     }
 
     /**

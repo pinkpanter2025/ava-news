@@ -8,6 +8,7 @@ use Filament\Auth\MultiFactor\App\Concerns\InteractsWithAppAuthenticationRecover
 use Filament\Auth\MultiFactor\App\Contracts\HasAppAuthentication;
 use Filament\Auth\MultiFactor\App\Contracts\HasAppAuthenticationRecovery;
 use Filament\Models\Contracts\FilamentUser;
+use Filament\Models\Contracts\HasAvatar;
 use Filament\Panel;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -17,6 +18,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Unique;
 use Laravel\Fortify\Contracts\PasskeyUser;
@@ -33,6 +35,7 @@ use Spatie\Permission\Traits\HasRoles;
  * @property string $password
  * @property string|null $avatar
  * @property bool $is_active
+ * @property bool $must_change_password رمز موقت: کاربر باید در اولین ورود رمز خودش را بگذارد
  * @property string|null $two_factor_secret
  * @property string|null $two_factor_recovery_codes
  * @property Carbon|null $two_factor_confirmed_at
@@ -44,7 +47,7 @@ use Spatie\Permission\Traits\HasRoles;
  */
 #[Fillable(['name', 'username', 'email', 'password', 'avatar', 'is_active'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
-class User extends Authenticatable implements FilamentUser, HasAppAuthentication, HasAppAuthenticationRecovery, MustVerifyEmail, PasskeyUser
+class User extends Authenticatable implements FilamentUser, HasAppAuthentication, HasAppAuthenticationRecovery, HasAvatar, MustVerifyEmail, PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
     // HasRoles: نقش‌ها و دسترسی‌های پنل مدیریت (spatie/laravel-permission)
@@ -124,7 +127,14 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
             'is_active' => 'boolean', // کاربر غیرفعال اجازه ورود ندارد
+            'must_change_password' => 'boolean',
         ];
+    }
+
+    /** آواتار کاربر در منوی پنل؛ مسیر روی دیسک public ذخیره می‌شود */
+    public function getFilamentAvatarUrl(): ?string
+    {
+        return $this->avatar === null || $this->avatar === '' ? null : Storage::disk('public')->url($this->avatar);
     }
 
     /**

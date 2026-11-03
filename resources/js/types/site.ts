@@ -17,4 +17,12 @@ export type PublicSettings = {
     social_x?: string;
     social_eitaa?: string;
     slider_count?: number;
+    short_intro?: LocalizedText;
+    contact_email?: string;
+    contact_phone?: string;
+    contact_address?: LocalizedText;
+    /** آدرس عمومی لوگو و favicon؛ رشته‌ی خالی یعنی تنظیم نشده */
+    logo_light?: string;
+    logo_dark?: string;
+    favicon?: string;
 };

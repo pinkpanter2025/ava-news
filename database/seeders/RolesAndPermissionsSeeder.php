@@ -29,6 +29,7 @@ class RolesAndPermissionsSeeder extends Seeder
         'prices.view', 'prices.update',
         'rss.view', 'rss.manage',
         'ai.manage',
+        'features.manage', 'activity.view', 'roles.manage', 'system.manage',
         'seo.view', 'seo.recalculate',
         'redirects.view', 'redirects.manage',
         'settings.view', 'settings.update',
@@ -69,6 +70,7 @@ class RolesAndPermissionsSeeder extends Seeder
         $chiefEditor = [
             ...$editor,
             'rss.view', 'rss.manage',
+            'features.manage', 'activity.view',
             'settings.view', 'users.view',
         ];
 

@@ -22,6 +22,16 @@ class InvalidImageException extends RuntimeException
         return new self('فایل تصویر معتبر نیست یا خوانده نشد.');
     }
 
+    public static function svgTooLarge(): self
+    {
+        return new self('حجم SVG نباید بیشتر از ۲۰۰ کیلوبایت باشد.');
+    }
+
+    public static function unsafeSvg(): self
+    {
+        return new self('فایل SVG معتبر نیست یا شامل کد ناامن است.');
+    }
+
     public static function tooManyPixels(): self
     {
         return new self('ابعاد تصویر بیش از حد بزرگ است.');

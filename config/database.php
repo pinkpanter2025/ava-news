@@ -62,6 +62,11 @@ return [
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],
+            // پوشه‌ی برنامه‌های mysqldump و mysql (برای پشتیبان و بازگردانی)؛ روی ویندوز در PATH نیست. خالی = از PATH
+            'dump' => array_filter([
+                'dump_binary_path' => env('DB_DUMP_BINARY_PATH'),
+                'useSingleTransaction' => true,
+            ]),
         ],
 
         'mariadb' => [

@@ -1,0 +1,66 @@
+<?php
+
+namespace App\Support;
+
+/**
+ * فهرست گروه‌بندی‌شده‌ی ویژگی‌های سایت برای صفحه‌ی «مدیریت ویژگی‌ها».
+ * کلیدها همان کلیدهای FeatureSeeder هستند؛ کلیدی که اینجا نباشد در گروه «عمومی» می‌آید تا هیچ ویژگی‌ای گم نشود.
+ */
+final class FeatureCatalog
+{
+    public const HEADER = 'header';
+
+    public const HOME = 'home';
+
+    public const ARTICLE = 'article';
+
+    public const GENERAL = 'general';
+
+    /** @var array<string, string> عنوان فارسی گروه‌ها به ترتیب نمایش */
+    public const GROUPS = [
+        self::HEADER => 'هدر',
+        self::HOME => 'صفحه اصلی',
+        self::ARTICLE => 'صفحه خبر',
+        self::GENERAL => 'عمومی',
+    ];
+
+    /** @var array<string, array{0: string, 1: string}> کلید ← [گروه، توضیح کوتاه] */
+    private const META = [
+        'breaking_ticker' => [self::HEADER, 'نوار خبرهای فوری بالای سایت'],
+        'price_ticker' => [self::HEADER, 'نوار قیمت ارز، سکه و طلا زیر هدر'],
+        'language_switch' => [self::HEADER, 'دکمه‌ی تغییر زبان فارسی و انگلیسی'],
+        'dark_mode' => [self::HEADER, 'دکمه‌ی حالت تیره و روشن'],
+
+        'home_slider' => [self::HOME, 'اسلایدر خبرهای برگزیده'],
+        'most_viewed' => [self::HOME, 'فهرست پربازدیدترین خبرها'],
+        'hottest_news' => [self::HOME, 'فهرست داغ‌ترین خبرها'],
+        'polls' => [self::HOME, 'نظرسنجی روز'],
+        'newsletter' => [self::HOME, 'فرم عضویت در خبرنامه'],
+
+        'show_author' => [self::ARTICLE, 'نام نویسنده زیر عنوان خبر'],
+        'show_views' => [self::ARTICLE, 'تعداد بازدید خبر'],
+        'show_date' => [self::ARTICLE, 'تاریخ انتشار خبر'],
+        'last_updated' => [self::ARTICLE, 'زمان آخرین به‌روزرسانی خبر'],
+        'reading_time' => [self::ARTICLE, 'زمان تخمینی مطالعه'],
+        'font_resize' => [self::ARTICLE, 'دکمه‌های کوچک و بزرگ کردن قلم'],
+        'print_version' => [self::ARTICLE, 'دکمه‌ی نسخه‌ی چاپی'],
+        'short_link' => [self::ARTICLE, 'لینک کوتاه برای اشتراک‌گذاری'],
+        'share_buttons' => [self::ARTICLE, 'دکمه‌های اشتراک‌گذاری در شبکه‌ها'],
+        'related_news' => [self::ARTICLE, 'خبرهای مرتبط پایین خبر'],
+        'comments' => [self::ARTICLE, 'بخش نظرات کاربران'],
+
+        'price_table_economy' => [self::GENERAL, 'جدول قیمت‌ها در صفحه‌ی اقتصاد'],
+        'social_links' => [self::GENERAL, 'لینک شبکه‌های اجتماعی سایت'],
+        'ads' => [self::GENERAL, 'نمایش تبلیغات'],
+    ];
+
+    public static function groupOf(string $key): string
+    {
+        return self::META[$key][0] ?? self::GENERAL;
+    }
+
+    public static function descriptionOf(string $key): string
+    {
+        return self::META[$key][1] ?? '';
+    }
+}

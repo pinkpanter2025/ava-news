@@ -23,6 +23,15 @@ class SettingSeeder extends Seeder
             'social_instagram' => '',
             'social_x' => '',
             'social_eitaa' => '',
+            // معرفی کوتاه و اطلاعات تماس سایت (در پنل: تنظیمات سایت)
+            'short_intro' => ['fa' => '', 'en' => ''],
+            'contact_email' => '',
+            'contact_phone' => '',
+            'contact_address' => ['fa' => '', 'en' => ''],
+            // مسیر لوگو و favicon روی دیسک public؛ خالی یعنی تنظیم نشده
+            'logo_light' => '',
+            'logo_dark' => '',
+            'favicon' => '',
             'ai_daily_budget_usd' => 1,
             'slider_count' => 5,
             // مدت نمایش «خبر فوری» (ساعت) از لحظه فوری شدن خبر

@@ -47,6 +47,15 @@ return [
             'report' => false,
         ],
 
+        // پشتیبان‌ها: خصوصی و جدا از public (هیچ آدرس مستقیمی ندارد؛ دانلود فقط از پنل و با دسترسی مدیر کل)
+        'backups' => [
+            'driver' => 'local',
+            'root' => storage_path('app/backups'),
+            'visibility' => 'private',
+            'throw' => false,
+            'report' => false,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

@@ -4,11 +4,13 @@ namespace App\Providers\Filament;
 
 use App\Enums\NewsStatus;
 use App\Filament\Pages\Auth\Login;
+use App\Filament\Pages\Auth\MyProfile;
 use App\Filament\Resources\News\NewsResource;
 use App\Filament\Resources\PendingNews\PendingNewsResource;
 use App\Http\Controllers\Admin\CaptchaImageController;
 use App\Http\Middleware\Admin\AuthenticateAdmin;
 use App\Http\Middleware\Admin\EnsureAdminTwoFactorIsEnabled;
+use App\Http\Middleware\Admin\ForcePasswordChange;
 use App\Http\Middleware\Admin\LogoutIdleAdmin;
 use App\Http\Middleware\Admin\SetAdminLocale;
 use App\Models\User;
@@ -117,6 +119,7 @@ class AdminPanelProvider extends PanelProvider
             ->path((string) AdminPanelPath::resolve())
             ->authGuard((string) config('admin.guard'))
             ->login(Login::class)
+            ->profile(MyProfile::class)
             // با ADMIN_2FA_REQUIRED روشن/خاموش می‌شود؛ وقتی خاموش است هیچ روش دومرحله‌ای ثبت نمی‌شود،
             // پس ورود فقط با ایمیل و رمز است و صفحه تنظیم کد هم نمایش داده نمی‌شود.
             // Closure است تا مقدار config در لحظه درخواست خوانده شود، نه فقط یک بار هنگام ساخت پنل.
@@ -179,6 +182,7 @@ class AdminPanelProvider extends PanelProvider
             ->authMiddleware([
                 AuthenticateAdmin::class,
                 LogoutIdleAdmin::class,
+                ForcePasswordChange::class,
             ], isPersistent: true);
     }
 

@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Services\SettingService;
+use Illuminate\Support\Facades\Storage;
 
 /** فهرست سفید تنظیماتی که اجازه ارسال به مرورگر را دارند */
 class PublicSettings
@@ -22,7 +23,21 @@ class PublicSettings
         'social_x',
         'social_eitaa',
         'slider_count',
+        'short_intro',
+        'contact_email',
+        'contact_phone',
+        'contact_address',
+        'logo_light',
+        'logo_dark',
+        'favicon',
     ];
+
+    /**
+     * کلیدهایی که در تنظیمات «مسیر فایل» هستند و به مرورگر «آدرس عمومی» داده می‌شوند.
+     *
+     * @var list<string>
+     */
+    public const FILE_KEYS = ['logo_light', 'logo_dark', 'favicon'];
 
     /**
      * فقط تنظیمات عمومی (کلید => مقدار).
@@ -31,6 +46,14 @@ class PublicSettings
      */
     public static function from(SettingService $settings): array
     {
-        return array_intersect_key($settings->all(), array_flip(self::KEYS));
+        $public = array_intersect_key($settings->all(), array_flip(self::KEYS));
+
+        foreach (self::FILE_KEYS as $key) {
+            $path = $public[$key] ?? null;
+            // مسیر خام دیسک به مرورگر نمی‌رود؛ آدرس عمومی یا رشته‌ی خالی
+            $public[$key] = is_string($path) && $path !== '' ? Storage::disk('public')->url($path) : '';
+        }
+
+        return $public;
     }
 }
