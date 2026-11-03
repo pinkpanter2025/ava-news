@@ -91,7 +91,7 @@ class HomePageData
             'most_viewed' => $this->features->isEnabled('most_viewed') ? $this->cards($this->presenter->topViewed($visibleIds, $locale, now()->subDays(self::MOST_VIEWED_WINDOW_DAYS), self::SIDE_LIST_LIMIT), $locale) : [],
             'hottest' => $this->features->isEnabled('hottest_news') ? $this->cards($this->presenter->topViewed($visibleIds, $locale, now()->subHours(self::HOT_WINDOW_HOURS), self::SIDE_LIST_LIMIT), $locale) : [],
             'latest' => $this->cards($latest, $locale),
-            'selected' => $this->cards($this->presenter->topViewed($visibleIds, $locale, now()->subDays(self::SELECTED_WINDOW_DAYS), self::SELECTED_LIMIT, $shownIds), $locale),
+            'selected' => $this->selected($visibleIds, $locale, $shownIds),
             'category_blocks' => $this->categoryBlocks($visible, $locale),
             'multimedia' => $this->cards(
                 $this->presenter->baseQuery($visibleIds, $locale)->where('type', '!=', NewsType::Text->value)->orderByDesc('published_at')->limit(self::MULTIMEDIA_LIMIT)->get(),
@@ -133,6 +133,30 @@ class HomePageData
         }
 
         return $cards;
+    }
+
+    /**
+     * «گزیده»: اول خبرهای تیک‌خورده‌ی دبیر (جدیدترین اول)؛ اگر کمتر از سقف بود با پربازدیدترین‌های ۳۰ روز اخیر
+     * (به‌جز خبرهایی که جای دیگر صفحه آمده‌اند) پر می‌شود.
+     *
+     * @param  list<int>  $visibleIds
+     * @param  list<int>  $shownIds
+     * @return list<array<string, mixed>>
+     */
+    private function selected(array $visibleIds, string $locale, array $shownIds): array
+    {
+        $featured = $this->presenter->baseQuery($visibleIds, $locale)
+            ->where('is_featured', true)
+            ->orderByDesc('published_at')
+            ->limit(self::SELECTED_LIMIT)
+            ->get();
+
+        $missing = self::SELECTED_LIMIT - $featured->count();
+        $filler = $missing > 0
+            ? $this->presenter->topViewed($visibleIds, $locale, now()->subDays(self::SELECTED_WINDOW_DAYS), $missing, array_merge($shownIds, $featured->modelKeys()))
+            : collect();
+
+        return $this->cards($featured->concat($filler), $locale);
     }
 
     /**

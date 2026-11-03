@@ -257,6 +257,11 @@ class NewsForm
                 ->label('نمایش در اسلایدر')
                 ->helperText('روشن: خبر بعد از انتشار (و داشتن تصویر اصلی) به انتهای اسلایدر صفحه اصلی اضافه می‌شود. خاموش کردن فقط آن را از اسلایدر خارج می‌کند و حذف نمی‌کند.')
                 ->visible(fn (): bool => self::managesAll()),
+            // فقط دبیر به بالا (سمت سرور در NewsFormData اجبار می‌شود)؛ خبرهای تیک‌خورده اول بخش «گزیده» صفحه اصلی می‌آیند
+            Toggle::make('is_featured')
+                ->label('گزیده')
+                ->helperText('روشن: خبر در بخش «گزیده» صفحه اصلی نمایش داده می‌شود (جدیدترین اول).')
+                ->visible(fn (): bool => self::managesAll()),
             FileUpload::make('featured_image')
                 ->label('تصویر اصلی')
                 ->live()

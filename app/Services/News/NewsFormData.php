@@ -80,6 +80,10 @@ class NewsFormData
                 if (array_key_exists('show_in_slider', $data)) {
                     $news->show_in_slider = (bool) $data['show_in_slider'];
                 }
+                // «گزیده» فقط دبیر به بالا؛ مقدار نیامده یعنی بدون تغییر
+                if (array_key_exists('is_featured', $data)) {
+                    $news->is_featured = (bool) $data['is_featured'];
+                }
                 $news->published_at = $this->resolvePublishedAt($data, $news);
                 $news->author_id = $this->resolveAuthorId($data['author_id'] ?? null, $news, $actor);
             }

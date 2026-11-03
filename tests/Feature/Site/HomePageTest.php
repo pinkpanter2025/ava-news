@@ -110,6 +110,32 @@ class HomePageTest extends TestCase
         $this->get('/')->assertInertia(fn (Assert $page) => $page->has('most_viewed', 0)->has('hottest', 0));
     }
 
+    public function test_selected_shows_featured_news_first_then_fills_with_most_viewed(): void
+    {
+        $category = $this->makeCategory('گزیده');
+        $old = $this->published(['category_id' => $category->id, 'published_at' => now()->subDays(2)]);
+        $new = $this->published(['category_id' => $category->id, 'published_at' => now()->subHours(3)]);
+        foreach ([$old, $new] as $news) {
+            $news->is_featured = true;
+            $news->save();
+        }
+        $popular = $this->published(['category_id' => $category->id, 'views_count' => 900, 'published_at' => now()->subDays(5)]);
+        // خارج از پنجره‌ی ۳۰ روز نباید پر‌کننده شود
+        $this->published(['category_id' => $category->id, 'views_count' => 5000, 'published_at' => now()->subDays(40)]);
+        // آخرین اخبار صفحه فقط ۹ تاست؛ «پربازدید» باید در فهرست آخرین‌ها نباشد تا پر‌کننده شود
+        foreach (range(1, 9) as $i) {
+            $this->published(['category_id' => $category->id, 'published_at' => now()->subMinutes($i)]);
+        }
+        Cache::flush();
+
+        $this->get('/')->assertInertia(fn (Assert $page) => $page
+            ->has('selected', 3)
+            // تیک‌خورده‌ها جدیدترین اول، سپس پر‌کننده
+            ->where('selected.0.id', $new->id)
+            ->where('selected.1.id', $old->id)
+            ->where('selected.2.id', $popular->id));
+    }
+
     public function test_category_blocks_and_multimedia(): void
     {
         $category = $this->makeCategory('بلوک');

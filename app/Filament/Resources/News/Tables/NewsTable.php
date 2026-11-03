@@ -185,6 +185,11 @@ class NewsTable
                 ->placeholder('همه')
                 ->trueLabel('فقط فوری')
                 ->falseLabel('غیر فوری'),
+            TernaryFilter::make('is_featured')
+                ->label('گزیده')
+                ->placeholder('همه')
+                ->trueLabel('فقط گزیده')
+                ->falseLabel('غیر گزیده'),
             Filter::make('date_range')
                 ->label('بازه تاریخ')
                 ->schema([

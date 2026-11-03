@@ -31,6 +31,7 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property string|null $reject_reason
  * @property bool $is_breaking
  * @property bool $show_in_slider قصد دبیر برای اسلایدر؛ مقدار آن را فقط NewsFormData و SliderService می‌نویسند (عمداً در Fillable نیست)
+ * @property bool $is_featured «گزیده» برای بخش گزیده‌ی صفحه اصلی؛ فقط NewsFormData مقدارش را می‌نویسد (عمداً در Fillable نیست)
  * @property CarbonInterface|null $breaking_until
  * @property int|null $author_id
  * @property int $category_id
@@ -100,6 +101,7 @@ class News extends Model
         'status' => 'draft',
         'is_breaking' => false,
         'show_in_slider' => false,
+        'is_featured' => false,
         'en_enabled' => false,
     ];
 
@@ -130,6 +132,7 @@ class News extends Model
             'status' => NewsStatus::class,
             'is_breaking' => 'boolean',
             'show_in_slider' => 'boolean',
+            'is_featured' => 'boolean',
             'en_enabled' => 'boolean',
             'seo_score' => 'integer',
             'seo_issues' => 'array',
