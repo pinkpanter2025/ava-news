@@ -61,13 +61,11 @@ class SiteSettingsTest extends TestCase
     public function test_page_loads_current_values(): void
     {
         app(SettingService::class)->set('site_name', ['fa' => 'نام فعلی', 'en' => 'Current']);
-        app(SettingService::class)->set('social_telegram', 'https://t.me/ava');
         app(SettingService::class)->set('slider_count', 7);
         $this->admin();
 
         Livewire::test(SiteSettings::class)
             ->assertSet('data.site_name.fa', 'نام فعلی')
-            ->assertSet('data.social_telegram', 'https://t.me/ava')
             ->assertSet('data.slider_count', 7);
     }
 
@@ -87,7 +85,6 @@ class SiteSettingsTest extends TestCase
                 'contact_email' => 'info@example.com',
                 'contact_phone' => '+98 21 1234',
                 'contact_address' => ['fa' => 'تهران', 'en' => 'Tehran'],
-                'social_telegram' => 'https://t.me/ava',
                 'slider_count' => 8,
                 'breaking_hours' => 12,
             ]))
@@ -169,40 +166,6 @@ class SiteSettingsTest extends TestCase
         Livewire::test(SiteSettings::class)->fillForm($this->valid(['contact_email' => 'not-an-email']))->call('save')->assertHasFormErrors(['contact_email']);
         Livewire::test(SiteSettings::class)->fillForm($this->valid(['contact_phone' => 'call me <script>']))->call('save')->assertHasFormErrors(['contact_phone']);
         Livewire::test(SiteSettings::class)->fillForm($this->valid(['contact_phone' => '۰۲۱-۱۲۳۴']))->call('save')->assertHasNoFormErrors();
-    }
-
-    // ---- شبکه‌های اجتماعی ----
-
-    public function test_social_links_must_be_https_on_the_networks_own_domain(): void
-    {
-        $this->admin();
-
-        foreach ([
-            ['social_telegram', 'http://t.me/ava'],
-            ['social_telegram', 'https://evil.com/t.me'],
-            ['social_telegram', 'https://t.me@evil.com/x'],
-            ['social_telegram', 'javascript:alert(1)'],
-            ['social_telegram', 'https://nott.me/ava'],
-            ['social_instagram', 'https://facebook.com/ava'],
-            ['social_x', 'https://eitaa.com/ava'],
-            ['social_eitaa', 'https://user:pass@eitaa.com/ava'],
-        ] as [$field, $value]) {
-            Livewire::test(SiteSettings::class)->fillForm($this->valid([$field => $value]))->call('save')->assertHasFormErrors([$field]);
-        }
-
-        Livewire::test(SiteSettings::class)
-            ->fillForm($this->valid([
-                'social_telegram' => 'https://t.me/ava_news',
-                'social_instagram' => 'https://www.instagram.com/ava',
-                'social_x' => 'https://x.com/ava',
-                'social_eitaa' => 'https://eitaa.com/ava',
-            ]))
-            ->call('save')
-            ->assertHasNoFormErrors();
-
-        // خالی مجاز است (پاک کردن لینک)
-        Livewire::test(SiteSettings::class)->fillForm($this->valid(['social_telegram' => '']))->call('save')->assertHasNoFormErrors();
-        $this->assertSame('', setting('social_telegram'));
     }
 
     // ---- آپلود لوگو و favicon ----

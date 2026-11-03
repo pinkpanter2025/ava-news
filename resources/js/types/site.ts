@@ -4,6 +4,14 @@ export type LocalizedText = {
     en: string;
 };
 
+/** یک شبکه اجتماعی سایت */
+export type SocialLink = {
+    name: string;
+    url: string;
+    icon: string;
+    icon_url: string | null;
+};
+
 /** ویژگی‌های سایت: کلید => روشن/خاموش */
 export type Features = Record<string, boolean>;
 
@@ -12,10 +20,8 @@ export type PublicSettings = {
     site_name?: LocalizedText;
     site_tagline?: LocalizedText;
     footer_text?: LocalizedText;
-    social_telegram?: string;
-    social_instagram?: string;
-    social_x?: string;
-    social_eitaa?: string;
+    /** شبکه‌های اجتماعی فعال، به ترتیب؛ icon کلید آیکون آماده یا custom (آن‌وقت icon_url آدرس SVG است) */
+    social_links?: SocialLink[];
     slider_count?: number;
     short_intro?: LocalizedText;
     contact_email?: string;

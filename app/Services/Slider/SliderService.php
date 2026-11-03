@@ -97,6 +97,23 @@ class SliderService
         });
     }
 
+    /**
+     * ورود خودکار خبری که تیک «نمایش در اسلایدر» دارد، به‌محض اینکه واقعاً منتشر شده و تصویر دارد
+     * (انتشار دستی، گروهی یا زمان‌بندی‌شده؛ NewsObserver آن را صدا می‌زند). اگر هنوز شرایط را ندارد، بی‌صدا رد می‌شود.
+     */
+    public function addWhenEligible(News $news): void
+    {
+        if (! $news->show_in_slider || $news->featured_media_id === null || $this->isInSlider($news)) {
+            return;
+        }
+
+        try {
+            $this->setVisibility($news, true);
+        } catch (AdminActionException) {
+            // خبر هنوز منتشر نشده است؛ تیک می‌ماند و انتشار بعدی دوباره امتحان می‌کند
+        }
+    }
+
     /** آیا خبر همین حالا یک اسلاید فعال دارد؟ */
     public function isInSlider(News $news): bool
     {

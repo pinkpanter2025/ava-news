@@ -251,14 +251,12 @@ class NewsForm
                 ->helperText('مدت نمایش به‌عنوان خبر فوری از تنظیم «ساعت خبر فوری» خوانده می‌شود.')
                 // خبرنگار این گزینه را نمی‌بیند و سمت سرور هم نادیده گرفته می‌شود (NewsFormData)
                 ->visible(fn (): bool => self::managesAll()),
-            // فقط دبیر به بالا، فقط در ویرایش خبر منتشرشده‌ی دارای تصویر؛ سمت سرور هم همین قواعد اجبار می‌شود (SliderService)
+            // فقط دبیر به بالا (سمت سرور هم در NewsFormData اجبار می‌شود). تیک روی خبر ذخیره می‌شود و
+            // خبر منتشرنشده یا بدون تصویر به‌محض انتشار (دستی، گروهی، زمان‌بندی‌شده) خودکار وارد اسلایدر می‌شود.
             Toggle::make('show_in_slider')
                 ->label('نمایش در اسلایدر')
-                ->helperText(fn (?News $record): string => self::sliderToggleCanBeUsed($record)
-                    ? 'روشن شدن خبر را به انتهای اسلایدر صفحه اصلی اضافه می‌کند؛ خاموش کردن فقط آن را از اسلایدر خارج می‌کند.'
-                    : 'فقط خبر منتشرشده‌ی دارای تصویر اصلی می‌تواند در اسلایدر باشد.')
-                ->visible(fn (?News $record): bool => self::managesAll() && $record?->exists === true)
-                ->disabled(fn (?News $record): bool => ! self::sliderToggleCanBeUsed($record)),
+                ->helperText('روشن: خبر بعد از انتشار (و داشتن تصویر اصلی) به انتهای اسلایدر صفحه اصلی اضافه می‌شود. خاموش کردن فقط آن را از اسلایدر خارج می‌کند و حذف نمی‌کند.')
+                ->visible(fn (): bool => self::managesAll()),
             FileUpload::make('featured_image')
                 ->label('تصویر اصلی')
                 ->live()
@@ -331,14 +329,6 @@ class NewsForm
                 ->default(fn () => Filament::auth()->id())
                 ->visible(fn (): bool => self::managesAll()),
         ];
-    }
-
-    /** کلید اسلایدر فقط برای خبر منتشرشده‌ی دارای تصویر اصلی قابل استفاده است */
-    private static function sliderToggleCanBeUsed(?News $record): bool
-    {
-        return $record !== null
-            && $record->status === NewsStatus::Published
-            && $record->featured_media_id !== null;
     }
 
     /** آیا کاربر فعلی پنل دبیر یا بالاتر است؟ */

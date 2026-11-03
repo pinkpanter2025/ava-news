@@ -29,6 +29,7 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property NewsType $type
  * @property string|null $reject_reason
  * @property bool $is_breaking
+ * @property bool $show_in_slider قصد دبیر برای اسلایدر؛ مقدار آن را فقط NewsFormData و SliderService می‌نویسند (عمداً در Fillable نیست)
  * @property CarbonInterface|null $breaking_until
  * @property int|null $author_id
  * @property int $category_id
@@ -68,6 +69,7 @@ class News extends Model
         'type' => 'text',
         'status' => 'draft',
         'is_breaking' => false,
+        'show_in_slider' => false,
         'en_enabled' => false,
     ];
 
@@ -97,6 +99,7 @@ class News extends Model
             'type' => NewsType::class,
             'status' => NewsStatus::class,
             'is_breaking' => 'boolean',
+            'show_in_slider' => 'boolean',
             'en_enabled' => 'boolean',
             'seo_score' => 'integer',
             'seo_issues' => 'array',

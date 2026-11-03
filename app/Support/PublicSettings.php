@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Services\SettingService;
+use App\Services\Social\SocialLinkService;
 use Illuminate\Support\Facades\Storage;
 
 /** فهرست سفید تنظیماتی که اجازه ارسال به مرورگر را دارند */
@@ -18,10 +19,6 @@ class PublicSettings
         'site_name',
         'site_tagline',
         'footer_text',
-        'social_telegram',
-        'social_instagram',
-        'social_x',
-        'social_eitaa',
         'slider_count',
         'short_intro',
         'contact_email',
@@ -53,6 +50,9 @@ class PublicSettings
             // مسیر خام دیسک به مرورگر نمی‌رود؛ آدرس عمومی یا رشته‌ی خالی
             $public[$key] = is_string($path) && $path !== '' ? Storage::disk('public')->url($path) : '';
         }
+
+        // شبکه‌های اجتماعی پویا (فقط فعال‌ها، با آدرس عمومی آیکون سفارشی)
+        $public['social_links'] = app(SocialLinkService::class)->publicList();
 
         return $public;
     }

@@ -68,6 +68,13 @@ class BrandingStorage
         return Media::query()->where('disk', self::DISK)->where('path', $path)->exists();
     }
 
+    /** آیا این مسیر یکی از SVG های پاک‌سازی‌شده‌ی خودمان است؟ (آیکون سفارشی شبکه‌های اجتماعی فقط SVG است) */
+    public function isSvgPath(string $path): bool
+    {
+        return preg_match('#^'.self::SVG_DIRECTORY.'/[A-Za-z0-9]{40}\.svg$#', $path) === 1
+            && Storage::disk(self::DISK)->exists($path);
+    }
+
     /** آدرس عمومی یک مسیر ذخیره‌شده (برای سایت عمومی و پیش‌نمایش) */
     public function url(string $path): string
     {

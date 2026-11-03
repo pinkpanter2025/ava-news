@@ -11,6 +11,7 @@ use App\Services\News\PendingNewsCounter;
 use App\Services\News\RevisionRecorder;
 use App\Services\Redirects\RedirectService;
 use App\Services\Seo\NewsSeoScorer;
+use App\Services\Slider\SliderService;
 use App\Support\ReadingTime;
 
 /**
@@ -54,6 +55,18 @@ class NewsObserver
         $this->syncMediaUsage($news);
         $this->refreshSeoScore($news);
         $this->redirectChangedSlugs($news);
+        $this->addToSliderWhenPublished($news);
+    }
+
+    /**
+     * خبری که تیک اسلایدر دارد، در لحظه‌ی ورود به حالت منتشرشده (یا رسیدن تصویر/تاریخ) وارد اسلایدر می‌شود.
+     * چرا فقط با تغییر این ستون‌ها: ویرایش‌های معمولی نباید اسلایدی را که دبیر دستی خاموش کرده دوباره روشن کنند.
+     */
+    private function addToSliderWhenPublished(News $news): void
+    {
+        if ($news->show_in_slider && ($news->wasRecentlyCreated || $news->wasChanged(['status', 'published_at', 'featured_media_id', 'show_in_slider']))) {
+            app(SliderService::class)->addWhenEligible($news);
+        }
     }
 
     public function deleted(News $news): void

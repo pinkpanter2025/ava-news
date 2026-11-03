@@ -9,7 +9,6 @@ use App\Models\Media;
 use App\Models\News;
 use App\Models\User;
 use App\Policies\NewsPolicy;
-use App\Services\AdminActionException;
 use App\Services\Content\ContentSanitizer;
 use App\Services\Media\ImageProcessor;
 use App\Services\Slider\SliderService;
@@ -77,6 +76,10 @@ class NewsFormData
 
             if ($managesAll) {
                 $news->is_breaking = (bool) ($data['is_breaking'] ?? false);
+                // قصد اسلایدر روی خود خبر می‌ماند؛ ورود واقعی به اسلایدر هنگام انتشار توسط NewsObserver انجام می‌شود
+                if (array_key_exists('show_in_slider', $data)) {
+                    $news->show_in_slider = (bool) $data['show_in_slider'];
+                }
                 $news->published_at = $this->resolvePublishedAt($data, $news);
                 $news->author_id = $this->resolveAuthorId($data['author_id'] ?? null, $news, $actor);
             }
@@ -88,9 +91,10 @@ class NewsFormData
 
             $news->save();
 
-            // کلید اسلایدر فقط برای دبیر به بالا؛ برای خبرنگار حتی اگر درخواست دستکاری شود نادیده گرفته می‌شود
+            // کلید اسلایدر فقط برای دبیر به بالا؛ برای خبرنگار حتی اگر درخواست دستکاری شود نادیده گرفته می‌شود.
+            // خاموش کردن اسلاید فعالِ خبر منتشرشده همین‌جا انجام می‌شود (حذف نمی‌شود، فقط منقضی می‌شود)
             if ($managesAll && array_key_exists('show_in_slider', $data)) {
-                $this->applySliderVisibility($news, (bool) $data['show_in_slider']);
+                $data['show_in_slider'] ? $this->slider->addWhenEligible($news) : $this->slider->setVisibility($news, false);
             }
 
             return $news;
@@ -161,18 +165,6 @@ class NewsFormData
 
         if ($errors !== []) {
             throw ValidationException::withMessages($errors);
-        }
-    }
-
-    /**
-     * @throws ValidationException
-     */
-    private function applySliderVisibility(News $news, bool $visible): void
-    {
-        try {
-            $this->slider->setVisibility($news, $visible);
-        } catch (AdminActionException $exception) {
-            throw ValidationException::withMessages(['data.show_in_slider' => $exception->getMessage()]);
         }
     }
 

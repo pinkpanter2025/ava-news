@@ -3,17 +3,24 @@
 namespace App\Filament\Pages;
 
 use App\Models\User;
+use App\Services\AdminActionException;
 use App\Services\Media\BrandingStorage;
 use App\Services\Media\InvalidImageException;
 use App\Services\News\BreakingNewsService;
 use App\Services\SettingService;
+use App\Services\Social\SocialLinkService;
+use App\Support\SocialIcons;
 use BackedEnum;
 use Closure;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Hidden;
+use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Actions;
@@ -22,6 +29,7 @@ use Filament\Schemas\Components\EmbeddedSchema;
 use Filament\Schemas\Components\Form;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Components\Attributes\Unexposed;
 use Filament\Support\Icons\Heroicon;
@@ -42,19 +50,11 @@ class SiteSettings extends Page
 
     public const SLIDER_MAX = 20;
 
-    /** هر شبکه اجتماعی ← دامنه‌های مجاز (لینک باید با https و از همین دامنه‌ها باشد) */
-    private const SOCIAL_HOSTS = [
-        'social_telegram' => ['t.me', 'telegram.me', 'telegram.org'],
-        'social_instagram' => ['instagram.com'],
-        'social_x' => ['x.com', 'twitter.com'],
-        'social_eitaa' => ['eitaa.com'],
-    ];
-
     /** کلیدهای متنی دوزبانه (fa/en) */
     private const LOCALIZED = ['site_name', 'site_tagline', 'footer_text', 'short_intro', 'contact_address'];
 
     /** کلیدهای متنی ساده */
-    private const PLAIN = ['contact_email', 'contact_phone', 'social_telegram', 'social_instagram', 'social_x', 'social_eitaa'];
+    private const PLAIN = ['contact_email', 'contact_phone'];
 
     /** کلیدهای فایل (مسیر روی دیسک public) */
     private const FILES = ['logo_light', 'logo_dark', 'favicon'];
@@ -96,6 +96,7 @@ class SiteSettings extends Page
             $state[$key] = is_string($value) ? $value : '';
         }
 
+        $state['social_links'] = app(SocialLinkService::class)->forForm();
         $state['slider_count'] = $settings->get('slider_count', 5);
         $state['breaking_hours'] = $settings->get('breaking_hours', 6);
 
@@ -127,10 +128,7 @@ class SiteSettings extends Page
                         Textarea::make('contact_address.en')->label('نشانی (انگلیسی)')->rows(2)->maxLength(500)->extraInputAttributes(['dir' => 'ltr']),
                     ]),
                     Tab::make('شبکه‌های اجتماعی')->schema([
-                        $this->socialField('social_telegram', 'تلگرام', 'https://t.me/نام_کانال'),
-                        $this->socialField('social_instagram', 'اینستاگرام', 'https://instagram.com/نام_صفحه'),
-                        $this->socialField('social_x', 'ایکس', 'https://x.com/نام_کاربری'),
-                        $this->socialField('social_eitaa', 'ایتا', 'https://eitaa.com/نام_کانال'),
+                        $this->socialLinksField(),
                     ]),
                     Tab::make('محتوا')->schema([
                         TextInput::make('slider_count')
@@ -187,6 +185,8 @@ class SiteSettings extends Page
             $this->put($settings, $key, $path, $changed);
         }
 
+        $this->saveSocialLinks($state, $changed);
+
         $this->put($settings, 'slider_count', (int) $state['slider_count'], $changed);
         $this->put($settings, 'breaking_hours', (int) $state['breaking_hours'], $changed);
 
@@ -198,6 +198,34 @@ class SiteSettings extends Page
             ->log('ذخیره تنظیمات سایت');
 
         Notification::make()->success()->title($changed === [] ? 'تغییری نبود' : 'تنظیمات ذخیره شد')->send();
+    }
+
+    /**
+     * شبکه‌های اجتماعی در جدول خودشان ذخیره می‌شوند (نه کلید تنظیمات).
+     *
+     * @param  array<string, mixed>  $state
+     * @param  list<string>  $changed
+     */
+    private function saveSocialLinks(array $state, array &$changed): void
+    {
+        $rows = array_values(array_filter((array) ($state['social_links'] ?? []), 'is_array'));
+        $rows = array_map(function (array $row): array {
+            // فایل آپلودی ممکن است آرایه‌ی تک‌عضوی باشد (حالت FileUpload)
+            $icon = $row['custom_icon'] ?? '';
+            $row['custom_icon'] = is_array($icon) ? (string) (end($icon) ?: '') : (string) $icon;
+
+            return $row;
+        }, $rows);
+
+        try {
+            $result = app(SocialLinkService::class)->sync($rows, Filament::auth()->user() instanceof User ? Filament::auth()->user() : null);
+        } catch (AdminActionException $exception) {
+            throw ValidationException::withMessages(['data.social_links' => $exception->getMessage()]);
+        }
+
+        if (array_sum($result) > 0) {
+            $changed[] = 'social_links';
+        }
     }
 
     /**
@@ -240,36 +268,41 @@ class SiteSettings extends Page
             ->deleteUploadedFileUsing(fn () => null);
     }
 
-    private function socialField(string $name, string $label, string $placeholder): TextInput
+    /**
+     * فهرست پویای شبکه‌های اجتماعی: افزودن، حذف، مرتب‌سازی با کشیدن، فعال/غیرفعال.
+     * آدرس فقط https؛ آیکون یا از فهرست آماده است یا SVG آپلودی که پاک‌سازی می‌شود.
+     */
+    private function socialLinksField(): Repeater
     {
-        return TextInput::make($name)
-            ->label($label)
-            ->placeholder($placeholder)
-            ->maxLength(255)
-            ->extraInputAttributes(['dir' => 'ltr'])
-            ->rules([fn (): Closure => $this->socialRule($name)]);
-    }
-
-    /** لینک شبکه اجتماعی: خالی، یا https از دامنه‌ی همان شبکه (یا زیردامنه‌اش) */
-    private function socialRule(string $name): Closure
-    {
-        return function (string $attribute, mixed $value, Closure $fail) use ($name): void {
-            if ($value === null || trim((string) $value) === '') {
-                return;
-            }
-
-            $parts = parse_url(trim((string) $value));
-            $host = is_array($parts) ? strtolower((string) ($parts['host'] ?? '')) : '';
-            $scheme = is_array($parts) ? strtolower((string) ($parts['scheme'] ?? '')) : '';
-            $allowed = false;
-
-            foreach (self::SOCIAL_HOSTS[$name] as $domain) {
-                $allowed = $allowed || $host === $domain || str_ends_with($host, '.'.$domain);
-            }
-
-            if ($scheme !== 'https' || ! $allowed || isset($parts['user']) || isset($parts['pass'])) {
-                $fail('لینک باید با https و از دامنه‌ی '.implode(' یا ', self::SOCIAL_HOSTS[$name]).' باشد.');
-            }
-        };
+        return Repeater::make('social_links')
+            ->label('شبکه‌های اجتماعی')
+            ->addActionLabel('افزودن شبکه')
+            ->reorderable()
+            ->reorderableWithButtons()
+            ->deletable()
+            ->maxItems(SocialLinkService::MAX_LINKS)
+            ->itemLabel(fn (array $state): ?string => filled($state['name'] ?? null) ? (string) $state['name'] : null)
+            ->collapsible()
+            ->schema([
+                Hidden::make('id'),
+                TextInput::make('name')->label('نام')->required()->maxLength(SocialLinkService::MAX_NAME_LENGTH),
+                TextInput::make('url')
+                    ->label('آدرس (فقط https)')
+                    ->required()
+                    ->maxLength(255)
+                    ->placeholder('https://t.me/نام_کانال')
+                    ->extraInputAttributes(['dir' => 'ltr'])
+                    ->rules([fn (): Closure => function (string $attribute, mixed $value, Closure $fail): void {
+                        if (($error = SocialLinkService::urlError((string) $value)) !== null) {
+                            $fail($error);
+                        }
+                    }]),
+                Select::make('icon')->label('آیکون')->options(SocialIcons::options())->required()->native(false)->live(),
+                $this->fileField('custom_icon', 'فایل SVG آیکون', 'فقط SVG')
+                    ->acceptedFileTypes(['image/svg+xml'])
+                    ->visible(fn (Get $get): bool => $get('icon') === SocialIcons::CUSTOM)
+                    ->required(fn (Get $get): bool => $get('icon') === SocialIcons::CUSTOM),
+                Toggle::make('is_active')->label('فعال')->default(true),
+            ]);
     }
 }

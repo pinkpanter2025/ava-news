@@ -3,6 +3,7 @@
 namespace Tests\Feature\Admin\Content;
 
 use App\Enums\NewsStatus;
+use App\Filament\Resources\News\Pages\CreateNews;
 use App\Filament\Resources\News\Pages\EditNews;
 use App\Filament\Resources\Slider\Pages\ManageSliderItems;
 use App\Filament\Resources\Slider\SliderItemResource;
@@ -12,12 +13,12 @@ use App\Models\User;
 use App\Services\AdminActionException;
 use App\Services\Cache\SiteCache;
 use App\Services\News\NewsFormData;
+use App\Services\News\NewsWorkflow;
 use App\Services\SettingService;
 use App\Services\Slider\SliderService;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Tests\Feature\Admin\InteractsWithAdminPanel;
 use Tests\Feature\Admin\News\BuildsNews;
@@ -266,40 +267,96 @@ class SliderManagementTest extends TestCase
         $this->assertSame(1, SliderItem::query()->active()->count());
     }
 
-    public function test_toggle_on_draft_news_is_rejected(): void
+    public function test_toggle_on_draft_news_is_saved_and_news_enters_slider_when_published(): void
     {
         $editor = $this->makePanelUser('editor');
         $this->actingAs($editor, 'admin');
         $draft = $this->makeNews($editor, NewsStatus::Draft);
 
-        try {
-            $this->saveNewsForm($draft, $editor, ['show_in_slider' => true]);
-            $this->fail('خبر پیش‌نویس نباید وارد اسلایدر شود');
-        } catch (ValidationException $exception) {
-            $this->assertArrayHasKey('data.show_in_slider', $exception->errors());
-        }
+        $this->saveNewsForm($draft, $editor, ['show_in_slider' => true]);
 
+        // هنوز منتشر نشده: تیک ذخیره می‌شود ولی اسلایدی ساخته نمی‌شود
+        $this->assertTrue($draft->fresh()?->show_in_slider);
         $this->assertSame(0, SliderItem::query()->count());
+
+        // انتشار دستی: خودکار وارد اسلایدر می‌شود
+        app(NewsWorkflow::class)->publish($draft->fresh() ?? $draft, $editor);
+
+        $this->assertSame(1, SliderItem::query()->active()->where('news_id', $draft->id)->count());
     }
 
-    public function test_toggle_is_hidden_for_reporters_and_ignored_server_side(): void
+    public function test_scheduled_news_with_toggle_enters_slider_when_the_command_publishes_it(): void
+    {
+        $editor = $this->makePanelUser('editor');
+        $news = $this->makeNews($editor, NewsStatus::Draft);
+        $this->saveNewsForm($news, $editor, ['show_in_slider' => true]);
+        app(NewsWorkflow::class)->schedule($news->fresh() ?? $news, $editor, now()->addHour());
+        $this->assertSame(0, SliderItem::query()->count());
+
+        $this->travel(2)->hours();
+        app(NewsWorkflow::class)->publishDue($news->id);
+
+        $this->assertSame(1, SliderItem::query()->active()->where('news_id', $news->id)->count());
+    }
+
+    public function test_news_without_the_toggle_never_enters_slider_on_publish(): void
+    {
+        $editor = $this->makePanelUser('editor');
+        $news = $this->makeNews($editor, NewsStatus::Draft);
+
+        app(NewsWorkflow::class)->publish($news, $editor);
+
+        $this->assertSame(0, SliderItem::query()->count());
+        $this->assertFalse($news->fresh()?->show_in_slider);
+    }
+
+    public function test_unchecking_after_publish_turns_the_slide_off_without_deleting_it(): void
+    {
+        $editor = $this->makePanelUser('editor');
+        $news = $this->makeNews($editor, NewsStatus::Draft);
+        $this->saveNewsForm($news, $editor, ['show_in_slider' => true]);
+        app(NewsWorkflow::class)->publish($news->fresh() ?? $news, $editor);
+
+        $this->saveNewsForm($news->fresh() ?? $news, $editor, ['show_in_slider' => false]);
+
+        $this->assertSame(1, SliderItem::query()->count());
+        $this->assertSame(0, SliderItem::query()->active()->count());
+        $this->assertFalse($news->fresh()?->show_in_slider);
+
+        // ویرایش عادی بعدی، اسلاید خاموش را دوباره روشن نمی‌کند
+        $this->saveNewsForm($news->fresh() ?? $news, $editor, ['show_in_slider' => false, 'lead' => ['fa' => 'چکیده تازه', 'en' => '']]);
+        $this->assertSame(0, SliderItem::query()->active()->count());
+    }
+
+    public function test_slider_page_changes_keep_the_news_toggle_in_sync(): void
+    {
+        $editor = $this->makePanelUser('editor');
+        $news = $this->makePublished($editor);
+
+        $item = app(SliderService::class)->add($news->id);
+        $this->assertTrue($news->fresh()?->show_in_slider);
+
+        app(SliderService::class)->setVisibility($news, false);
+        $this->assertFalse($news->fresh()?->show_in_slider);
+        $this->assertTrue($item->fresh()?->isExpired());
+    }
+
+    public function test_toggle_is_visible_on_create_and_edit_for_editors_but_hidden_for_reporters(): void
     {
         $reporter = $this->makePanelUser('reporter');
         $this->actingAs($reporter, 'admin');
         $news = $this->makeNews($reporter, NewsStatus::Draft);
 
-        Livewire::test(EditNews::class, ['record' => $news->getRouteKey()])
-            ->assertFormFieldHidden('show_in_slider');
+        Livewire::test(CreateNews::class)->assertFormFieldHidden('show_in_slider');
+        Livewire::test(EditNews::class, ['record' => $news->getRouteKey()])->assertFormFieldHidden('show_in_slider');
 
         // درخواست دستکاری‌شده خبرنگار بی‌اثر است
         $this->saveNewsForm($news, $reporter, ['show_in_slider' => true]);
-        $this->assertSame(0, SliderItem::query()->count());
+        $this->assertFalse($news->fresh()?->show_in_slider);
 
         $this->actingAs($this->makePanelUser('editor'), 'admin');
-        Livewire::test(EditNews::class, ['record' => $news->getRouteKey()])
-            ->assertFormFieldVisible('show_in_slider')
-            // خبر پیش‌نویس است، پس کلید غیرفعال است
-            ->assertFormFieldDisabled('show_in_slider');
+        Livewire::test(CreateNews::class)->assertFormFieldVisible('show_in_slider')->assertFormFieldEnabled('show_in_slider');
+        Livewire::test(EditNews::class, ['record' => $news->getRouteKey()])->assertFormFieldVisible('show_in_slider')->assertFormFieldEnabled('show_in_slider');
     }
 
     public function test_slider_changes_do_not_run_for_news_leaving_published_state_in_site_scope(): void

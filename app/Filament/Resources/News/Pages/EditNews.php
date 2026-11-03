@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\News\Pages;
 
+use App\Enums\NewsStatus;
 use App\Filament\Resources\News\Actions\NewsWorkflowActions;
 use App\Filament\Resources\News\NewsResource;
 use App\Models\News;
@@ -58,7 +59,8 @@ class EditNews extends EditRecord
         $media = $news->featuredMedia;
         $data['featured_image'] = $media?->path;
         $data['featured_alt'] = $media?->getTranslations('alt') ?? [];
-        $data['show_in_slider'] = app(SliderService::class)->isInSlider($news);
+        // خبر منتشرشده: وضعیت واقعی اسلاید؛ خبر منتشرنشده: همان تیکی که دبیر زده تا هنگام انتشار وارد اسلایدر شود
+        $data['show_in_slider'] = $news->status === NewsStatus::Published ? app(SliderService::class)->isInSlider($news) : $news->show_in_slider;
 
         return $data;
     }
