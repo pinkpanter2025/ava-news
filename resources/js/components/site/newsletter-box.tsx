@@ -8,7 +8,7 @@ export function NewsletterBox() {
     const { t, locale } = useTranslation();
     const { settings } = usePage().props;
     const name = pickText(settings.site_name, locale) || 'آوا نیوز';
-    const form = useForm({ email: '' });
+    const form = useForm({ email: '', website: '' });
 
     const submit = (event: FormEvent) => {
         event.preventDefault();
@@ -29,6 +29,19 @@ export function NewsletterBox() {
                 </p>
             </div>
             <form className="s-newsletter__form" onSubmit={submit} noValidate>
+                {/* تله‌ی ربات: برای کاربر دیده نمی‌شود */}
+                <div className="s-hp" aria-hidden="true">
+                    <label htmlFor="newsletter-website">Website</label>
+                    <input
+                        id="newsletter-website"
+                        tabIndex={-1}
+                        autoComplete="off"
+                        value={form.data.website}
+                        onChange={(event) =>
+                            form.setData('website', event.target.value)
+                        }
+                    />
+                </div>
                 <label htmlFor="newsletter-email" className="s-sr">
                     {t('home.newsletter_label')}
                 </label>

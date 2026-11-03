@@ -2,6 +2,7 @@
 
 namespace App\Services\Site;
 
+use App\Enums\NewsType;
 use App\Models\AdSlot;
 use App\Models\Category;
 use App\Models\News;
@@ -123,6 +124,40 @@ class ListingPageData
 
         return $this->listing($query, $page, $locale, $path, "author:{$author->id}:{$locale}:{$page}")
             + ['kind' => 'author', 'heading' => $author->name, 'description' => '', 'subcategories' => [], 'parent' => null, 'price_table' => [], 'ad' => null];
+    }
+
+    /**
+     * چندرسانه‌ای: ویدیو، پادکست و اینفوگرافی با فیلتر نوع (نوع نامعتبر = همه).
+     *
+     * @return array<string, mixed>
+     */
+    public function multimedia(?string $type, int $page, string $locale, string $path): array
+    {
+        $types = array_map(fn (NewsType $case): string => $case->value, array_filter(NewsType::cases(), fn (NewsType $case): bool => $case !== NewsType::Text));
+        $type = in_array($type, $types, true) ? $type : null;
+
+        $query = $this->presenter->baseQuery($this->visibleIds(), $locale)
+            ->when($type !== null, fn (Builder $inner) => $inner->where('type', $type), fn (Builder $inner) => $inner->where('type', '!=', NewsType::Text->value))
+            ->orderByDesc('published_at');
+
+        $labels = $locale === 'en'
+            ? ['video' => 'Video', 'podcast' => 'Podcast', 'infographic' => 'Infographic']
+            : ['video' => 'ویدیو', 'podcast' => 'پادکست', 'infographic' => 'اینفوگرافی'];
+        $filters = [['label' => $locale === 'en' ? 'All' : 'همه', 'url' => $path, 'active' => $type === null]];
+        foreach ($types as $value) {
+            $filters[] = ['label' => $labels[$value], 'url' => $path.'?type='.$value, 'active' => $type === $value];
+        }
+
+        return $this->listing($query, $page, $locale, $path, "multimedia:{$type}:{$locale}:{$page}", $type === null ? [] : ['type' => $type]) + [
+            'kind' => 'multimedia',
+            'heading' => $locale === 'en' ? 'Multimedia' : 'چندرسانه‌ای',
+            'description' => '',
+            'subcategories' => [],
+            'parent' => null,
+            'price_table' => [],
+            'ad' => null,
+            'filters' => $filters,
+        ];
     }
 
     /**

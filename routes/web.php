@@ -4,9 +4,12 @@ use App\Http\Controllers\Auth\RegisterCaptchaController;
 use App\Http\Controllers\Newsletter\UnsubscribeController;
 use App\Http\Controllers\Site\CaptchaImageController;
 use App\Http\Controllers\Site\CommentController;
+use App\Http\Controllers\Site\ContactController;
 use App\Http\Controllers\Site\HomeController;
 use App\Http\Controllers\Site\ListingController;
 use App\Http\Controllers\Site\NewsController;
+use App\Http\Controllers\Site\NewsletterController;
+use App\Http\Controllers\Site\PageController;
 use App\Http\Controllers\Site\PollVoteController;
 use App\Services\Captcha\CaptchaService;
 use Illuminate\Support\Facades\Route;
@@ -24,6 +27,14 @@ Route::get('tag/{slug}', [ListingController::class, 'tag'])->name('tag.show');
 Route::get('author/{username}', [ListingController::class, 'author'])->name('author.show');
 Route::get('search', [ListingController::class, 'search'])->middleware('throttle:60,1')->name('search');
 Route::get('archive', [ListingController::class, 'archive'])->name('archive');
+// چندرسانه‌ای، صفحه‌های ثابت، تماس با ما و عضویت خبرنامه
+Route::get('multimedia', [ListingController::class, 'multimedia'])->name('multimedia');
+Route::get('page/{slug}', [PageController::class, 'show'])->name('page.show');
+Route::get('contact', [ContactController::class, 'show'])->name('contact');
+Route::post('contact', [ContactController::class, 'store'])->middleware('throttle:contact')->name('contact.store');
+Route::get('newsletter', [NewsletterController::class, 'show'])->name('newsletter');
+Route::post('newsletter/subscribe', [NewsletterController::class, 'subscribe'])->middleware('throttle:newsletter')->name('newsletter.subscribe');
+Route::get('newsletter/confirm/{subscriber}', [NewsletterController::class, 'confirm'])->middleware(['signed', 'throttle:30,1'])->name('newsletter.confirm');
 // تصویر کپچای فرم‌های عمومی (نظر، تماس)
 Route::get('captcha/{scope}', CaptchaImageController::class)->whereIn('scope', CaptchaService::PUBLIC_FORM_SCOPES)->middleware('throttle:register-captcha')->name('captcha.public');
 

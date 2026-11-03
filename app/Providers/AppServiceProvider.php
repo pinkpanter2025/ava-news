@@ -73,6 +73,10 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('comments', fn (Request $request): Limit => Limit::perMinute(5)->by((string) $request->ip()));
         RateLimiter::for('poll-vote', fn (Request $request): Limit => Limit::perMinute(20)->by((string) $request->ip()));
 
+        // عضویت خبرنامه و فرم تماس: سقف کم برای هر آی‌پی (جلوی هرزنامه و بمباران ایمیل دیگران)
+        RateLimiter::for('newsletter', fn (Request $request): Limit => Limit::perMinute(5)->by((string) $request->ip()));
+        RateLimiter::for('contact', fn (Request $request): Limit => Limit::perMinutes(10, 3)->by((string) $request->ip()));
+
         RateLimiter::for('register-captcha', fn (Request $request): Limit => Limit::perMinute(
             (int) config('captcha.image_requests_per_minute', 30),
         )->by((string) $request->ip()));

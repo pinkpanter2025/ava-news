@@ -16,8 +16,8 @@ class MenuLinksTest extends TestCase
 {
     use RefreshDatabase;
 
-    /** @var list<string> الگوهای مسیر هنوز ساخته‌نشده (زیرقدم ۵) */
-    private const PENDING = ['#^/multimedia$#', '#^/page/#', '#^/newsletter$#'];
+    /** @var list<string> الگوهای مسیر هنوز ساخته‌نشده (الان همه ساخته شده‌اند) */
+    private const PENDING = [];
 
     public function test_every_header_and_footer_link_resolves(): void
     {

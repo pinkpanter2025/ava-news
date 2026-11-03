@@ -1,0 +1,41 @@
+<?php
+
+namespace App\Http\Controllers\Site;
+
+use App\Http\Controllers\Controller;
+use App\Models\Page;
+use App\Services\Cache\SiteCache;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/** صفحه‌های ثابت: /page/{slug} (فقط صفحه‌ی فعال و حذف‌نشده) */
+class PageController extends Controller
+{
+    private const TTL = 600;
+
+    public function show(SiteCache $cache, string $slug): Response
+    {
+        $locale = app()->getLocale() === 'en' ? 'en' : 'fa';
+
+        /** @var array{title: string, body: string, description: string, canonical: string}|false $page */
+        $page = $cache->remember(SiteCache::GROUP_PAGES, "show:{$locale}:{$slug}", self::TTL, function () use ($locale, $slug) {
+            $model = Page::query()->where($locale === 'en' ? 'slug_en' : 'slug_fa', $slug)->where('is_active', true)->first();
+            if ($model === null) {
+                return false;
+            }
+
+            $text = fn (string $field): string => (string) ($model->getTranslation($field, $locale, false) ?: $model->getTranslation($field, 'fa', false));
+
+            return [
+                'title' => $text('title'),
+                'body' => $text('body'),
+                'description' => $text('seo_description'),
+                'canonical' => url(($locale === 'en' ? '/en' : '').'/page/'.rawurlencode($slug)),
+            ];
+        });
+
+        abort_if($page === false, 404);
+
+        return Inertia::render('site/page', $page);
+    }
+}

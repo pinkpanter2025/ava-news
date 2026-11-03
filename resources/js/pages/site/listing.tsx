@@ -19,6 +19,7 @@ export default function Listing({
     ad,
     query,
     archive,
+    filters = [],
 }: ListingPageProps) {
     const { t, locale } = useTranslation();
     const number = (value: number) =>
@@ -72,6 +73,21 @@ export default function Listing({
             </header>
 
             {archive ? <ArchivePicker archive={archive} /> : null}
+
+            {filters.length > 0 ? (
+                <nav aria-label={heading} className="s-chips">
+                    {filters.map((filter) => (
+                        <Link
+                            key={filter.url}
+                            href={filter.url}
+                            className={`s-tagchip ${filter.active ? 's-tagchip--on' : ''}`}
+                            aria-current={filter.active ? 'page' : undefined}
+                        >
+                            {filter.label}
+                        </Link>
+                    ))}
+                </nav>
+            ) : null}
 
             {subcategories.length > 0 ? (
                 <nav

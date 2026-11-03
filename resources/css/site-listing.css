@@ -156,3 +156,76 @@
 .s-table tbody th {
     font-weight: 600;
 }
+
+.s-tagchip--on {
+    background: var(--brand-navy);
+    border-color: var(--brand-navy);
+    color: var(--on-navy) !important;
+}
+
+/* ---------- صفحه ثابت، تماس و ۴۰۴ ---------- */
+.s-staticpage {
+    padding-block: 24px 0;
+}
+
+.s-staticpage__article {
+    max-width: 820px;
+}
+
+.s-notice {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+    max-width: 640px;
+    margin-inline: auto;
+    padding-block: 32px;
+}
+
+.s-notice__code {
+    font-size: 72px;
+    line-height: 1;
+    font-weight: 900;
+    color: var(--brand-orange);
+}
+
+.s-btn--link {
+    display: inline-flex;
+    align-items: center;
+}
+
+.site .s-btn--link,
+.site .s-btn--link:hover {
+    color: var(--on-orange);
+}
+
+.s-search--static {
+    display: flex;
+    width: 100%;
+    max-width: none;
+}
+
+.s-contact {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 32px;
+    align-items: flex-start;
+}
+
+.s-contact__form {
+    flex: 999 1 420px;
+    margin-top: 0;
+}
+
+.s-contact__info {
+    flex: 1 1 240px;
+}
+
+.s-contact__info ul {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 16px 0 0;
+    padding: 0;
+    list-style: none;
+}

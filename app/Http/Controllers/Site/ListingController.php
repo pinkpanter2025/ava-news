@@ -35,6 +35,13 @@ class ListingController extends Controller
         return $this->render($this->listings->search(is_string($term) ? $term : '', $this->page($request), $this->locale(), $request->getPathInfo()));
     }
 
+    public function multimedia(Request $request): Response
+    {
+        $type = $request->query('type');
+
+        return $this->render($this->listings->multimedia(is_string($type) ? $type : null, $this->page($request), $this->locale(), $request->getPathInfo()));
+    }
+
     public function archive(Request $request): Response
     {
         $date = $request->query('date');

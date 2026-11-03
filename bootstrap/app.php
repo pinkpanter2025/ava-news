@@ -4,11 +4,13 @@ use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\HandleRedirectsAndNotFound;
 use App\Http\Middleware\LogoutInactiveUser;
+use App\Support\NotFoundPage;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -31,6 +33,15 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // صفحه‌ی ۴۰۴ اختصاصی سایت عمومی؛ پنل مدیریت، JSON و درخواست‌های غیر GET همان پاسخ پیش‌فرض را می‌گیرند
+        $exceptions->render(function (NotFoundHttpException $e, Request $request) {
+            if (! $request->isMethod('GET') || $request->expectsJson() || NotFoundPage::isAdminRequest($request)) {
+                return null;
+            }
+
+            return NotFoundPage::respond($request);
+        });
+
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

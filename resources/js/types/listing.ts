@@ -11,7 +11,9 @@ export type Pagination = {
 
 /** داده‌ی صفحه‌های فهرستی (app/Services/Site/ListingPageData.php) */
 export type ListingPageProps = {
-    kind: 'category' | 'tag' | 'author' | 'search' | 'archive';
+    kind: 'category' | 'tag' | 'author' | 'search' | 'archive' | 'multimedia';
+    /** فیلتر نوع در صفحه‌ی چندرسانه‌ای */
+    filters?: { label: string; url: string; active: boolean }[];
     heading: string;
     description: string;
     items: NewsCard[];
