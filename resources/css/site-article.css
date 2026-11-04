@@ -26,6 +26,15 @@
     gap: 8px;
 }
 
+/* هدف لمس حداقل ۲۴px (WCAG 2.2) برای لینک‌های کوچک مسیر و نویسنده */
+.s-crumbs a,
+.s-article__meta a {
+    display: inline-block;
+    min-height: 24px;
+    min-width: 24px;
+    line-height: 24px;
+}
+
 .s-crumbs li[aria-current='page'] {
     max-width: 40ch;
     overflow: hidden;

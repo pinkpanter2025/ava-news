@@ -38,6 +38,10 @@ export default function Home({
     return (
         <div className="s-wrap s-home">
             <Head title={tagline ? `${siteName} | ${tagline}` : siteName} />
+            {/* عنوان اصلی صفحه برای صفحه‌خوان‌ها؛ طراحی صفحه اصلی عنوان دیداری ندارد */}
+            <h1 className="s-sr">
+                {tagline ? `${siteName} | ${tagline}` : siteName}
+            </h1>
 
             {hasTop ? (
                 <section className="s-top">

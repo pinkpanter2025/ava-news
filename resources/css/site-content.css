@@ -289,7 +289,7 @@
 .s-dot::after {
     content: '';
     position: absolute;
-    inset: -17px -4px;
+    inset: -17px -7px;
 }
 
 .s-dot--on {
@@ -359,7 +359,8 @@
     font-size: 28px;
     line-height: 1;
     font-weight: 900;
-    color: var(--brand-orange);
+    /* نارنجی ink: روی زمینه‌ی روشن کنتراست کافی دارد (brand-orange فقط برای پس‌زمینه) */
+    color: var(--brand-orange-ink);
 }
 
 .s-ranked__text {
