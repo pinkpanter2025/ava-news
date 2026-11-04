@@ -36,6 +36,8 @@ class SettingSeeder extends Seeder
             'slider_count' => 5,
             // مدت نمایش «خبر فوری» (ساعت) از لحظه فوری شدن خبر
             'breaking_hours' => 6,
+            // مدت نگهداری بازدیدهای خام (روز)؛ آمار روزانه همیشه می‌ماند
+            'visit_retention_days' => 90,
         ];
     }
 

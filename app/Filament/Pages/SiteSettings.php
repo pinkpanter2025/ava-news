@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Console\Commands\PrunePageVisitsCommand;
 use App\Models\User;
 use App\Services\AdminActionException;
 use App\Services\Media\BrandingStorage;
@@ -99,6 +100,7 @@ class SiteSettings extends Page
         $state['social_links'] = app(SocialLinkService::class)->forForm();
         $state['slider_count'] = $settings->get('slider_count', 5);
         $state['breaking_hours'] = $settings->get('breaking_hours', 6);
+        $state['visit_retention_days'] = $settings->get('visit_retention_days', PrunePageVisitsCommand::DEFAULT_DAYS);
 
         $this->form->fill($state);
     }
@@ -137,6 +139,10 @@ class SiteSettings extends Page
                         TextInput::make('breaking_hours')
                             ->label('مدت نمایش خبر فوری (ساعت)')
                             ->required()->numeric()->integer()->minValue(BreakingNewsService::MIN_HOURS)->maxValue(BreakingNewsService::MAX_HOURS),
+                        TextInput::make('visit_retention_days')
+                            ->label('مدت نگهداری بازدیدهای خام (روز)')
+                            ->helperText('بازدیدهای قدیمی‌تر هر شب پاک می‌شوند؛ آمار روزانه و شمارنده‌ی بازدید خبر می‌ماند.')
+                            ->required()->numeric()->integer()->minValue(PrunePageVisitsCommand::MIN_DAYS)->maxValue(PrunePageVisitsCommand::MAX_DAYS),
                     ]),
                 ]),
             ])
@@ -189,6 +195,7 @@ class SiteSettings extends Page
 
         $this->put($settings, 'slider_count', (int) $state['slider_count'], $changed);
         $this->put($settings, 'breaking_hours', (int) $state['breaking_hours'], $changed);
+        $this->put($settings, 'visit_retention_days', (int) $state['visit_retention_days'], $changed);
 
         // مقدار تنظیم‌ها در لاگ نمی‌آید؛ فقط نام کلیدهای تغییرکرده
         activity('settings')

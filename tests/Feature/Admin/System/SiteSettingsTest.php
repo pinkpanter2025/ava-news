@@ -100,6 +100,25 @@ class SiteSettingsTest extends TestCase
         $this->assertDatabaseHas('activity_log', ['log_name' => 'settings', 'event' => 'updated']);
     }
 
+    public function test_visit_retention_days_is_editable_and_validated(): void
+    {
+        $this->admin();
+
+        Livewire::test(SiteSettings::class)
+            ->assertSet('data.visit_retention_days', 90)
+            ->fillForm($this->valid(['visit_retention_days' => 120]))
+            ->call('save')
+            ->assertHasNoFormErrors();
+        $this->assertSame(120, setting('visit_retention_days'));
+
+        foreach ([3, 5000] as $invalid) {
+            Livewire::test(SiteSettings::class)
+                ->fillForm($this->valid(['visit_retention_days' => $invalid]))
+                ->call('save')
+                ->assertHasFormErrors(['visit_retention_days']);
+        }
+    }
+
     public function test_unchanged_save_reports_no_change_and_writes_nothing(): void
     {
         $this->admin();
