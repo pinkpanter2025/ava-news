@@ -3,28 +3,33 @@
 namespace App\Filament\Resources\PriceSources;
 
 use App\Filament\Resources\PriceSources\Pages\ManagePriceSources;
+use App\Models\PriceItem;
 use App\Models\PriceSource;
+use App\Services\Prices\PriceSourceUpdater;
 use App\Support\Net\UnsafeUrlException;
 use App\Support\Net\UrlGuard;
 use App\Support\PersianFormat;
 use BackedEnum;
 use Closure;
+use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
+use RuntimeException;
 use UnitEnum;
 
 /**
- * منابع قیمت (مدیریت). خواندن خودکار در فاز ۵ است؛ اینجا فقط تعریف منبع.
+ * منابع قیمت (مدیریت). دریافت خودکار با ava:fetch-prices و صف انجام می‌شود (PriceSourceUpdater)؛ اینجا تعریف و تست منبع است.
  * آدرس همین‌جا با محافظ SSRF (UrlGuard) سنجیده می‌شود تا آدرس داخلی هرگز ذخیره نشود؛ در زمان خواندن هم دوباره سنجیده می‌شود.
  */
 class PriceSourceResource extends Resource
@@ -62,13 +67,41 @@ class PriceSourceResource extends Resource
                 ->extraInputAttributes(['dir' => 'ltr'])
                 // Filament بسته‌ی rules را با تزریق وابستگی اجرا می‌کند؛ قاعده‌ی اصلی باید از یک closure بیرونی برگردد
                 ->rules([fn (): Closure => self::safeUrlRule()]),
+            Select::make('price_item_id')
+                ->label('قلم قیمت')
+                ->helperText('این منبع قیمت کدام قلم را می‌دهد. بدون قلم، دریافت خودکار انجام نمی‌شود.')
+                ->options(fn (): array => PriceItem::query()->orderBy('sort_order')->get()->mapWithKeys(fn (PriceItem $item): array => [$item->id => $item->getTranslation('name', 'fa')])->all())
+                ->searchable()
+                ->native(false),
             Select::make('method')->label('روش درخواست')->options(['GET' => 'GET', 'POST' => 'POST'])->default('GET')->required()->native(false),
+            Select::make('format')->label('نوع پاسخ')->options(['json' => 'JSON', 'html' => 'HTML'])->default('json')->required()->native(false),
+            TextInput::make('data_path')
+                ->label('مسیر داده (JSON) یا انتخابگر CSS (HTML)')
+                ->helperText('مثال JSON: data.usd.price — مثال HTML: #price .value')
+                ->maxLength(500)
+                ->extraInputAttributes(['dir' => 'ltr']),
+            TextInput::make('multiplier')
+                ->label('ضریب تبدیل به تومان')
+                ->helperText('عدد دریافتی در این ضریب ضرب می‌شود (مثلاً ۰٫۱ برای تبدیل ریال به تومان).')
+                ->numeric()
+                ->required()
+                ->default(1)
+                ->minValue(0.000001)
+                ->maxValue(1000000),
+            TextInput::make('max_change_percent')
+                ->label('سقف تغییر مجاز (درصد)')
+                ->helperText('تغییر بیشتر از این نسبت به قیمت قبلی ذخیره نمی‌شود و هشدار می‌دهد.')
+                ->numeric()
+                ->required()
+                ->default(fn (): float => (float) config('automation.prices.max_change_percent', 15))
+                ->minValue(1)
+                ->maxValue(100),
             TextInput::make('fetch_interval_minutes')
                 ->label('فاصله خواندن (دقیقه)')
                 ->numeric()
                 ->integer()
                 ->required()
-                ->default(60)
+                ->default(fn (): int => (int) config('automation.prices.default_interval_minutes', 10))
                 ->minValue(self::MIN_INTERVAL)
                 ->maxValue(self::MAX_INTERVAL),
             Toggle::make('is_active')->label('فعال')->default(true),
@@ -99,6 +132,18 @@ class PriceSourceResource extends Resource
                 TextColumn::make('last_error')->label('آخرین خطا')->limit(60)->placeholder('—')->color('danger'),
             ])
             ->recordActions([
+                // خواندن آزمایشی؛ چیزی ذخیره نمی‌شود و فقط عدد استخراج‌شده را نشان می‌دهد
+                Action::make('testFetch')
+                    ->label('تست منبع')
+                    ->icon(Heroicon::OutlinedBeaker)
+                    ->action(function (PriceSource $record): void {
+                        try {
+                            $value = app(PriceSourceUpdater::class)->preview($record);
+                            Notification::make()->success()->title('عدد دریافت‌شده: '.PersianFormat::number($value, 2))->send();
+                        } catch (UnsafeUrlException|RuntimeException $exception) {
+                            Notification::make()->danger()->title('تست ناموفق بود')->body($exception->getMessage())->send();
+                        }
+                    }),
                 EditAction::make()->modalHeading('ویرایش منبع قیمت'),
                 DeleteAction::make()->modalDescription('فقط تعریف منبع حذف می‌شود؛ قیمت‌های ثبت‌شده‌ی قبلی در تاریخچه می‌مانند.'),
             ])

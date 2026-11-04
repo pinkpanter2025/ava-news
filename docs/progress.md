@@ -123,6 +123,12 @@
 
 - middleware EnsureEmailVerifiedWhenEnabled روی «ذخیره‌ها» و ذخیره‌ی خبر: با EMAIL_ENABLED=false بدون تأیید ایمیل (حتی عضو قدیمیِ تأییدنشده)؛ با true تأیید لازم است. تست هر دو حالت
 
+### زیرقدم ۱ — منابع قیمت خودکار (انجام شد)
+
+- ستون‌های تازه price_sources: قلم، نوع (JSON/HTML)، مسیر داده یا انتخابگر CSS، ضریب، سقف تغییر، شمارنده‌ی خطا؛ فرم پنل و دکمه‌ی «تست منبع» (بدون ذخیره)
+- PriceSourceUpdater: SafeHttpClient با تایم‌اوت + ۳ تلاش (env)، رد تغییر بیش از سقف (پیش‌فرض ۱۵٪) با هشدار، با خطا آخرین قیمت می‌ماند، ورود دستی در ۶ ساعت اخیر اولویت دارد؛ job یکتا برای هر منبع؛ ava:fetch-prices هر دقیقه با withoutOverlapping؛ خطا در لاگ و «منابع قیمت» داشبورد
+- چهار ویژگی خودکارسازی (auto_prices، auto_rss، ai_pipeline، daily_digest) با migration و گروه «خودکارسازی»؛ config/automation.php
+
 ### باقی‌مانده (ترتیب)
 
 - بعد از اصلاحات: کل تست‌ها، ci:check و push

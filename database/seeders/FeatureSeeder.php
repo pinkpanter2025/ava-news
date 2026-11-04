@@ -35,6 +35,10 @@ class FeatureSeeder extends Seeder
         'last_updated' => 'زمان آخرین به‌روزرسانی',
         'member_registration' => 'ثبت‌نام اعضا',
         'member_login' => 'ورود اعضا',
+        'auto_prices' => 'دریافت خودکار قیمت',
+        'auto_rss' => 'دریافت خودکار RSS',
+        'ai_pipeline' => 'خط تولید هوش مصنوعی',
+        'daily_digest' => 'خلاصه‌ی روزانه‌ی خبرنامه',
     ];
 
     public function run(): void

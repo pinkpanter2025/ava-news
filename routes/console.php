@@ -12,6 +12,9 @@ Artisan::command('inspire', function () {
 Schedule::command('ava:publish-scheduled')->everyMinute()->withoutOverlapping();
 
 // پشتیبان روزانه‌ی ۰۳:۰۰ (دیتابیس + رسانه‌ها). عمداً backup:clean زمان‌بندی نشده: حذف خودکار پشتیبان قدیمی با قانون حفظ داده نمی‌خواند.
+// قیمت: هر دقیقه منبع‌های سررسیده را وارد صف می‌کند (فاصله‌ی هر منبع از پنل؛ خاموش با ویژگی «دریافت خودکار قیمت»)
+Schedule::command('ava:fetch-prices')->everyMinute()->withoutOverlapping();
+
 // پاک‌سازی بازدیدهای خام قدیمی؛ ساعت ۰۳:۳۰ تا با پشتیبان ۰۳:۰۰ هم‌زمان نشود. فقط page_visits، نه آمار روزانه
 Schedule::command('ava:prune-page-visits')->dailyAt('03:30')->withoutOverlapping();
 

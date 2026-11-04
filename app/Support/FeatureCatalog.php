@@ -18,12 +18,15 @@ final class FeatureCatalog
 
     public const MEMBERS = 'members';
 
+    public const AUTOMATION = 'automation';
+
     /** @var array<string, string> عنوان فارسی گروه‌ها به ترتیب نمایش */
     public const GROUPS = [
         self::HEADER => 'هدر',
         self::HOME => 'صفحه اصلی',
         self::ARTICLE => 'صفحه خبر',
         self::MEMBERS => 'اعضا',
+        self::AUTOMATION => 'خودکارسازی',
         self::GENERAL => 'عمومی',
     ];
 
@@ -54,6 +57,11 @@ final class FeatureCatalog
 
         'member_registration' => [self::MEMBERS, 'ثبت‌نام اعضای تازه (خاموش بودن ورود، ثبت‌نام را هم می‌بندد)'],
         'member_login' => [self::MEMBERS, 'ورود اعضا، پروفایل، ذخیره‌ها و ذخیره‌ی خبر (ورود پنل مدیریت جداست)'],
+
+        'auto_prices' => [self::AUTOMATION, 'دریافت خودکار قیمت از منابع تعریف‌شده'],
+        'auto_rss' => [self::AUTOMATION, 'دریافت زمان‌بندی‌شده‌ی فیدهای RSS'],
+        'ai_pipeline' => [self::AUTOMATION, 'تبدیل خبر خام به پیش‌نویس با هوش مصنوعی (هرگز منتشر نمی‌کند)'],
+        'daily_digest' => [self::AUTOMATION, 'ارسال خلاصه‌ی روزانه‌ی خبرنامه'],
 
         'price_table_economy' => [self::GENERAL, 'جدول قیمت‌ها در صفحه‌ی اقتصاد'],
         'social_links' => [self::GENERAL, 'لینک شبکه‌های اجتماعی سایت'],

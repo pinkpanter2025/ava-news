@@ -5,6 +5,7 @@ namespace App\Services\Prices;
 use App\Enums\PriceRecordSource;
 use App\Models\PriceHistory;
 use App\Models\PriceItem;
+use App\Models\PriceSource;
 use App\Models\User;
 use App\Services\AdminActionException;
 use Illuminate\Support\Facades\DB;
@@ -66,6 +67,30 @@ class PriceService
             ->log('ثبت دستی قیمت');
 
         return $history;
+    }
+
+    /**
+     * ثبت قیمت دریافتی از منبع خودکار (source=source)؛ درصد تغییر مثل ثبت دستی نسبت به آخرین قیمت حساب می‌شود.
+     */
+    public function recordFromSource(PriceItem $item, float $value, PriceSource $source): PriceHistory
+    {
+        return DB::transaction(function () use ($item, $value, $source): PriceHistory {
+            PriceItem::query()->whereKey($item->getKey())->lockForUpdate()->first();
+            $previous = $this->latestPrice($item);
+
+            $history = new PriceHistory;
+            $history->price_item_id = $item->getKey();
+            $history->price = number_format($value, 2, '.', '');
+            $history->change_percent = $previous === null || $previous === 0.0
+                ? null
+                : number_format(round((($value - $previous) / $previous) * 100, 2), 2, '.', '');
+            $history->source = PriceRecordSource::Source;
+            $history->price_source_id = $source->getKey();
+            $history->recorded_at = now();
+            $history->save();
+
+            return $history;
+        });
     }
 
     /** آخرین قیمت ثبت‌شده‌ی یک قلم (null اگر هنوز قیمتی نیست) */

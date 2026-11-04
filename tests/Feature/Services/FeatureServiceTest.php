@@ -31,7 +31,7 @@ class FeatureServiceTest extends TestCase
         $this->assertTrue($this->service()->isEnabled('on_feature'));
         $this->assertFalse($this->service()->isEnabled('off_feature'));
         // دو کلید اعضا را migration می‌سازد
-        $this->assertSame(['member_registration' => true, 'member_login' => true, 'on_feature' => true, 'off_feature' => false], $this->service()->all());
+        $this->assertSame(['member_registration' => true, 'member_login' => true, 'auto_prices' => true, 'auto_rss' => true, 'ai_pipeline' => true, 'daily_digest' => true, 'on_feature' => true, 'off_feature' => false], $this->service()->all());
     }
 
     public function test_missing_key_is_disabled_and_logs_a_warning_only_once(): void
