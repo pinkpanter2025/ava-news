@@ -5,6 +5,7 @@ includes:
 parameters:
     paths:
         - app/
+        - ai-service/src/
         - bootstrap/app.php
         - config/
         - database/

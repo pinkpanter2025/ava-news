@@ -17,6 +17,22 @@ return [
         'manual_priority_minutes' => (int) env('PRICE_MANUAL_PRIORITY_MINUTES', 360),
     ],
 
+    'ai' => [
+        // سرویس هوش مصنوعی مستقل (ai-service/)؛ آدرس و کلید مشترک فقط از env. کلید ارائه‌دهنده‌ها فقط روی خود سرویس است.
+        'url' => env('AI_SERVICE_URL', ''),
+        'secret' => env('AI_SERVICE_SECRET', ''),
+        'timeout' => (int) env('AI_SERVICE_TIMEOUT', 10),
+        // ارائه‌دهنده‌ی پیش‌فرض تا مدیر در «تنظیمات هوش مصنوعی» انتخاب کند (توسعه: fake)
+        'default_provider' => env('AI_SERVICE_PROVIDER', 'fake'),
+        // مدل‌های قابل انتخاب در پنل برای هر ارائه‌دهنده (اولی پیش‌فرض است)
+        'models' => [
+            'fake' => ['fake-1'],
+            'deepseek' => ['deepseek-chat', 'deepseek-reasoner'],
+            'gemini' => ['gemini-2.5-flash', 'gemini-2.5-pro'],
+            'claude' => ['claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-opus-5-5'],
+        ],
+    ],
+
     'rss' => [
         // سقف آیتم خوانده‌شده از هر فید در هر دریافت
         'max_items' => (int) env('RSS_MAX_ITEMS', 50),

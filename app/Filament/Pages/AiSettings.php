@@ -5,10 +5,13 @@ namespace App\Filament\Pages;
 use App\Models\User;
 use App\Observers\AiProviderObserver;
 use App\Services\Ai\AiPrompts;
+use App\Services\Ai\Service\AiServiceClient;
+use App\Services\Ai\Service\AiServiceException;
 use App\Services\SettingService;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
@@ -17,6 +20,7 @@ use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\EmbeddedSchema;
 use Filament\Schemas\Components\Form;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Support\Components\Attributes\Unexposed;
@@ -34,6 +38,11 @@ class AiSettings extends Page
 {
     /** کلید تنظیم سقف هزینه‌ی روزانه (دلار) */
     public const BUDGET_KEY = 'ai_daily_budget_usd';
+
+    /** کلیدهای ارائه‌دهنده و مدل فعال سرویس هوش مصنوعی */
+    public const PROVIDER_KEY = 'ai_service_provider';
+
+    public const MODEL_KEY = 'ai_service_model';
 
     /** سقف مجاز برای سقف هزینه، جلوگیری از اشتباه تایپی */
     public const MAX_BUDGET = 1000;
@@ -66,7 +75,11 @@ class AiSettings extends Page
         $settings = app(SettingService::class);
         $prompts = app(AiPrompts::class);
 
+        $provider = self::activeProvider();
+
         $this->form->fill([
+            'provider' => $provider,
+            'model' => self::activeModel($provider),
             'budget' => $settings->get(self::BUDGET_KEY, 1),
             'prompt_rewrite' => $prompts->get(AiPrompts::REWRITE),
             'prompt_translate' => $prompts->get(AiPrompts::TRANSLATE),
@@ -78,6 +91,19 @@ class AiSettings extends Page
     {
         return $schema
             ->components([
+                Select::make('provider')
+                    ->label('ارائه‌دهنده')
+                    ->helperText('کلید هر ارائه‌دهنده فقط روی سرویس هوش مصنوعی (سرور جدا) است، نه در سایت. «آزمایشی» بدون هزینه و با متن ثابت است.')
+                    ->options(self::providerOptions())
+                    ->required()
+                    ->live()
+                    ->native(false)
+                    ->afterStateUpdated(fn (Set $set, ?string $state) => $set('model', self::models((string) $state)[0] ?? null)),
+                Select::make('model')
+                    ->label('مدل')
+                    ->options(fn (Get $get): array => array_combine(self::models((string) $get('provider')), self::models((string) $get('provider'))) ?: [])
+                    ->required()
+                    ->native(false),
                 TextInput::make('budget')
                     ->label('سقف هزینه‌ی روزانه (دلار)')
                     ->helperText('وقتی هزینه‌ی امروز به این سقف برسد، کارهای هوش مصنوعی متوقف می‌شوند (اجرای خط تولید در فاز ۵).')
@@ -90,6 +116,62 @@ class AiSettings extends Page
                 ...array_map(fn (string $type): Textarea => $this->promptField($type), AiPrompts::TYPES),
             ])
             ->statePath('data');
+    }
+
+    /** دکمه‌ی «تست اتصال» بالای صفحه: ping امضاشده به سرویس و وضعیت کلید ارائه‌دهنده‌ی انتخاب‌شده */
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('testConnection')
+                ->label('تست اتصال به سرویس')
+                ->icon(Heroicon::OutlinedSignal)
+                ->action(function (): void {
+                    abort_unless(self::canAccess(), 403);
+
+                    try {
+                        $ping = app(AiServiceClient::class)->ping();
+                    } catch (AiServiceException $exception) {
+                        Notification::make()->danger()->title('اتصال برقرار نشد')->body($exception->getMessage())->send();
+
+                        return;
+                    }
+
+                    $provider = self::activeProvider();
+
+                    if (($ping['providers'][$provider] ?? null) === true) {
+                        Notification::make()->success()->title('اتصال برقرار است')->body('ارائه‌دهنده‌ی «'.(self::providerOptions()[$provider] ?? $provider).'» روی سرویس آماده است.')->send();
+                    } else {
+                        Notification::make()->warning()->title('سرویس در دسترس است ولی ارائه‌دهنده آماده نیست')->body('کلید ارائه‌دهنده‌ی انتخاب‌شده روی سرویس تنظیم نشده یا مجاز نیست.')->send();
+                    }
+                }),
+        ];
+    }
+
+    /** @return array<string, string> */
+    public static function providerOptions(): array
+    {
+        return ['fake' => 'آزمایشی (fake)', 'deepseek' => 'DeepSeek', 'gemini' => 'Gemini', 'claude' => 'Claude'];
+    }
+
+    /** @return list<string> */
+    public static function models(string $provider): array
+    {
+        return array_values(array_map('strval', (array) config('automation.ai.models.'.$provider, [])));
+    }
+
+    public static function activeProvider(): string
+    {
+        $value = app(SettingService::class)->get(self::PROVIDER_KEY, config('automation.ai.default_provider', 'fake'));
+
+        return is_string($value) && array_key_exists($value, self::providerOptions()) ? $value : 'fake';
+    }
+
+    public static function activeModel(string $provider): string
+    {
+        $value = app(SettingService::class)->get(self::MODEL_KEY);
+        $models = self::models($provider);
+
+        return is_string($value) && in_array($value, $models, true) ? $value : ($models[0] ?? '');
     }
 
     public function content(Schema $schema): Schema
@@ -114,9 +196,14 @@ class AiSettings extends Page
     {
         abort_unless(self::canAccess(), 403);
 
-        /** @var array{budget: numeric-string|int|float, prompt_rewrite: string, prompt_translate: string, prompt_seo: string} $state */
+        /** @var array{provider: string, model: string, budget: numeric-string|int|float, prompt_rewrite: string, prompt_translate: string, prompt_seo: string} $state */
         $state = $this->form->getState();
         $settings = app(SettingService::class);
+
+        // فقط ارائه‌دهنده و مدل فهرست مجاز پذیرفته می‌شود
+        abort_unless(in_array($state['model'], self::models($state['provider']), true), 422);
+        $settings->set(self::PROVIDER_KEY, $state['provider']);
+        $settings->set(self::MODEL_KEY, $state['model']);
 
         $settings->set(self::BUDGET_KEY, round((float) $state['budget'], 2));
         foreach (AiPrompts::TYPES as $type) {

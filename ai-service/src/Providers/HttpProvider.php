@@ -1,0 +1,75 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AvaAi\Providers;
+
+use AvaAi\Config;
+
+/**
+ * پایه‌ی ارائه‌دهنده‌های HTTP: درخواست JSON با curl، تایم‌اوت و بدون نشت کلید در پیام خطا.
+ */
+abstract class HttpProvider implements Provider
+{
+    public function __construct(protected readonly Config $config) {}
+
+    /** نام متغیر env کلید API */
+    abstract protected function keyName(): string;
+
+    public function isConfigured(): bool
+    {
+        return $this->config->get($this->keyName()) !== '';
+    }
+
+    protected function key(): string
+    {
+        return $this->config->get($this->keyName());
+    }
+
+    /**
+     * @param  array<string, string>  $headers
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>
+     *
+     * @throws ProviderException
+     */
+    protected function postJson(string $url, array $headers, array $payload): array
+    {
+        if (! $this->isConfigured()) {
+            throw new ProviderException('کلید API این ارائه‌دهنده روی سرویس تنظیم نشده است.');
+        }
+
+        $curl = curl_init($url);
+        $lines = ['Content-Type: application/json', 'Accept: application/json'];
+        foreach ($headers as $name => $value) {
+            $lines[] = $name.': '.$value;
+        }
+
+        curl_setopt_array($curl, [
+            CURLOPT_POST => true,
+            CURLOPT_POSTFIELDS => json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+            CURLOPT_HTTPHEADER => $lines,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 10,
+            CURLOPT_TIMEOUT => $this->config->int('HTTP_TIMEOUT', 90),
+            CURLOPT_FOLLOWLOCATION => false,
+        ]);
+
+        $body = curl_exec($curl);
+        $status = (int) curl_getinfo($curl, CURLINFO_HTTP_CODE);
+        curl_close($curl);
+
+        if (! is_string($body)) {
+            throw new ProviderException('اتصال به ارائه‌دهنده ممکن نشد یا زمان پاسخ تمام شد.');
+        }
+
+        $decoded = json_decode($body, true);
+
+        if ($status < 200 || $status >= 300 || ! is_array($decoded)) {
+            // فقط کد وضعیت؛ بدنه‌ی خطا ممکن است جزئیات حساب را داشته باشد
+            throw new ProviderException('ارائه‌دهنده خطا برگرداند (کد '.$status.').');
+        }
+
+        return $decoded;
+    }
+}

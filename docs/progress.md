@@ -134,6 +134,11 @@
 - RssParser (RSS/Atom/RDF، رد DOCTYPE، فقط متن بدون تصویر و HTML)، RssDuplicateDetector (لینک، هش متن، شباهت تیتر؛ آستانه از «تنظیمات سایت ← محتوا»)، RssFeedFetcher (ذخیره در rss_items نه news؛ خطا ← لاگ و فید و داشبورد)، job یکتا، ava:fetch-rss هر ۵ دقیقه با withoutOverlapping و ویژگی auto_rss
 - seeder توسعه: DemoRssFeedsSeeder (ایسنا، مهر، خبرآنلاین با برچسب «[تست]») از DemoNewsSeeder صدا زده می‌شود و DemoCleanupSeeder پاکشان می‌کند
 
+### زیرقدم ۳ — سرویس هوش مصنوعی جدا (انجام شد)
+
+- ai-service/: PHP سبک بدون وابستگی (Config، Signer، Store روی SQLite، Processor، App با مسیرهای /v1)، ارائه‌دهنده‌های fake/deepseek/gemini/claude، worker، .env.example؛ امضای HMAC با nonce یک‌بارمصرف و زمان، محدودیت درخواست، pull
+- سایت: AiServiceClient (امضا، تایم‌اوت، خطای فارسی)، env: AI_SERVICE_URL/SECRET/PROVIDER؛ «تنظیمات هوش مصنوعی»: انتخاب ارائه‌دهنده و مدل با یک ذخیره + دکمه‌ی «تست اتصال به سرویس»؛ راهنما docs/ai-service.md
+
 ### باقی‌مانده (ترتیب)
 
 - بعد از اصلاحات: کل تست‌ها، ci:check و push
