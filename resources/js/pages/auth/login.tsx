@@ -1,4 +1,4 @@
-import { Form, Head, Link } from '@inertiajs/react';
+import { Form, Head, Link, usePage } from '@inertiajs/react';
 import {
     AuthCard,
     Field,
@@ -17,6 +17,7 @@ type Props = {
 
 /** ورود عضو سایت (ایمیل و رمز) */
 export default function Login({ status, canResetPassword }: Props) {
+    const { features } = usePage().props;
     return (
         <AuthCard
             title="ورود به حساب"
@@ -78,10 +79,12 @@ export default function Login({ status, canResetPassword }: Props) {
                                     رمز را فراموش کرده‌اید؟
                                 </Link>
                             ) : null}
-                            <span>
-                                حساب ندارید؟{' '}
-                                <Link href={register()}>ثبت‌نام</Link>
-                            </span>
+                            {features.member_registration === false ? null : (
+                                <span>
+                                    حساب ندارید؟{' '}
+                                    <Link href={register()}>ثبت‌نام</Link>
+                                </span>
+                            )}
                         </div>
                     </>
                 )}

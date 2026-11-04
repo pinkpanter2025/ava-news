@@ -46,7 +46,7 @@ class DatabaseSeederTest extends TestCase
 
         // اطمینان از اینکه اجرای اول واقعاً داده ساخته است
         $this->assertSame(5, $afterFirstRun['roles']);
-        $this->assertSame(23, $afterFirstRun['features']);
+        $this->assertSame(25, $afterFirstRun['features']);
         $this->assertSame(5, $afterFirstRun['price_items']);
         $this->assertSame(2, $afterFirstRun['pages']);
         $this->assertSame(2, $afterFirstRun['menus']);
@@ -84,7 +84,8 @@ class DatabaseSeederTest extends TestCase
         // کش قبل از seed با جدول خالی پر شده است (مثلاً درخواستی بین migrate و seed)
         $this->assertFalse(app(FeatureService::class)->isEnabled('comments'));
         $this->assertNull(app(SettingService::class)->get('slider_count'));
-        $this->assertSame([], Cache::get(FeatureService::CACHE_KEY));
+        // فقط دو ردیف migration اعضا هست؛ بقیه‌ی ویژگی‌ها را seeder می‌سازد
+        $this->assertSame(['member_registration' => true, 'member_login' => true], Cache::get(FeatureService::CACHE_KEY));
 
         // seeder با WithoutModelEvents اجرا می‌شود، پس رویدادهای مدل کش را پاک نمی‌کنند
         $this->seed();

@@ -199,29 +199,31 @@ export default function NewsShow({
                                     />
                                 </button>
                             ) : null}
-                            {/* ذخیره‌ی خبر: عضو با یک کلیک؛ مهمان به صفحه‌ی ورود می‌رود */}
-                            <button
-                                type="button"
-                                className={`s-tool ${bookmarked ? 's-bookmark--on' : ''}`}
-                                aria-pressed={bookmarked}
-                                onClick={() =>
-                                    auth.user
-                                        ? router.post(
-                                              `/news/${article.id}/bookmark`,
-                                              {},
-                                              { preserveScroll: true },
-                                          )
-                                        : router.visit('/login')
-                                }
-                            >
-                                <Bookmark
-                                    className="s-icon"
-                                    aria-hidden="true"
-                                />
-                                {bookmarked
-                                    ? t('article.saved')
-                                    : t('article.save')}
-                            </button>
+                            {/* ذخیره‌ی خبر: عضو با یک کلیک؛ مهمان به صفحه‌ی ورود می‌رود؛ با خاموش بودن ورود اعضا پنهان است */}
+                            {features.member_login === false ? null : (
+                                <button
+                                    type="button"
+                                    className={`s-tool ${bookmarked ? 's-bookmark--on' : ''}`}
+                                    aria-pressed={bookmarked}
+                                    onClick={() =>
+                                        auth.user
+                                            ? router.post(
+                                                  `/news/${article.id}/bookmark`,
+                                                  {},
+                                                  { preserveScroll: true },
+                                              )
+                                            : router.visit('/login')
+                                    }
+                                >
+                                    <Bookmark
+                                        className="s-icon"
+                                        aria-hidden="true"
+                                    />
+                                    {bookmarked
+                                        ? t('article.saved')
+                                        : t('article.save')}
+                                </button>
+                            )}
                             {features.short_link ? (
                                 <button
                                     type="button"

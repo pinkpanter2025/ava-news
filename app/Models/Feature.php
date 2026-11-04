@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Cache\SiteCache;
 use App\Services\FeatureService;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -16,8 +17,14 @@ class Feature extends Model
      */
     protected static function booted(): void
     {
-        static::saved(fn () => FeatureService::flush());
-        static::deleted(fn () => FeatureService::flush());
+        static::saved(function (Feature $feature): void {
+            FeatureService::flush();
+            app(SiteCache::class)->forgetForFeature($feature->key);
+        });
+        static::deleted(function (Feature $feature): void {
+            FeatureService::flush();
+            app(SiteCache::class)->forgetForFeature($feature->key);
+        });
     }
 
     /** تبدیل نوع ستون‌ها */

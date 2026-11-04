@@ -170,6 +170,17 @@ class SiteCache
         };
     }
 
+    /**
+     * پاک کردن کش مربوط به یک ویژگی سایت؛ فعلاً فقط دو کلید اعضا که خروجی صفحه‌ها (هدر، خبر) را عوض می‌کنند.
+     */
+    public function forgetForFeature(string $key): void
+    {
+        if (in_array($key, ['member_registration', 'member_login'], true)) {
+            $this->forgetMenus();
+            $this->forgetNews();
+        }
+    }
+
     private function versionKey(string $group): string
     {
         return self::PREFIX.'version:'.$group;

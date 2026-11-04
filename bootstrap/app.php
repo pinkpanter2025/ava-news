@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnforceMemberFeatures;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\HandleRedirectsAndNotFound;
@@ -27,6 +28,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(append: [
             // اول از همه، تا کاربر غیرفعال قبل از ساخت props اینرشیا خارج شود
             LogoutInactiveUser::class,
+            EnforceMemberFeatures::class,
             HandleAppearance::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,

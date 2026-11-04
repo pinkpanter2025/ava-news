@@ -33,6 +33,8 @@ class FeatureSeeder extends Seeder
         'social_links' => 'شبکه‌های اجتماعی',
         'ads' => 'تبلیغات',
         'last_updated' => 'زمان آخرین به‌روزرسانی',
+        'member_registration' => 'ثبت‌نام اعضا',
+        'member_login' => 'ورود اعضا',
     ];
 
     public function run(): void

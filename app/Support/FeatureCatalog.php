@@ -16,11 +16,14 @@ final class FeatureCatalog
 
     public const GENERAL = 'general';
 
+    public const MEMBERS = 'members';
+
     /** @var array<string, string> عنوان فارسی گروه‌ها به ترتیب نمایش */
     public const GROUPS = [
         self::HEADER => 'هدر',
         self::HOME => 'صفحه اصلی',
         self::ARTICLE => 'صفحه خبر',
+        self::MEMBERS => 'اعضا',
         self::GENERAL => 'عمومی',
     ];
 
@@ -48,6 +51,9 @@ final class FeatureCatalog
         'share_buttons' => [self::ARTICLE, 'دکمه‌های اشتراک‌گذاری در شبکه‌ها'],
         'related_news' => [self::ARTICLE, 'خبرهای مرتبط پایین خبر'],
         'comments' => [self::ARTICLE, 'بخش نظرات کاربران'],
+
+        'member_registration' => [self::MEMBERS, 'ثبت‌نام اعضای تازه (خاموش بودن ورود، ثبت‌نام را هم می‌بندد)'],
+        'member_login' => [self::MEMBERS, 'ورود اعضا، پروفایل، ذخیره‌ها و ذخیره‌ی خبر (ورود پنل مدیریت جداست)'],
 
         'price_table_economy' => [self::GENERAL, 'جدول قیمت‌ها در صفحه‌ی اقتصاد'],
         'social_links' => [self::GENERAL, 'لینک شبکه‌های اجتماعی سایت'],

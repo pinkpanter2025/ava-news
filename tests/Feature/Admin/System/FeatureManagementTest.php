@@ -48,7 +48,7 @@ class FeatureManagementTest extends TestCase
 
         $groups = Livewire::test(FeatureManagement::class)->instance()->groups();
 
-        $this->assertSame(['header', 'home', 'article', 'general'], array_keys($groups));
+        $this->assertSame(['header', 'home', 'article', 'members', 'general'], array_keys($groups));
         $this->assertSame(Feature::query()->count(), collect($groups)->flatten(1)->count());
         foreach (collect($groups)->flatten(1) as $row) {
             $this->assertNotSame('', $row['description'], $row['key']);

@@ -96,7 +96,7 @@ export function SiteHeader() {
                 ) : null}
 
                 {/* عضو: پروفایل؛ مهمان: ورود (مسیرهای عضو فقط فارسی‌اند) */}
-                {auth.user ? (
+                {features.member_login === false ? null : auth.user ? (
                     <Link
                         href="/profile"
                         className="s-iconbtn"
