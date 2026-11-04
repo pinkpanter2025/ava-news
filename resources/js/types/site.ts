@@ -101,14 +101,23 @@ export type CategoryBlock = {
     items: NewsCard[];
 };
 
-/** تبلیغ تصویری یک جایگاه */
-export type AdBanner = {
-    title: string;
-    image: string;
-    url: string | null;
-    width: number;
-    height: number;
-};
+/** تبلیغ یک جایگاه: تصویری، یا کدی که فقط داخل iframe امن (srcdoc) نمایش داده می‌شود */
+export type AdBanner =
+    | {
+          type: 'image';
+          title: string;
+          image: string;
+          url: string | null;
+          width: number;
+          height: number;
+      }
+    | {
+          type: 'code';
+          title: string;
+          srcdoc: string;
+          width: number;
+          height: number;
+      };
 
 /** داده‌ی صفحه اصلی (app/Services/Site/HomePageData.php) */
 export type HomePageProps = {

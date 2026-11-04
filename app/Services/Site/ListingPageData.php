@@ -16,7 +16,6 @@ use Carbon\Carbon as MutableCarbon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Storage;
 use Morilog\Jalali\Jalalian;
 
 /**
@@ -39,6 +38,7 @@ class ListingPageData
         private readonly FeatureService $features,
         private readonly NewsCardPresenter $presenter,
         private readonly SiteShell $shell,
+        private readonly AdPayload $ads,
     ) {}
 
     /** @return list<int> */
@@ -350,22 +350,17 @@ class ListingPageData
     }
 
     /**
-     * تبلیغ تصویری یک جایگاه.
+     * تبلیغ (تصویری یا کدی) یک جایگاه.
      *
-     * @return array{title: string, image: string, url: string|null, width: int, height: int}|null
+     * @return array{type: string, title: string, width: int, height: int, image?: string, url?: string|null, srcdoc?: string}|null
      */
     private function ad(string $key): ?array
     {
-        /** @var array{title: string, image: string, url: string|null, width: int, height: int}|false $ad */
+        /** @var array{type: string, title: string, width: int, height: int, image?: string, url?: string|null, srcdoc?: string}|false $ad */
         $ad = $this->cache->remember(SiteCache::GROUP_ADS, 'slot:'.$key, 60, function () use ($key): array|false {
             $slot = AdSlot::query()->live()->where('key', $key)->first();
-            if ($slot === null || $slot->type->value !== 'image' || ! $slot->image) {
-                return false;
-            }
 
-            [$width, $height] = array_map('intval', explode('x', (string) $slot->size)) + [0, 0];
-
-            return ['title' => $slot->title, 'image' => Storage::disk('public')->url($slot->image), 'url' => $slot->url, 'width' => $width, 'height' => $height];
+            return $slot === null ? false : ($this->ads->fromSlot($slot) ?? false);
         });
 
         return $ad === false ? null : $ad;

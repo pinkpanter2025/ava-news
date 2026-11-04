@@ -18,7 +18,6 @@ use App\Services\FeatureService;
 use App\Support\PersianFormat;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Storage;
 
 /**
  * داده‌ی صفحه‌ی تکی خبر.
@@ -42,6 +41,7 @@ class ArticlePageData
         private readonly SiteCache $cache,
         private readonly FeatureService $features,
         private readonly NewsCardPresenter $presenter,
+        private readonly AdPayload $ads,
     ) {}
 
     /**
@@ -292,22 +292,17 @@ class ArticlePageData
     }
 
     /**
-     * تبلیغ تصویری ستون کناری خبر.
+     * تبلیغ (تصویری یا کدی) ستون کناری خبر.
      *
-     * @return array{title: string, image: string, url: string|null, width: int, height: int}|null
+     * @return array{type: string, title: string, width: int, height: int, image?: string, url?: string|null, srcdoc?: string}|null
      */
     private function sidebarAd(): ?array
     {
-        /** @var array{title: string, image: string, url: string|null, width: int, height: int}|false $ad */
+        /** @var array{type: string, title: string, width: int, height: int, image?: string, url?: string|null, srcdoc?: string}|false $ad */
         $ad = $this->cache->remember(SiteCache::GROUP_ADS, 'article-sidebar', 60, function (): array|false {
             $slot = AdSlot::query()->live()->where('key', 'article_sidebar')->first();
-            if ($slot === null || $slot->type->value !== 'image' || ! $slot->image) {
-                return false;
-            }
 
-            [$width, $height] = array_map('intval', explode('x', (string) $slot->size)) + [0, 0];
-
-            return ['title' => $slot->title, 'image' => Storage::disk('public')->url($slot->image), 'url' => $slot->url, 'width' => $width, 'height' => $height];
+            return $slot === null ? false : ($this->ads->fromSlot($slot) ?? false);
         });
 
         return $ad === false ? null : $ad;

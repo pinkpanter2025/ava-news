@@ -11,7 +11,6 @@ use App\Services\Cache\SiteCache;
 use App\Services\FeatureService;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Storage;
 
 /**
  * داده‌ی صفحه اصلی: اسلایدر، پربازدیدترین/داغ‌ترین، آخرین اخبار، گزیده، بلوک دسته‌ها، چندرسانه‌ای و تبلیغ‌ها.
@@ -51,6 +50,7 @@ class HomePageData
         private readonly SiteCache $cache,
         private readonly FeatureService $features,
         private readonly NewsCardPresenter $presenter,
+        private readonly AdPayload $adPayload,
     ) {}
 
     /**
@@ -213,29 +213,21 @@ class HomePageData
     }
 
     /**
-     * تبلیغ‌های تصویری فعال هر جایگاه (تبلیغ کدی در زیرقدم ۹ با iframe امن اضافه می‌شود).
+     * تبلیغ‌های فعال هر جایگاه (تصویری یا کدی داخل iframe امن).
      *
-     * @return array<string, array{title: string, image: string, url: string|null, width: int, height: int}>
+     * @return array<string, array{type: string, title: string, width: int, height: int, image?: string, url?: string|null, srcdoc?: string}>
      */
     private function ads(): array
     {
-        /** @var array<string, array{title: string, image: string, url: string|null, width: int, height: int}> */
+        /** @var array<string, array{type: string, title: string, width: int, height: int, image?: string, url?: string|null, srcdoc?: string}> */
         return $this->cache->remember(SiteCache::GROUP_ADS, 'home', 60, function (): array {
             $ads = [];
 
             foreach (AdSlot::query()->live()->whereIn('key', self::AD_KEYS)->get() as $slot) {
-                if ($slot->type->value !== 'image' || $slot->image === null || $slot->image === '') {
-                    continue;
+                $payload = $this->adPayload->fromSlot($slot);
+                if ($payload !== null) {
+                    $ads[$slot->key] = $payload;
                 }
-
-                [$width, $height] = array_map('intval', explode('x', (string) $slot->size)) + [0, 0];
-                $ads[$slot->key] = [
-                    'title' => $slot->title,
-                    'image' => Storage::disk('public')->url($slot->image),
-                    'url' => $slot->url,
-                    'width' => $width,
-                    'height' => $height,
-                ];
             }
 
             return $ads;

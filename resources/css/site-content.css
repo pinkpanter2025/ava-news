@@ -414,6 +414,12 @@
     border-radius: var(--r-md);
 }
 
+.s-ad__frame {
+    display: block;
+    max-width: 100%;
+    border: 0;
+}
+
 .s-ad--desktop {
     display: none;
 }

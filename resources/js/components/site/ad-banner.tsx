@@ -1,7 +1,7 @@
 import { useTranslation } from '@/hooks/use-translation';
 import type { AdBanner as AdBannerData } from '@/types';
 
-/** تبلیغ تصویری یک جایگاه؛ لینک تبلیغ در تب جدید و بدون ارسال referrer باز می‌شود */
+/** تبلیغ یک جایگاه (تصویری یا کدی)؛ لینک تبلیغ تصویری در تب جدید و بدون ارسال referrer باز می‌شود */
 export function AdBanner({
     ad,
     className = '',
@@ -13,6 +13,26 @@ export function AdBanner({
 
     if (!ad) {
         return null;
+    }
+
+    // تبلیغ کدی هرگز مستقیم در صفحه تزریق نمی‌شود: iframe با sandbox و بدون مجوز هم‌مبدأ،
+    // پس کد تبلیغ به کوکی، حافظه و DOM سایت دسترسی ندارد
+    if (ad.type === 'code') {
+        return (
+            <aside className={`s-ad ${className}`} aria-label={t('ad.label')}>
+                <span className="s-ad__label">{t('ad.label')}</span>
+                <iframe
+                    title={ad.title}
+                    srcDoc={ad.srcdoc}
+                    sandbox="allow-scripts allow-popups"
+                    referrerPolicy="no-referrer"
+                    loading="lazy"
+                    width={ad.width || undefined}
+                    height={ad.height || undefined}
+                    className="s-ad__frame"
+                />
+            </aside>
+        );
     }
 
     const image = (
