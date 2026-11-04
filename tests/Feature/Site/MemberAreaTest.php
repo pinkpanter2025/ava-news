@@ -117,4 +117,31 @@ class MemberAreaTest extends TestCase
         $this->actingAs($other)->get($news->publicPath())->assertInertia(fn (Assert $page) => $page->where('bookmarked', false));
         $this->actingAs($other)->get('/saved')->assertInertia(fn (Assert $page) => $page->has('items', 0));
     }
+
+    public function test_unverified_member_can_save_news_when_email_is_disabled(): void
+    {
+        config(['mail.enabled' => false]);
+        $news = $this->published();
+        $member = User::factory()->unverified()->create();
+
+        $this->actingAs($member)->post("/news/{$news->id}/bookmark")->assertRedirect();
+        $this->assertDatabaseHas('bookmarks', ['user_id' => $member->id, 'news_id' => $news->id]);
+        $this->actingAs($member)->get('/saved')->assertOk();
+    }
+
+    public function test_unverified_member_must_verify_email_when_email_is_enabled(): void
+    {
+        config(['mail.enabled' => true]);
+        $news = $this->published();
+        $member = User::factory()->unverified()->create();
+
+        $this->actingAs($member)->post("/news/{$news->id}/bookmark")->assertRedirect(route('verification.notice'));
+        $this->actingAs($member)->get('/saved')->assertRedirect(route('verification.notice'));
+        $this->assertDatabaseMissing('bookmarks', ['user_id' => $member->id]);
+
+        // عضو تأییدشده مشکلی ندارد
+        $verified = User::factory()->create();
+        $this->actingAs($verified)->post("/news/{$news->id}/bookmark")->assertRedirect();
+        $this->assertDatabaseHas('bookmarks', ['user_id' => $verified->id]);
+    }
 }

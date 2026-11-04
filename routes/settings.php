@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Site\BookmarkController;
+use App\Http\Middleware\EnsureEmailVerifiedWhenEnabled;
 use Illuminate\Support\Facades\Route;
 
 // بخش عضو: پروفایل، رمز، تصویر و ذخیره‌های من (فقط کاربر واردشده)
@@ -12,8 +13,8 @@ Route::middleware(['auth'])->group(function () {
     Route::put('profile/password', [ProfileController::class, 'password'])->middleware('throttle:6,1')->name('user-password.update');
 });
 
-// ذخیره‌ها فقط برای عضو با ایمیل تأییدشده (با ایمیل خاموش همه تأییدشده‌اند)
-Route::middleware(['auth', 'verified'])->group(function () {
+// ذخیره‌ها: با EMAIL_ENABLED=true فقط عضو با ایمیل تأییدشده؛ با false بدون نیاز به تأیید
+Route::middleware(['auth', EnsureEmailVerifiedWhenEnabled::class])->group(function () {
     Route::get('saved', [BookmarkController::class, 'index'])->name('saved');
     Route::post('news/{id}/bookmark', [BookmarkController::class, 'toggle'])->whereNumber('id')->middleware('throttle:60,1')->name('news.bookmark');
 });
