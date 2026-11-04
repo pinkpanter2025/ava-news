@@ -5,9 +5,11 @@ namespace App\Services\Site;
 use App\Models\Category;
 use App\Models\Media;
 use App\Models\News;
+use App\Models\PageVisit;
 use App\Support\PersianFormat;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Collection;
 
@@ -66,6 +68,31 @@ class NewsCardPresenter
             ->where('published_at', '>=', $since)
             ->when($excludeIds !== [], fn (Builder $query) => $query->whereNotIn('id', $excludeIds))
             ->orderByDesc('views_count')->orderByDesc('published_at')
+            ->limit($limit)
+            ->get();
+    }
+
+    /**
+     * پربازدیدترین خبرها بر اساس بازدیدهای ثبت‌شده در بازه (از page_visits)، نه شمارنده‌ی کل views_count.
+     *
+     * چرا: شمارنده‌ی کل با بازه‌ی انتشار فیلتر می‌شد و بازه‌ی کوتاه‌تر همیشه زیرمجموعه‌ی بازه‌ی بلندتر بود،
+     * پس دو فهرست یکسان درمی‌آمدند. اینجا خود بازدیدهای همان بازه شمرده می‌شوند.
+     *
+     * @param  list<int>  $visibleCategoryIds
+     * @param  list<int>  $excludeIds
+     * @return EloquentCollection<int, News>
+     */
+    public function topByVisits(array $visibleCategoryIds, string $locale, DateTimeInterface $since, int $limit, array $excludeIds = []): EloquentCollection
+    {
+        $visits = fn () => PageVisit::query()
+            ->where('visitable_type', News::class)
+            ->where('visited_at', '>=', $since);
+
+        return $this->baseQuery($visibleCategoryIds, $locale)
+            ->addSelect(['recent_visits' => $visits()->selectRaw('count(*)')->whereColumn('visitable_id', 'news.id')])
+            ->whereIn('id', $visits()->select('visitable_id')->distinct())
+            ->when($excludeIds !== [], fn (Builder $query) => $query->whereNotIn('id', $excludeIds))
+            ->orderByDesc('recent_visits')->orderByDesc('published_at')
             ->limit($limit)
             ->get();
     }

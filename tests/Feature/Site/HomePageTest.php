@@ -5,7 +5,9 @@ namespace Tests\Feature\Site;
 use App\Enums\NewsStatus;
 use App\Models\Feature;
 use App\Models\News;
+use App\Models\PageVisit;
 use App\Models\User;
+use Carbon\CarbonInterface;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
@@ -88,21 +90,48 @@ class HomePageTest extends TestCase
         $this->get('/')->assertInertia(fn (Assert $page) => $page->has('slider', 0));
     }
 
-    public function test_most_viewed_and_hottest_follow_features_and_views(): void
+    /** ثبت چند بازدید خام برای یک خبر در زمان مشخص */
+    private function visits(News $news, int $count, CarbonInterface $at): void
+    {
+        for ($i = 0; $i < $count; $i++) {
+            PageVisit::create([
+                'visitable_type' => News::class,
+                'visitable_id' => $news->id,
+                'path' => '/news/'.$news->id,
+                'visitor_hash' => 'h'.$news->id.'-'.$i.'-'.$at->timestamp,
+                'visited_at' => $at,
+            ]);
+        }
+    }
+
+    public function test_hottest_uses_24h_visits_and_most_viewed_uses_7_days_without_duplicates_and_follow_features(): void
     {
         $category = $this->makeCategory('آمار');
-        $low = $this->published(['category_id' => $category->id, 'views_count' => 5]);
-        $high = $this->published(['category_id' => $category->id, 'views_count' => 500]);
-        // قدیمی‌تر از ۴۸ ساعت: در «داغ‌ترین» نمی‌آید ولی در «پربازدیدترین» (۷ روز) می‌آید
-        $old = $this->published(['category_id' => $category->id, 'views_count' => 900, 'published_at' => now()->subDays(3)]);
+        $todayStar = $this->published(['category_id' => $category->id]);
+        $todaySmall = $this->published(['category_id' => $category->id]);
+        $weekStar = $this->published(['category_id' => $category->id]);
+        $weekSmall = $this->published(['category_id' => $category->id]);
+        $ancient = $this->published(['category_id' => $category->id]);
+        // شمارنده‌ی کل عمداً وارونه است تا ثابت شود فهرست‌ها از روی بازدیدهای همان بازه ساخته می‌شوند
+        $weekStar->forceFill(['views_count' => 1])->save();
+        $todayStar->forceFill(['views_count' => 9999])->save();
+
+        $this->visits($todayStar, 6, now()->subHours(2));
+        $this->visits($todaySmall, 3, now()->subHours(5));
+        // خبر داغ امروز در ۷ روز بازدید بیشتری هم دارد؛ ولی فقط در «داغ‌ترین» می‌آید
+        $this->visits($todayStar, 20, now()->subDays(3));
+        $this->visits($weekStar, 10, now()->subDays(2));
+        $this->visits($weekSmall, 4, now()->subDays(4));
+        $this->visits($ancient, 50, now()->subDays(10));
         Cache::flush();
 
         $this->get('/')->assertInertia(fn (Assert $page) => $page
-            ->where('most_viewed.0.id', $old->id)
-            ->where('most_viewed.1.id', $high->id)
-            ->where('hottest.0.id', $high->id)
-            ->where('hottest.1.id', $low->id)
-            ->has('hottest', 2));
+            ->has('hottest', 2)
+            ->where('hottest.0.id', $todayStar->id)
+            ->where('hottest.1.id', $todaySmall->id)
+            ->has('most_viewed', 2)
+            ->where('most_viewed.0.id', $weekStar->id)
+            ->where('most_viewed.1.id', $weekSmall->id));
 
         $this->toggleFeature('most_viewed', false);
         $this->toggleFeature('hottest_news', false);

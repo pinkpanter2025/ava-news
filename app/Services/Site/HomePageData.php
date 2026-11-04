@@ -9,6 +9,7 @@ use App\Models\News;
 use App\Models\SliderItem;
 use App\Services\Cache\SiteCache;
 use App\Services\FeatureService;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 
@@ -34,10 +35,10 @@ class HomePageData
 
     private const MULTIMEDIA_LIMIT = 4;
 
-    /** «داغ‌ترین»: پربازدیدترین خبرهای این چند ساعت اخیر منتشرشده */
-    private const HOT_WINDOW_HOURS = 48;
+    /** «داغ‌ترین»: خبرهایی که در این چند ساعت اخیر بیشترین بازدید را داشته‌اند */
+    private const HOT_WINDOW_HOURS = 24;
 
-    /** «پربازدیدترین»: پربازدیدترین خبرهای این چند روز اخیر */
+    /** «پربازدیدترین»: خبرهایی که در این چند روز اخیر بیشترین بازدید را داشته‌اند */
     private const MOST_VIEWED_WINDOW_DAYS = 7;
 
     /** «گزیده»: پربازدیدترین خبرهای این چند روز که جای دیگر صفحه نیامده‌اند */
@@ -86,10 +87,18 @@ class HomePageData
 
         $shownIds = array_merge(array_column($slider, 'id'), $latest->modelKeys());
 
+        // «داغ‌ترین» اول ساخته می‌شود و خبرهایش از «پربازدیدترین» کنار می‌روند تا یک خبر در هر دو فهرست تکرار نشود
+        $hottest = $this->features->isEnabled('hottest_news')
+            ? $this->presenter->topByVisits($visibleIds, $locale, now()->subHours(self::HOT_WINDOW_HOURS), self::SIDE_LIST_LIMIT)
+            : new EloquentCollection;
+        $mostViewed = $this->features->isEnabled('most_viewed')
+            ? $this->presenter->topByVisits($visibleIds, $locale, now()->subDays(self::MOST_VIEWED_WINDOW_DAYS), self::SIDE_LIST_LIMIT, array_values($hottest->pluck('id')->all()))
+            : new EloquentCollection;
+
         return [
             'slider' => $slider,
-            'most_viewed' => $this->features->isEnabled('most_viewed') ? $this->cards($this->presenter->topViewed($visibleIds, $locale, now()->subDays(self::MOST_VIEWED_WINDOW_DAYS), self::SIDE_LIST_LIMIT), $locale) : [],
-            'hottest' => $this->features->isEnabled('hottest_news') ? $this->cards($this->presenter->topViewed($visibleIds, $locale, now()->subHours(self::HOT_WINDOW_HOURS), self::SIDE_LIST_LIMIT), $locale) : [],
+            'most_viewed' => $this->cards($mostViewed, $locale),
+            'hottest' => $this->cards($hottest, $locale),
             'latest' => $this->cards($latest, $locale),
             'selected' => $this->selected($visibleIds, $locale, $shownIds),
             'category_blocks' => $this->categoryBlocks($visible, $locale),
