@@ -12,6 +12,8 @@ class HomeController extends Controller
 {
     public function __invoke(HomePageData $home): Response
     {
-        return Inertia::render('site/home', $home->forLocale(app()->getLocale() === 'en' ? 'en' : 'fa'));
+        return Inertia::render('site/home', $home->forLocale(app()->getLocale() === 'en' ? 'en' : 'fa') + [
+            'alternates' => ['fa' => url('/'), 'en' => url('/en')],
+        ]);
     }
 }

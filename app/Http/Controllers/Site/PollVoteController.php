@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Poll;
 use App\Models\PollOption;
 use App\Models\PollVote;
+use App\Support\SiteText;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -29,7 +30,7 @@ class PollVoteController extends Controller
         $option = PollOption::query()->where('poll_id', $model->id)->find((int) $data['option']);
 
         if ($option === null) {
-            throw ValidationException::withMessages(['option' => 'گزینه‌ی انتخاب‌شده معتبر نیست.']);
+            throw ValidationException::withMessages(['option' => SiteText::pick('گزینه‌ی انتخاب‌شده معتبر نیست.', 'The selected option is not valid.')]);
         }
 
         $user = $request->user();
@@ -47,7 +48,7 @@ class PollVoteController extends Controller
                 $option->increment('votes_count');
             });
         } catch (UniqueConstraintViolationException) {
-            throw ValidationException::withMessages(['option' => 'شما قبلاً در این نظرسنجی رأی داده‌اید.']);
+            throw ValidationException::withMessages(['option' => SiteText::pick('شما قبلاً در این نظرسنجی رأی داده‌اید.', 'You have already voted in this poll.')]);
         }
 
         return back();

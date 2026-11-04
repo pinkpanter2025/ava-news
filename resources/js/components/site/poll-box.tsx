@@ -1,18 +1,21 @@
 import { useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 import { useTranslation } from '@/hooks/use-translation';
+import { localePrefix } from '@/lib/site';
 import type { ArticlePoll } from '@/types';
 
 /** نظرسنجی خبر: قبل از رأی فقط گزینه‌ها؛ بعد از رأی (یا پایان نظرسنجی) نتیجه‌ی درصدی */
 export function PollBox({ poll }: { poll: ArticlePoll }) {
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
     const form = useForm<{ option: number | null }>({ option: null });
     const showResults = poll.voted || poll.closed;
 
     const submit = (event: FormEvent) => {
         event.preventDefault();
         if (form.data.option !== null) {
-            form.post(`/polls/${poll.id}/vote`, { preserveScroll: true });
+            form.post(`${localePrefix(locale)}/polls/${poll.id}/vote`, {
+                preserveScroll: true,
+            });
         }
     };
 
@@ -30,7 +33,10 @@ export function PollBox({ poll }: { poll: ArticlePoll }) {
                             <li key={option.id}>
                                 <div className="s-poll__row">
                                     <span>{option.title}</span>
-                                    <strong>{option.percent ?? 0}٪</strong>
+                                    <strong>
+                                        {option.percent ?? 0}
+                                        {locale === 'en' ? '%' : '٪'}
+                                    </strong>
                                 </div>
                                 <div className="s-poll__bar" aria-hidden="true">
                                     <div

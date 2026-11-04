@@ -2,7 +2,7 @@ import { Head, useForm, usePage } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 import { CaptchaField } from '@/components/site/captcha-field';
 import { useTranslation } from '@/hooks/use-translation';
-import { pickText } from '@/lib/site';
+import { localePrefix, pickText } from '@/lib/site';
 
 /** تماس با ما: فرم با کپچا و اطلاعات تماس سایت (از تنظیمات) */
 export default function Contact({ captcha }: { captcha: boolean }) {
@@ -20,7 +20,7 @@ export default function Contact({ captcha }: { captcha: boolean }) {
 
     const submit = (event: FormEvent) => {
         event.preventDefault();
-        form.post('/contact', {
+        form.post(`${localePrefix(locale)}/contact`, {
             preserveScroll: true,
             onSuccess: () => form.reset(),
             // کد امنیتی یک‌بارمصرف است؛ بعد از هر تلاش باید خالی شود

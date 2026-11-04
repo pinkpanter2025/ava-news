@@ -7,7 +7,9 @@ import { localePrefix, pickText } from '@/lib/site';
 export function NewsletterBox() {
     const { t, locale } = useTranslation();
     const { settings } = usePage().props;
-    const name = pickText(settings.site_name, locale) || 'آوا نیوز';
+    const name =
+        pickText(settings.site_name, locale) ||
+        (locale === 'en' ? 'Ava News' : 'آوا نیوز');
     const form = useForm({ email: '', website: '' });
 
     const submit = (event: FormEvent) => {

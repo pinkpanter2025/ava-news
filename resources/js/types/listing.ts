@@ -31,6 +31,7 @@ export type ListingPageProps = {
     ad: AdBanner | null;
     query?: string;
     archive?: {
+        calendar: 'jalali' | 'gregorian';
         year: number;
         month: number;
         day: number;

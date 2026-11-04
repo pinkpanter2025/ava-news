@@ -26,7 +26,9 @@ function LogoName({ name }: { name: string }) {
 export function SiteLogo({ onDark = false }: { onDark?: boolean }) {
     const { t, locale } = useTranslation();
     const { settings } = usePage().props;
-    const name = pickText(settings.site_name, locale) || 'آوا نیوز';
+    const name =
+        pickText(settings.site_name, locale) ||
+        (locale === 'en' ? 'Ava News' : 'آوا نیوز');
     const light = onDark ? '' : (settings.logo_light ?? '');
     const dark = settings.logo_dark ?? '';
     const href = localePrefix(locale) || '/';

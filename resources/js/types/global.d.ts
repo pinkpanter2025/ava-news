@@ -16,6 +16,8 @@ declare module '@inertiajs/core' {
             features: Features;
             settings: PublicSettings;
             site: SiteShell;
+            /** آدرس نسخه‌ی فارسی و انگلیسی همین صفحه برای hreflang؛ en خالی یعنی نسخه‌ی انگلیسی ندارد */
+            alternates?: { fa: string; en: string | null };
             [key: string]: unknown;
         };
     }

@@ -28,7 +28,9 @@ export default function Home({
     const { t, locale } = useTranslation();
     const { settings, features } = usePage().props;
     const prefix = localePrefix(locale);
-    const siteName = pickText(settings.site_name, locale) || 'آوا نیوز';
+    const siteName =
+        pickText(settings.site_name, locale) ||
+        (locale === 'en' ? 'Ava News' : 'آوا نیوز');
     const tagline = pickText(settings.site_tagline, locale);
     const hasTop =
         slider.length > 0 || most_viewed.length > 0 || hottest.length > 0;

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Site;
 use App\Http\Controllers\Controller;
 use App\Models\NewsletterSubscriber;
 use App\Services\Newsletter\PublicSubscription;
+use App\Support\SiteText;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -40,6 +41,6 @@ class NewsletterController extends Controller
     {
         $subscription->confirm($subscriber);
 
-        return Inertia::render('site/message', ['title' => 'عضویت تأیید شد', 'text' => 'عضویت شما در خبرنامه تأیید شد. سپاسگزاریم.']);
+        return Inertia::render('site/message', ['title' => SiteText::pick('عضویت تأیید شد', 'Subscription confirmed'), 'text' => SiteText::pick('عضویت شما در خبرنامه تأیید شد. سپاسگزاریم.', 'Your newsletter subscription is confirmed. Thank you.')]);
     }
 }

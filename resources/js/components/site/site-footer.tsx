@@ -8,7 +8,9 @@ import { pickText } from '@/lib/site';
 export function SiteFooter() {
     const { t, locale } = useTranslation();
     const { site, features, settings } = usePage().props;
-    const siteName = pickText(settings.site_name, locale) || 'آوا نیوز';
+    const siteName =
+        pickText(settings.site_name, locale) ||
+        (locale === 'en' ? 'Ava News' : 'آوا نیوز');
     const intro = pickText(settings.short_intro, locale);
     const footerText =
         pickText(settings.footer_text, locale) ||

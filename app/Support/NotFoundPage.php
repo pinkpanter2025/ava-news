@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\SetSiteLocale;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Inertia\Inertia;
@@ -31,6 +32,8 @@ final class NotFoundPage
             return Inertia::location($request->fullUrl());
         }
 
+        // ۴۰۴ هم زبان مسیرش را می‌گیرد (/en/... انگلیسی)
+        app()->setLocale(SetSiteLocale::localeForRequest($request));
         Inertia::share(app(HandleInertiaRequests::class)->share($request));
 
         /** @var Response $response */

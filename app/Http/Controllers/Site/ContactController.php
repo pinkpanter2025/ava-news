@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\ContactMessage;
 use App\Services\Captcha\CaptchaService;
 use App\Services\Content\ContentSanitizer;
+use App\Support\SiteText;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -32,7 +33,7 @@ class ContactController extends Controller
         ]);
 
         if ($captcha->isEnabled() && ! $captcha->verify($data['captcha'] ?? null, CaptchaService::SCOPE_CONTACT)) {
-            throw ValidationException::withMessages(['captcha' => 'کد امنیتی درست نیست.']);
+            throw ValidationException::withMessages(['captcha' => SiteText::pick('کد امنیتی درست نیست.', 'The security code is incorrect.')]);
         }
 
         $message = new ContactMessage;

@@ -41,7 +41,9 @@ export default function NewsShow({
     const [, copy] = useClipboard();
     const [copied, setCopied] = useState(false);
     const fontSize = FONT_SIZES[fontIndex];
-    const siteName = pickText(settings.site_name, locale) || 'آوا نیوز';
+    const siteName =
+        pickText(settings.site_name, locale) ||
+        (locale === 'en' ? 'Ava News' : 'آوا نیوز');
 
     const copyShortLink = async () => {
         setCopied(await copy(article.short_url));

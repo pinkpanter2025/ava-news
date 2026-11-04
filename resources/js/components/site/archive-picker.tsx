@@ -5,7 +5,7 @@ import { useTranslation } from '@/hooks/use-translation';
 import { localePrefix } from '@/lib/site';
 import type { ListingPageProps } from '@/types';
 
-/** انتخاب روز شمسی برای آرشیو (سال، ماه، روز) */
+/** انتخاب روز برای آرشیو (سال، ماه، روز)؛ شمسی در نسخه‌ی فارسی و میلادی در انگلیسی */
 export function ArchivePicker({
     archive,
 }: {
@@ -23,8 +23,13 @@ export function ArchivePicker({
         { length: 6 },
         (_, index) => archive.current_year - index,
     );
-    // ماه‌های ۶ ماه اول ۳۱ روز و بقیه ۳۰ روز دارند (اسفند حداکثر ۳۰ برای سال کبیسه)
-    const daysInMonth = month <= 6 ? 31 : 30;
+    // شمسی: ۶ ماه اول ۳۱ روز و بقیه ۳۰ روز (اسفند حداکثر ۳۰ برای سال کبیسه)؛ میلادی: طول واقعی ماه
+    const daysInMonth =
+        archive.calendar === 'gregorian'
+            ? new Date(year, month, 0).getDate()
+            : month <= 6
+              ? 31
+              : 30;
 
     const submit = (event: FormEvent) => {
         event.preventDefault();

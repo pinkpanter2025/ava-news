@@ -7,6 +7,7 @@ use App\Models\Comment;
 use App\Models\News;
 use App\Services\Captcha\CaptchaService;
 use App\Services\Site\ArticlePageData;
+use App\Support\SiteText;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -35,7 +36,7 @@ class CommentController extends Controller
         ]);
 
         if ($guest && $captcha->isEnabled() && ! $captcha->verify($data['captcha'] ?? null, CaptchaService::SCOPE_COMMENT)) {
-            throw ValidationException::withMessages(['captcha' => 'کد امنیتی درست نیست.']);
+            throw ValidationException::withMessages(['captcha' => SiteText::pick('کد امنیتی درست نیست.', 'The security code is incorrect.')]);
         }
 
         $this->saveComment($news, $request, $data);

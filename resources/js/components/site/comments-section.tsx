@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { CaptchaField } from '@/components/site/captcha-field';
 import { SectionHeading } from '@/components/site/section-heading';
 import { useTranslation } from '@/hooks/use-translation';
+import { localePrefix } from '@/lib/site';
 import type { ArticleComment } from '@/types';
 
 type Thread = ArticleComment & { replies: ArticleComment[] };
@@ -49,7 +50,7 @@ export function CommentsSection({
 
     const submit = (event: FormEvent) => {
         event.preventDefault();
-        form.post(`/news/${newsId}/comments`, {
+        form.post(`${localePrefix(locale)}/news/${newsId}/comments`, {
             preserveScroll: true,
             onSuccess: () => form.reset(),
         });

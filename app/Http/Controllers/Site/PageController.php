@@ -17,7 +17,7 @@ class PageController extends Controller
     {
         $locale = app()->getLocale() === 'en' ? 'en' : 'fa';
 
-        /** @var array{title: string, body: string, description: string, canonical: string}|false $page */
+        /** @var array{title: string, body: string, description: string, canonical: string, alternates: array{fa: string, en: string|null}}|false $page */
         $page = $cache->remember(SiteCache::GROUP_PAGES, "show:{$locale}:{$slug}", self::TTL, function () use ($locale, $slug) {
             $model = Page::query()->where($locale === 'en' ? 'slug_en' : 'slug_fa', $slug)->where('is_active', true)->first();
             if ($model === null) {
@@ -31,6 +31,11 @@ class PageController extends Controller
                 'body' => $text('body'),
                 'description' => $text('seo_description'),
                 'canonical' => url(($locale === 'en' ? '/en' : '').'/page/'.rawurlencode($slug)),
+                // نسخه‌ی انگلیسی فقط با نامک انگلیسی هست
+                'alternates' => [
+                    'fa' => url('/page/'.rawurlencode((string) $model->slug_fa)),
+                    'en' => (string) $model->slug_en !== '' ? url('/en/page/'.rawurlencode((string) $model->slug_en)) : null,
+                ],
             ];
         });
 

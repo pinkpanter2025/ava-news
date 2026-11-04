@@ -139,6 +139,11 @@ class ArticlePageData
                     'url' => $prefix.'/tag/'.rawurlencode($locale === 'en' && $tag->slug_en ? $tag->slug_en : $tag->slug),
                 ])->values()->all(),
             ],
+            // نسخه‌ی انگلیسی فقط وقتی هست که خبر برای انگلیسی روشن و نامک انگلیسی داشته باشد
+            'alternates' => [
+                'fa' => url($news->publicPath('fa')),
+                'en' => $news->en_enabled && (string) $news->getTranslation('slug', 'en', false) !== '' ? url('/en'.$news->publicPath('en')) : null,
+            ],
             'related' => $this->presenter->cards($related, $locale),
             'same_topic' => $this->presenter->cards($sameTopic, $locale),
             'most_viewed' => $this->features->isEnabled('most_viewed')

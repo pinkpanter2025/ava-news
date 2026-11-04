@@ -212,13 +212,13 @@ class ListingPageData
     }
 
     /**
-     * آرشیو یک روز شمسی (YYYY-MM-DD)؛ تاریخ نامعتبر یا آینده به امروز برمی‌گردد.
+     * آرشیو یک روز (YYYY-MM-DD)؛ نسخه‌ی فارسی شمسی و نسخه‌ی انگلیسی میلادی است. تاریخ نامعتبر یا آینده به امروز برمی‌گردد.
      *
      * @return array<string, mixed>
      */
     public function archive(?string $date, int $page, string $locale, string $path): array
     {
-        $day = $this->parseJalaliDay($date);
+        $day = $locale === 'en' ? $this->parseGregorianDay($date) : $this->parseJalaliDay($date);
         // copy: Carbon قابل‌تغییر است و بدون آن شروع و پایان روز یک شیء می‌شدند
         [$start, $end] = [$day->copy()->startOfDay(), $day->copy()->endOfDay()];
 
@@ -226,25 +226,29 @@ class ListingPageData
             $this->presenter->baseQuery($this->visibleIds(), $locale)->whereBetween('published_at', [$start, $end])->orderByDesc('published_at'),
             $page, $locale, $path,
             'archive:'.$start->format('Ymd').":{$locale}:{$page}",
-            ['date' => $this->jalaliString($day)],
+            ['date' => $locale === 'en' ? $day->format('Y-m-d') : $this->jalaliString($day)],
         );
 
         $jalali = Jalalian::fromCarbon($day);
+        $gregorian = $locale === 'en';
 
         return $listing + [
             'kind' => 'archive',
-            'heading' => PersianFormat::date($day, 'j F Y'),
+            'heading' => $gregorian ? $day->format('F j, Y') : PersianFormat::date($day, 'j F Y'),
             'description' => '',
             'subcategories' => [],
             'parent' => null,
             'price_table' => [],
             'ad' => null,
             'archive' => [
-                'year' => $jalali->getYear(),
-                'month' => $jalali->getMonth(),
-                'day' => $jalali->getDay(),
-                'current_year' => Jalalian::now()->getYear(),
-                'months' => ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'],
+                'calendar' => $gregorian ? 'gregorian' : 'jalali',
+                'year' => $gregorian ? $day->year : $jalali->getYear(),
+                'month' => $gregorian ? $day->month : $jalali->getMonth(),
+                'day' => $gregorian ? $day->day : $jalali->getDay(),
+                'current_year' => $gregorian ? MutableCarbon::now()->year : Jalalian::now()->getYear(),
+                'months' => $gregorian
+                    ? ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+                    : ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'],
             ],
         ];
     }
@@ -263,6 +267,20 @@ class ListingPageData
         } catch (\Throwable) {
             return $today;
         }
+
+        return $parsed->isFuture() ? $today : $parsed;
+    }
+
+    /** تاریخ میلادی ورودی (نسخه‌ی انگلیسی)؛ نامعتبر یا آینده به امروز برمی‌گردد */
+    private function parseGregorianDay(?string $date): MutableCarbon
+    {
+        $today = MutableCarbon::now()->startOfDay();
+
+        if ($date === null || preg_match('/^(\d{4})-(\d{1,2})-(\d{1,2})$/', $date, $m) !== 1 || ! checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
+            return $today;
+        }
+
+        $parsed = MutableCarbon::create((int) $m[1], (int) $m[2], (int) $m[3])->startOfDay();
 
         return $parsed->isFuture() ? $today : $parsed;
     }
