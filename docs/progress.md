@@ -139,6 +139,12 @@
 - ai-service/: PHP سبک بدون وابستگی (Config، Signer، Store روی SQLite، Processor، App با مسیرهای /v1)، ارائه‌دهنده‌های fake/deepseek/gemini/claude، worker، .env.example؛ امضای HMAC با nonce یک‌بارمصرف و زمان، محدودیت درخواست، pull
 - سایت: AiServiceClient (امضا، تایم‌اوت، خطای فارسی)، env: AI_SERVICE_URL/SECRET/PROVIDER؛ «تنظیمات هوش مصنوعی»: انتخاب ارائه‌دهنده و مدل با یک ذخیره + دکمه‌ی «تست اتصال به سرویس»؛ راهنما docs/ai-service.md
 
+### زیرقدم ۴ — خط تولید (کد و تست انجام شد؛ توقف اجباری هنوز گزارش نشده)
+
+- AiPipeline (dispatch و collect)، AutoNewsCreator (خبر «منتظر تأیید»، خودکار، بدون تصویر، لینک منبع در source_url)، دستور ava:ai-pipeline هر دقیقه با withoutOverlapping و ویژگی ai_pipeline؛ ۵ تست
+- باقی‌مانده زیرقدم ۴: نمایش لینک منبع در فرم خبر (فقط پنل)، اجرای واقعی با fake روی دیتابیس توسعه (ai-service/.env + php -S 127.0.0.1:8090 + AI_SERVICE_URL/SECRET در .env) و ساخت چند خبر در صف تأیید، سپس گزارش توقف
+- باقی‌مانده فاز ۵: ۵ هزینه، ۶ زمان‌بند (docs/deploy-notes.md)، ۷ خبرنامه‌ی روزانه، گزارش نهایی
+
 ### باقی‌مانده (ترتیب)
 
 - بعد از اصلاحات: کل تست‌ها، ci:check و push

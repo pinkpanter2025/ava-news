@@ -1,0 +1,217 @@
+<?php
+
+namespace App\Services\Ai\Pipeline;
+
+use App\Enums\AiJobStatus;
+use App\Enums\AiJobType;
+use App\Enums\RssItemStatus;
+use App\Filament\Pages\AiSettings;
+use App\Models\AiJob;
+use App\Models\Category;
+use App\Models\RssItem;
+use App\Services\Ai\AiPrompts;
+use App\Services\Ai\Service\AiServiceClient;
+use App\Services\Ai\Service\AiServiceException;
+use Illuminate\Support\Facades\Log;
+use Throwable;
+
+/**
+ * خط تولید: خبر خام (rss_items) ← سرویس هوش مصنوعی ← خبر «منتظر تأیید».
+ *
+ * دو مرحله‌ی مستقل: dispatch (فرستادن خبرهای خام جدید) و collect (گرفتن نتیجه‌ها). سایت نتیجه را خودش می‌پرسد (pull).
+ * اگر سرویس قطع باشد هیچ کاری از بین نمی‌رود: خبر خام «جدید» می‌ماند و کارهای ارسال‌شده «در انتظار» می‌مانند و دفعه‌ی بعد ادامه می‌یابند.
+ */
+class AiPipeline
+{
+    public function __construct(
+        private readonly AiServiceClient $client,
+        private readonly AutoNewsCreator $creator,
+    ) {}
+
+    /**
+     * ارسال خبرهای خام جدید به سرویس.
+     *
+     * @return int تعداد کار ارسال‌شده
+     */
+    public function dispatchNew(): int
+    {
+        if (! $this->client->isConfigured()) {
+            return 0;
+        }
+
+        $provider = AiSettings::activeProvider();
+        $model = AiSettings::activeModel($provider);
+        $categories = $this->categories();
+        $instructions = $this->instructions();
+        $sent = 0;
+
+        $items = RssItem::query()
+            ->where('status', RssItemStatus::New)
+            ->orderBy('id')
+            ->limit(max(1, (int) config('automation.ai.batch_size', 5)))
+            ->get();
+
+        foreach ($items as $item) {
+            try {
+                $remoteId = $this->client->submit([
+                    'provider' => $provider,
+                    'model' => $model,
+                    'source' => ['title' => $item->original_title, 'body' => (string) $item->original_body],
+                    'categories' => $categories,
+                    'instructions' => $instructions,
+                ]);
+            } catch (AiServiceException $exception) {
+                // سرویس در دسترس نیست: بقیه را هم امتحان نمی‌کنیم؛ دفعه‌ی بعد ادامه می‌یابد
+                Log::warning('AI service unavailable while dispatching', ['error' => $exception->getMessage()]);
+                break;
+            }
+
+            $job = new AiJob;
+            $job->rss_item_id = $item->id;
+            $job->type = AiJobType::Rewrite;
+            $job->status = AiJobStatus::Pending;
+            $job->remote_id = $remoteId;
+            $job->provider = $provider;
+            $job->model = $model;
+            $job->save();
+
+            $item->status = RssItemStatus::Processing;
+            $item->save();
+            $sent++;
+        }
+
+        return $sent;
+    }
+
+    /**
+     * گرفتن نتیجه‌ی کارهای در انتظار و ساخت خبر.
+     *
+     * @return int تعداد خبر ساخته‌شده
+     */
+    public function collect(): int
+    {
+        if (! $this->client->isConfigured()) {
+            return 0;
+        }
+
+        $created = 0;
+        $jobs = AiJob::query()
+            ->where('status', AiJobStatus::Pending)
+            ->whereNotNull('remote_id')
+            ->with('rssItem.feed')
+            ->orderBy('id')
+            ->limit(max(1, (int) config('automation.ai.collect_limit', 20)))
+            ->get();
+
+        foreach ($jobs as $job) {
+            try {
+                $remote = $this->client->fetch((string) $job->remote_id);
+            } catch (AiServiceException $exception) {
+                Log::warning('AI service unavailable while collecting', ['job_id' => $job->id, 'error' => $exception->getMessage()]);
+
+                // مهلت کلی کار: کار خیلی قدیمی گیرکرده است
+                if ($job->created_at !== null && $job->created_at->lt(now()->subMinutes((int) config('automation.ai.job_timeout_minutes', 120)))) {
+                    $this->fail($job, 'مهلت انجام کار تمام شد.');
+                }
+
+                break;
+            }
+
+            $status = (string) ($remote['status'] ?? '');
+            $usage = is_array($remote['usage'] ?? null) ? $remote['usage'] : [];
+            $job->tokens_in = (int) ($usage['tokens_in'] ?? 0);
+            $job->tokens_out = (int) ($usage['tokens_out'] ?? 0);
+
+            if ($status === 'done' && is_array($remote['result'] ?? null)) {
+                $created += $this->finish($job, $remote['result']) ? 1 : 0;
+            } elseif ($status === 'failed') {
+                $this->fail($job, (string) ($remote['error'] ?? 'سرویس خطا برگرداند.'));
+                $this->acknowledge($job);
+            } elseif ($job->created_at !== null && $job->created_at->lt(now()->subMinutes((int) config('automation.ai.job_timeout_minutes', 120)))) {
+                $this->fail($job, 'مهلت انجام کار تمام شد.');
+            } else {
+                // هنوز صف یا در حال انجام: فقط شمارش توکن (اگر هست) ذخیره می‌شود
+                $job->save();
+            }
+        }
+
+        return $created;
+    }
+
+    /** @param array<string, mixed> $result */
+    private function finish(AiJob $job, array $result): bool
+    {
+        $item = $job->rssItem;
+
+        try {
+            if ($item === null) {
+                throw new \RuntimeException('خبر خام این کار پیدا نشد.');
+            }
+
+            $news = $this->creator->create($item, $result);
+        } catch (Throwable $exception) {
+            $this->fail($job, $exception->getMessage());
+            $this->acknowledge($job);
+            Log::error('AI pipeline could not create news', ['job_id' => $job->id, 'error' => $exception->getMessage()]);
+
+            return false;
+        }
+
+        $job->news_id = $news->id;
+        $job->status = AiJobStatus::Completed;
+        $job->error = null;
+        $job->save();
+
+        $item->status = RssItemStatus::Processed;
+        $item->save();
+        $this->acknowledge($job);
+
+        return true;
+    }
+
+    /** خطا: کار ناموفق؛ خبر خام تا سقف تلاش دوباره «جدید» می‌شود، بعد «ناموفق» */
+    private function fail(AiJob $job, string $message): void
+    {
+        $job->status = AiJobStatus::Failed;
+        $job->error = mb_substr($message, 0, 500);
+        $job->save();
+
+        $item = $job->rssItem;
+        if ($item !== null) {
+            $attempts = AiJob::query()->where('rss_item_id', $item->id)->count();
+            $item->status = $attempts >= (int) config('automation.ai.max_attempts', 3) ? RssItemStatus::Failed : RssItemStatus::New;
+            $item->save();
+        }
+
+        Log::warning('AI job failed', ['job_id' => $job->id, 'error' => $job->error]);
+    }
+
+    /** پاک کردن نتیجه از سرویس؛ خطایش مهم نیست (سرویس خودش بعد از مهلت پاک می‌کند) */
+    private function acknowledge(AiJob $job): void
+    {
+        try {
+            $this->client->acknowledge((string) $job->remote_id);
+        } catch (AiServiceException) {
+            // نادیده
+        }
+    }
+
+    /** @return list<array{slug: string, name: string}> */
+    private function categories(): array
+    {
+        $list = [];
+        foreach (Category::query()->publiclyVisible()->orderBy('sort_order')->get(['id', 'name', 'slug']) as $category) {
+            $list[] = ['slug' => (string) $category->getTranslation('slug', 'fa', false), 'name' => (string) $category->getTranslation('name', 'fa', false)];
+        }
+
+        return $list;
+    }
+
+    /** دستورالعمل‌های ویرایش‌شده‌ی مدیر (بازنویسی، سئو، ترجمه) برای سرویس */
+    private function instructions(): string
+    {
+        $prompts = app(AiPrompts::class);
+
+        return mb_substr(implode("\n\n", array_map(fn (string $type): string => $prompts->get($type), AiPrompts::TYPES)), 0, 6000);
+    }
+}

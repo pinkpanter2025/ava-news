@@ -23,7 +23,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $error
  * @property CarbonInterface|null $created_at
  */
-#[Fillable(['rss_item_id', 'news_id', 'type', 'status', 'cost', 'tokens_in', 'tokens_out', 'error'])]
+#[Fillable(['rss_item_id', 'news_id', 'type', 'status', 'remote_id', 'provider', 'model', 'cost', 'tokens_in', 'tokens_out', 'error'])]
 class AiJob extends Model
 {
     /** تبدیل نوع ستون‌ها */

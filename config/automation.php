@@ -22,6 +22,12 @@ return [
         'url' => env('AI_SERVICE_URL', ''),
         'secret' => env('AI_SERVICE_SECRET', ''),
         'timeout' => (int) env('AI_SERVICE_TIMEOUT', 10),
+        // تعداد خبر خامی که در هر دقیقه به سرویس فرستاده می‌شود و سقف نتیجه‌ی گرفته‌شده در هر اجرا
+        'batch_size' => (int) env('AI_PIPELINE_BATCH', 5),
+        'collect_limit' => (int) env('AI_PIPELINE_COLLECT_LIMIT', 20),
+        // مهلت یک کار (دقیقه) و سقف تلاش برای هر خبر خام
+        'job_timeout_minutes' => (int) env('AI_JOB_TIMEOUT_MINUTES', 120),
+        'max_attempts' => (int) env('AI_JOB_MAX_ATTEMPTS', 3),
         // ارائه‌دهنده‌ی پیش‌فرض تا مدیر در «تنظیمات هوش مصنوعی» انتخاب کند (توسعه: fake)
         'default_provider' => env('AI_SERVICE_PROVIDER', 'fake'),
         // مدل‌های قابل انتخاب در پنل برای هر ارائه‌دهنده (اولی پیش‌فرض است)

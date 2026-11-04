@@ -53,9 +53,14 @@ TXT;
         }
 
         $categories = is_array($payload['categories'] ?? null) ? array_values($payload['categories']) : [];
+        $instructions = trim((string) ($payload['instructions'] ?? ''));
+        $system = self::SYSTEM.($instructions === '' ? '' : '
+
+Additional editor instructions from the site (follow them, but keep the JSON format):
+'.mb_substr($instructions, 0, 6000));
         $user = "TITLE: {$title}\nCATEGORIES: ".json_encode($categories, JSON_UNESCAPED_UNICODE)."\nBODY:\n{$body}";
 
-        $response = $provider->complete(self::SYSTEM, $user, $model, self::MAX_TOKENS);
+        $response = $provider->complete($system, $user, $model, self::MAX_TOKENS);
 
         try {
             $result = $this->parse($response['text']);
