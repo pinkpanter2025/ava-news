@@ -12,33 +12,60 @@ use App\Models\PriceItem;
 use App\Models\User;
 use App\Services\Media\ImageProcessor;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Cache;
 use RuntimeException;
 
 /**
- * خبرهای نمونه برای دیدن ظاهر سایت عمومی در توسعه.
+ * داده‌ی نمونه برای دیدن ظاهر سایت عمومی در توسعه: خبر (تا ۲۰ خبر)، بازدید و تبلیغ آزمایشی.
  *
  * فقط دستی اجرا می‌شود (php artisan db:seed --class=DemoNewsSeeder) و در DatabaseSeeder نیست.
- * چرا محافظ‌ها: روی سرور اصلی و دیتابیس تست هرگز نباید خبر ساختگی بسازد؛ اجرای دوباره هم چیزی اضافه نمی‌کند.
+ * چرا محافظ‌ها: روی سرور اصلی و دیتابیس تست هرگز نباید داده‌ی ساختگی بسازد؛ اجرای دوباره هم چیزی اضافه نمی‌کند.
+ * پاک کردن: php artisan db:seed --class=DemoCleanupSeeder
  */
 class DemoNewsSeeder extends Seeder
 {
     /** نامک‌های نمونه با این پیشوند ساخته می‌شوند تا اجرای دوباره قابل تشخیص باشد */
-    private const SLUG_PREFIX = 'نمونه-';
+    public const SLUG_PREFIX = 'نمونه-';
+
+    /** تا این تعداد خبر منتشرشده در دیتابیس نگه داشته می‌شود */
+    private const TARGET_NEWS = 20;
 
     public function __construct(private readonly ImageProcessor $images) {}
 
     public function run(): void
     {
-        if (app()->isProduction() || str_contains((string) config('database.connections.'.config('database.default').'.database'), 'testing')) {
-            $this->command?->error('ساخت خبر نمونه فقط در دیتابیس توسعه مجاز است.');
+        if (! self::isAllowed()) {
+            $this->command?->error('ساخت داده‌ی نمونه فقط در دیتابیس توسعه مجاز است.');
 
             return;
         }
 
         $this->seedPrices();
+        $this->seedNews();
+        $this->call([DemoVisitsSeeder::class, DemoAdsSeeder::class]);
 
-        if (News::query()->where('slug->fa', self::SLUG_PREFIX.'1')->exists()) {
-            $this->command?->info('خبرهای نمونه از قبل وجود دارند.');
+        // خروجی صفحه اصلی و داشبورد کش دارد؛ بدون پاک کردن، داده‌ی تازه دیده نمی‌شود
+        Cache::flush();
+    }
+
+    /** هرگز روی production و روی دیتابیس تست (جز اجرای خود تست‌ها) */
+    public static function isAllowed(): bool
+    {
+        if (app()->isProduction()) {
+            return false;
+        }
+
+        $database = (string) config('database.connections.'.config('database.default').'.database');
+
+        return app()->runningUnitTests() || ! str_contains($database, 'testing');
+    }
+
+    /** خبرهای منتشرشده را تا ۲۰ عدد می‌رساند (اگر از قبل ۲۰ تا هست، چیزی نمی‌سازد) */
+    private function seedNews(): void
+    {
+        $missing = self::TARGET_NEWS - News::query()->published()->count();
+        if ($missing <= 0) {
+            $this->command?->info('خبر منتشرشده‌ی کافی وجود دارد.');
 
             return;
         }
@@ -52,8 +79,13 @@ class DemoNewsSeeder extends Seeder
             return;
         }
 
-        foreach ($this->samples() as $index => [$title, $lead, $breaking, $slider, $hoursAgo]) {
-            $number = $index + 1;
+        // شماره‌ی نامک از ادامه‌ی نمونه‌های قبلی است تا اجرای دوباره نامک تکراری نسازد
+        $first = News::query()->where('slug->fa', 'like', self::SLUG_PREFIX.'%')->count() + 1;
+        $samples = $this->samples();
+
+        for ($number = $first; $number < $first + $missing; $number++) {
+            [$title, $lead, $breaking, $slider, $hoursAgo] = $samples[$number - 1] ?? ['خبر نمونه '.$number, 'خبر نمونه برای آزمایش ظاهر سایت.', false, false, 30 + $number * 5];
+            $index = $number - 1;
             $category = $categories[$index % $categories->count()];
 
             $news = new News([
@@ -67,6 +99,8 @@ class DemoNewsSeeder extends Seeder
                 'featured_media_id' => $this->makeImage($number)->id,
                 'published_at' => now()->subHours($hoursAgo),
                 'en_enabled' => $number % 2 === 1,
+                // هر پنجمین خبر «گزیده» است
+                'is_featured' => $number % 5 === 0,
             ]);
             $news->show_in_slider = $slider;
             // مهلت فوری را observer از ساعت تنظیم‌شده می‌سازد
@@ -111,6 +145,18 @@ class DemoNewsSeeder extends Seeder
             ['گزارش تازه از وضعیت تولید انرژی در سه ماهه‌ی اخیر', 'تولید در بخش‌های مختلف نسبت به مدت مشابه سال قبل بهبود یافته است.', false, false, 12],
             ['نشست خبری سخنگوی دولت درباره‌ی برنامه‌های هفته', 'سخنگو به پرسش‌های خبرنگاران درباره‌ی بودجه و یارانه‌ها پاسخ داد.', false, false, 20],
             ['بررسی روندهای بازار انرژی جهان در سال جاری', 'تحلیلگران تغییرات قیمت نفت را عامل اصلی نوسان‌ها می‌دانند.', false, false, 30],
+            ['وزیر اقتصاد از طرح تازه‌ی حمایت از تولید خبر داد', 'این طرح در سه ماه آینده به صورت آزمایشی اجرا می‌شود.', false, false, 36],
+            ['تیم ملی برای دیدار دوستانه به اردو فراخوانده شد', 'سرمربی فهرست نهایی بازیکنان را اعلام کرد.', false, false, 44],
+            ['نمایشگاه کتاب امسال با حضور ناشران خارجی برگزار می‌شود', 'برگزارکنندگان از افزایش سی درصدی فضای نمایشگاه خبر دادند.', false, false, 52],
+            ['کاهش آلودگی هوا در شهرهای بزرگ طی هفته‌ی گذشته', 'بارش‌های اخیر کیفیت هوا را به محدوده‌ی قابل قبول رساند.', false, false, 60],
+            ['آغاز ثبت‌نام وام ازدواج در شعب منتخب', 'متقاضیان می‌توانند با مدارک هویتی به شعب مراجعه کنند.', false, false, 70],
+            ['توافق تازه‌ی تجاری میان دو کشور همسایه امضا شد', 'تعرفه‌ی چندین کالا طبق این توافق کاهش می‌یابد.', false, false, 80],
+            ['هشدار هواشناسی درباره‌ی بارش شدید در نیمه‌ی شمالی', 'مردم از سفرهای غیرضروری در این مناطق پرهیز کنند.', false, false, 90],
+            ['رونمایی از فناوری تازه در حوزه‌ی انرژی خورشیدی', 'بازده پنل‌های جدید نسبت به نسل قبل بالاتر گزارش شده است.', false, false, 100],
+            ['گفت‌وگو با کارشناسان درباره‌ی آینده‌ی بازار مسکن', 'پیش‌بینی‌ها از ثبات نسبی قیمت‌ها در ماه‌های آینده حکایت دارد.', false, false, 115],
+            ['برگزاری مسابقات قهرمانی شنا با حضور ورزشکاران برتر', 'رکوردهای تازه‌ای در این دوره ثبت شد.', false, false, 130],
+            ['انتشار گزارش سالانه‌ی بانک مرکزی درباره‌ی تورم', 'نرخ تورم نقطه‌ای نسبت به ماه قبل کاهش داشته است.', false, false, 150],
+            ['افتتاح خط تازه‌ی مترو در بخش غربی شهر', 'این خط روزانه صدها هزار مسافر را جابه‌جا خواهد کرد.', false, false, 170],
         ];
     }
 
