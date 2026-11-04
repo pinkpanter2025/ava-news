@@ -264,7 +264,8 @@
 .s-form {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    /* فاصله‌ی استاندارد بین فیلدها: ۱۶px */
+    gap: var(--space-4);
     margin-top: 20px;
     padding: 20px;
     border: 1px solid var(--border-site);
@@ -274,18 +275,30 @@
 .s-form__pair {
     display: flex;
     flex-wrap: wrap;
-    gap: 12px;
+    gap: var(--space-4);
 }
 
 .s-form__cell {
     flex: 1 1 200px;
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    /* فاصله‌ی برچسب تا فیلد: ۶px (سه‌چهارم space-2) */
+    gap: calc(var(--space-2) * 0.75);
+}
+
+/* در ستون فرم، basis=200px ارتفاع سلول را ۲۰۰px می‌کرد و فاصله‌ی فیلدها را زیاد می‌نمود */
+.s-form > .s-form__cell {
+    flex: none;
 }
 
 .s-form__actions {
     display: flex;
+}
+
+/* دکمه‌ی ارسال: ۲۴px تا فیلد قبلی (۱۶px فاصله‌ی ستون + ۸px اضافه) */
+.s-form > .s-btn,
+.s-form > .s-form__actions {
+    margin-top: calc(var(--space-6) - var(--space-4));
 }
 
 .s-label {

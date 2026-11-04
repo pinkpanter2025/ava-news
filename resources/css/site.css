@@ -25,6 +25,14 @@
     --shadow-card: 0 1px 3px rgba(19, 33, 63, 0.08);
     --footer-text: #c5ccdb;
     --footer-line: #2a3654;
+    /* فاصله‌ها (spacing در tokens.json) */
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-6: 24px;
+    --space-8: 32px;
+    --space-12: 48px;
     --r-sm: 4px;
     --r-md: 8px;
     --r-lg: 12px;
