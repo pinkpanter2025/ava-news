@@ -8,6 +8,7 @@ use App\Services\AdminActionException;
 use App\Services\Media\BrandingStorage;
 use App\Services\Media\InvalidImageException;
 use App\Services\News\BreakingNewsService;
+use App\Services\Rss\RssFeedFetcher;
 use App\Services\SettingService;
 use App\Services\Social\SocialLinkService;
 use App\Support\SocialIcons;
@@ -101,6 +102,7 @@ class SiteSettings extends Page
         $state['slider_count'] = $settings->get('slider_count', 5);
         $state['breaking_hours'] = $settings->get('breaking_hours', 6);
         $state['visit_retention_days'] = $settings->get('visit_retention_days', PrunePageVisitsCommand::DEFAULT_DAYS);
+        $state['rss_title_similarity'] = $settings->get('rss_title_similarity', RssFeedFetcher::DEFAULT_SIMILARITY);
 
         $this->form->fill($state);
     }
@@ -143,6 +145,10 @@ class SiteSettings extends Page
                             ->label('مدت نگهداری بازدیدهای خام (روز)')
                             ->helperText('بازدیدهای قدیمی‌تر هر شب پاک می‌شوند؛ آمار روزانه و شمارنده‌ی بازدید خبر می‌ماند.')
                             ->required()->numeric()->integer()->minValue(PrunePageVisitsCommand::MIN_DAYS)->maxValue(PrunePageVisitsCommand::MAX_DAYS),
+                        TextInput::make('rss_title_similarity')
+                            ->label('آستانه‌ی شباهت تیتر خبرهای RSS (درصد)')
+                            ->helperText('تیتر خبر تازه اگر به این اندازه (یا بیشتر) شبیه یک خبر اخیر باشد، تکراری حساب و ذخیره نمی‌شود.')
+                            ->required()->numeric()->integer()->minValue(50)->maxValue(100),
                     ]),
                 ]),
             ])
@@ -196,6 +202,7 @@ class SiteSettings extends Page
         $this->put($settings, 'slider_count', (int) $state['slider_count'], $changed);
         $this->put($settings, 'breaking_hours', (int) $state['breaking_hours'], $changed);
         $this->put($settings, 'visit_retention_days', (int) $state['visit_retention_days'], $changed);
+        $this->put($settings, 'rss_title_similarity', (int) $state['rss_title_similarity'], $changed);
 
         // مقدار تنظیم‌ها در لاگ نمی‌آید؛ فقط نام کلیدهای تغییرکرده
         activity('settings')

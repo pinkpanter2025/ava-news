@@ -16,4 +16,11 @@ return [
         // اگر آخرین قیمت دستی در این مدت (دقیقه) ثبت شده باشد، منبع خودکار رویش نمی‌نویسد
         'manual_priority_minutes' => (int) env('PRICE_MANUAL_PRIORITY_MINUTES', 360),
     ],
+
+    'rss' => [
+        // سقف آیتم خوانده‌شده از هر فید در هر دریافت
+        'max_items' => (int) env('RSS_MAX_ITEMS', 50),
+        // تیتر شبیه با آیتم‌های این چند روز اخیر مقایسه می‌شود (آستانه‌ی شباهت: تنظیم پنل rss_title_similarity)
+        'duplicate_window_days' => (int) env('RSS_DUPLICATE_WINDOW_DAYS', 3),
+    ],
 ];

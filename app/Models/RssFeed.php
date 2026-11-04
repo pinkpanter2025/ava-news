@@ -20,7 +20,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonInterface|null $last_fetched_at
  * @property string|null $last_error
  */
-#[Fillable(['title', 'url', 'default_category_id', 'fetch_interval_minutes', 'is_active', 'last_fetched_at', 'last_error'])]
+#[Fillable(['title', 'url', 'default_category_id', 'fetch_interval_minutes', 'is_active', 'last_fetched_at', 'last_error', 'consecutive_failures'])]
 class RssFeed extends Model
 {
     /** تبدیل نوع ستون‌ها */

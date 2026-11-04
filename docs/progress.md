@@ -129,6 +129,11 @@
 - PriceSourceUpdater: SafeHttpClient با تایم‌اوت + ۳ تلاش (env)، رد تغییر بیش از سقف (پیش‌فرض ۱۵٪) با هشدار، با خطا آخرین قیمت می‌ماند، ورود دستی در ۶ ساعت اخیر اولویت دارد؛ job یکتا برای هر منبع؛ ava:fetch-prices هر دقیقه با withoutOverlapping؛ خطا در لاگ و «منابع قیمت» داشبورد
 - چهار ویژگی خودکارسازی (auto_prices، auto_rss، ai_pipeline، daily_digest) با migration و گروه «خودکارسازی»؛ config/automation.php
 
+### زیرقدم ۲ — RSS زمان‌بندی‌شده (انجام شد)
+
+- RssParser (RSS/Atom/RDF، رد DOCTYPE، فقط متن بدون تصویر و HTML)، RssDuplicateDetector (لینک، هش متن، شباهت تیتر؛ آستانه از «تنظیمات سایت ← محتوا»)، RssFeedFetcher (ذخیره در rss_items نه news؛ خطا ← لاگ و فید و داشبورد)، job یکتا، ava:fetch-rss هر ۵ دقیقه با withoutOverlapping و ویژگی auto_rss
+- seeder توسعه: DemoRssFeedsSeeder (ایسنا، مهر، خبرآنلاین با برچسب «[تست]») از DemoNewsSeeder صدا زده می‌شود و DemoCleanupSeeder پاکشان می‌کند
+
 ### باقی‌مانده (ترتیب)
 
 - بعد از اصلاحات: کل تست‌ها، ci:check و push

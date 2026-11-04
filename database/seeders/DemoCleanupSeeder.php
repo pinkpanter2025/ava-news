@@ -7,6 +7,7 @@ use App\Models\AdSlot;
 use App\Models\Media;
 use App\Models\News;
 use App\Models\PageVisit;
+use App\Models\RssFeed;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -46,6 +47,11 @@ class DemoCleanupSeeder extends Seeder
             }
 
             $this->resetAds();
+
+            // فیدهای آزمایشی (آیتم‌های خامشان با cascade پاک می‌شود)
+            foreach (RssFeed::query()->where('title', 'like', DemoRssFeedsSeeder::TITLE_PREFIX.'%')->get() as $feed) {
+                $feed->delete();
+            }
         });
 
         Cache::flush();

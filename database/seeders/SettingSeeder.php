@@ -38,6 +38,8 @@ class SettingSeeder extends Seeder
             'breaking_hours' => 6,
             // مدت نگهداری بازدیدهای خام (روز)؛ آمار روزانه همیشه می‌ماند
             'visit_retention_days' => 90,
+            // آستانه‌ی شباهت تیتر برای حذف خبر تکراری RSS (درصد)
+            'rss_title_similarity' => 85,
         ];
     }
 

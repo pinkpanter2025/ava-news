@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+<channel>
+<title>فید آزمایشی</title>
+<item>
+<title>بیانیه پایانی نشست امروز منتشر شد</title>
+<link>https://news.example.com/a/1?utm_source=rss</link>
+<guid>guid-1</guid>
+<description><![CDATA[<p>متن کامل بیانیه با <img src="https://news.example.com/x.jpg"/> تصویر و <script>evil()</script></p><p>بند دوم</p>]]></description>
+<enclosure url="https://news.example.com/x.jpg" type="image/jpeg" length="10"/>
+</item>
+<item>
+<title>بیانیه‌ی پایانی نشست امروز منتشر شد</title>
+<link>https://other.example.org/b/9</link>
+<guid>guid-2</guid>
+<description>همان خبر با لینک دیگر</description>
+</item>
+<item>
+<title>نرخ ارز در بازار آزاد افزایش یافت</title>
+<link>https://news.example.com/a/3</link>
+<guid>guid-3</guid>
+<content:encoded><![CDATA[<div>متن <b>کامل</b> نرخ ارز <img src="https://news.example.com/y.jpg"/><script>evil()</script></div><p>بند دوم</p>]]></content:encoded>
+</item>
+<item>
+<title>بدون لینک امن</title>
+<link>javascript:alert(1)</link>
+<guid>guid-4</guid>
+<description>x</description>
+</item>
+</channel>
+</rss>

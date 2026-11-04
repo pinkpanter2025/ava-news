@@ -23,7 +23,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property RssItemStatus $status
  * @property CarbonInterface|null $created_at
  */
-#[Fillable(['rss_feed_id', 'guid', 'original_title', 'original_body', 'original_url', 'fingerprint', 'status'])]
+#[Fillable(['rss_feed_id', 'guid', 'original_title', 'original_body', 'original_url', 'url_hash', 'fingerprint', 'status'])]
 class RssItem extends Model
 {
     /** تبدیل نوع ستون‌ها */

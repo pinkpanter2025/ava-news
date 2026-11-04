@@ -42,7 +42,7 @@ class DemoNewsSeeder extends Seeder
 
         $this->seedPrices();
         $this->seedNews();
-        $this->call([DemoVisitsSeeder::class, DemoAdsSeeder::class]);
+        $this->call([DemoVisitsSeeder::class, DemoAdsSeeder::class, DemoRssFeedsSeeder::class]);
 
         // خروجی صفحه اصلی و داشبورد کش دارد؛ بدون پاک کردن، داده‌ی تازه دیده نمی‌شود
         Cache::flush();
