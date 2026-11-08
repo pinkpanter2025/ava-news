@@ -218,7 +218,7 @@ final class App
             return [422, ['error' => 'source_required']];
         }
 
-        $id = $this->store->create($provider, $model, ['source' => $data['source'], 'categories' => is_array($data['categories'] ?? null) ? $data['categories'] : [], 'instructions' => is_string($data['instructions'] ?? null) ? $data['instructions'] : '']);
+        $id = $this->store->create($provider, $model, ['source' => $data['source'], 'categories' => is_array($data['categories'] ?? null) ? $data['categories'] : [], 'instructions' => is_string($data['instructions'] ?? null) ? $data['instructions'] : '', 'task' => ($data['task'] ?? '') === Processor::TASK_SEO ? Processor::TASK_SEO : Processor::TASK_REWRITE, 'locale' => ($data['locale'] ?? '') === 'en' ? 'en' : 'fa']);
 
         // حالت درون‌خطی فقط برای توسعه‌ی ساده (fake): بدون worker جدا
         if ($this->config->bool('INLINE_PROCESSING')) {

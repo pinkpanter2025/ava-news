@@ -29,6 +29,7 @@ class PromptSampleRunner
         private readonly PromptCompiler $compiler,
         private readonly AiBudget $budget,
         private readonly AiCostCalculator $costs,
+        private readonly RemoteJobWaiter $waiter,
     ) {}
 
     /**
@@ -59,7 +60,7 @@ class PromptSampleRunner
                 'categories' => [],
                 'instructions' => $this->compiler->compile($source, $prompts),
             ]);
-            $remote = $this->wait($remoteId);
+            $remote = $this->waiter->wait($remoteId);
         } catch (AiServiceException $exception) {
             throw new RuntimeException($exception->getMessage());
         }
@@ -78,46 +79,15 @@ class PromptSampleRunner
             $job->status = AiJobStatus::Failed;
             $job->error = mb_substr((string) ($remote['error'] ?? 'آزمایش در مهلت مجاز تمام نشد.'), 0, 500);
             $job->save();
-            $this->acknowledge($remoteId);
+            $this->waiter->acknowledge($remoteId);
 
             throw new RuntimeException('آزمایش ناموفق بود: '.$job->error);
         }
 
         $job->status = AiJobStatus::Completed;
         $job->save();
-        $this->acknowledge($remoteId);
+        $this->waiter->acknowledge($remoteId);
 
         return ['result' => $remote['result'], 'tokens_in' => $job->tokens_in, 'tokens_out' => $job->tokens_out, 'cost' => (float) $job->cost];
-    }
-
-    /**
-     * تا آماده شدن نتیجه (یا پایان مهلت) هر نیم ثانیه می‌پرسد.
-     *
-     * @return array<string, mixed>
-     *
-     * @throws AiServiceException
-     */
-    private function wait(string $remoteId): array
-    {
-        $deadline = microtime(true) + max(1, (int) config('automation.ai.sample_wait_seconds', 25));
-
-        do {
-            $remote = $this->client->fetch($remoteId);
-            if (in_array($remote['status'] ?? '', ['done', 'failed'], true)) {
-                return $remote;
-            }
-            usleep(500_000);
-        } while (microtime(true) < $deadline);
-
-        return ['status' => 'timeout', 'usage' => []];
-    }
-
-    private function acknowledge(string $remoteId): void
-    {
-        try {
-            $this->client->acknowledge($remoteId);
-        } catch (AiServiceException) {
-            // نتیجه خودش بعد از مهلت روی سرویس پاک می‌شود
-        }
     }
 }

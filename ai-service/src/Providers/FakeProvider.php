@@ -22,6 +22,10 @@ final class FakeProvider implements Provider
 
     public function complete(string $system, string $user, string $model, int $maxTokens): array
     {
+        if (str_starts_with($user, 'TASK: seo')) {
+            return $this->seo($user);
+        }
+
         // تیتر منبع از متن کاربر (خط «TITLE: ...»)
         $title = preg_match('/^TITLE:\s*(.+)$/mu', $user, $match) === 1 ? trim($match[1]) : 'خبر آزمایشی';
         $slug = preg_match('/^CATEGORIES:\s*(.+)$/mu', $user, $categories) === 1 ? (string) (json_decode($categories[1], true)[0]['slug'] ?? '') : '';
@@ -42,6 +46,23 @@ final class FakeProvider implements Provider
         ];
 
         $text = (string) json_encode($result, JSON_UNESCAPED_UNICODE);
+
+        return ['text' => $text, 'tokens_in' => (int) (strlen($user) / 4), 'tokens_out' => (int) (strlen($text) / 4)];
+    }
+
+    /** @return array{text: string, tokens_in: int, tokens_out: int} پیشنهاد سئوی قطعی از روی تیتر */
+    private function seo(string $user): array
+    {
+        $title = preg_match('/^TITLE:\s*(.+)$/mu', $user, $match) === 1 ? trim($match[1]) : 'خبر آزمایشی';
+        $short = mb_substr($title, 0, 50);
+        $text = (string) json_encode([
+            'seo_title' => mb_substr('پیشنهاد: '.$short, 0, 60),
+            'seo_description' => mb_substr('توضیح سئوی پیشنهادیِ آزمایشی برای خبر «'.$short.'» که از روی تیتر ساخته شده است.', 0, 155),
+            'focus_keyword' => mb_substr($short, 0, 20),
+            'slug' => str_replace(' ', '-', mb_substr($short, 0, 40)),
+            'tags' => ['پیشنهادی', 'آزمایشی'],
+            'image_alt' => 'تصویر آزمایشی مرتبط با '.$short,
+        ], JSON_UNESCAPED_UNICODE);
 
         return ['text' => $text, 'tokens_in' => (int) (strlen($user) / 4), 'tokens_out' => (int) (strlen($text) / 4)];
     }

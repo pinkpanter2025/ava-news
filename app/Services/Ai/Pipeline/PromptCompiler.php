@@ -51,6 +51,26 @@ class PromptCompiler
     }
 
     /**
+     * دستور فقط یک مرحله (مثلاً «سئو») به‌همراه قوانین تحریریه؛ برای کارهایی که کل خط تولید را اجرا نمی‌کنند.
+     *
+     * @param  array{title?: string, body?: string, lead?: string}  $source
+     */
+    public function compileStage(string $type, array $source): string
+    {
+        $vars = $this->variables($source);
+        $rules = $this->prompts->rules();
+        $sections = [];
+
+        if ($rules !== '') {
+            $sections[] = "[قوانین تحریریه]\n".$this->render($rules, $vars);
+        }
+
+        $sections[] = '['.AiPrompts::label($type)."]\n".$this->render($this->prompts->get($type), $vars);
+
+        return mb_substr(implode("\n\n", $sections), 0, self::MAX_LENGTH);
+    }
+
+    /**
      * جایگزینی فقط متغیرهای مجاز.
      *
      * @param  array<string, string>  $vars

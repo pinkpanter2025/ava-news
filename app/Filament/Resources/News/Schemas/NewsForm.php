@@ -6,6 +6,7 @@ use App\Enums\NewsStatus;
 use App\Enums\NewsType;
 use App\Filament\Support\ArticleRichEditor;
 use App\Filament\Support\SeoFields;
+use App\Filament\Support\SeoSuggestionAction;
 use App\Models\Media;
 use App\Models\News;
 use App\Models\Tag;
@@ -28,6 +29,7 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Callout;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Group;
@@ -140,8 +142,41 @@ class NewsForm
         return [
             Grid::make(['default' => 1, 'lg' => 3])->schema([
                 Group::make($fields)->columnSpan(['lg' => 2]),
-                Group::make([self::seoBar($locale)])->columnSpan(['lg' => 1]),
+                Group::make([self::seoSuggestionButton($locale), self::seoBar($locale)])->columnSpan(['lg' => 1]),
             ]),
+        ];
+    }
+
+    /**
+     * دکمه‌ی «پیشنهاد سئو با هوش مصنوعی» کنار نوار سئو. چرا هر زبان جدا: پیشنهاد به زبان همان تب ساخته می‌شود.
+     * نسخه‌ی انگلیسی فقط وقتی «نسخه انگلیسی» روشن است دکمه دارد.
+     */
+    private static function seoSuggestionButton(string $locale): Actions
+    {
+        return Actions::make([
+            SeoSuggestionAction::make(
+                $locale,
+                fn (Get $get): array => self::suggestionInput($get, $locale),
+                fn (Get $get): bool => self::canEditFeaturedAlt($get('featured_image')),
+            ),
+        ])->key('seoSuggest_'.$locale)->visible(fn (Get $get): bool => $locale === 'fa' || (bool) $get('en_enabled'));
+    }
+
+    /**
+     * ورودی پیشنهاد سئو از فرم: تیتر، لید، متن (HTML) و نام برچسب‌های انتخاب‌شده.
+     *
+     * @return array<string, mixed>
+     */
+    private static function suggestionInput(Get $get, string $locale): array
+    {
+        $state = self::formState($get);
+        $tagIds = array_filter((array) ($state['tags'] ?? []), 'is_scalar');
+
+        return [
+            'title' => (string) data_get($state, "title.{$locale}", ''),
+            'lead' => (string) data_get($state, "lead.{$locale}", ''),
+            'body' => (string) data_get($state, "body.{$locale}", ''),
+            'tag_names' => $tagIds === [] ? [] : Tag::query()->whereKey($tagIds)->get()->map(fn (Tag $tag): string => $tag->getTranslation('name', 'fa'))->all(),
         ];
     }
 
