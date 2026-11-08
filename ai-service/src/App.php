@@ -8,6 +8,7 @@ use AvaAi\Providers\ClaudeProvider;
 use AvaAi\Providers\DeepSeekProvider;
 use AvaAi\Providers\FakeProvider;
 use AvaAi\Providers\GeminiProvider;
+use AvaAi\Providers\HttpProvider;
 use AvaAi\Providers\Provider;
 use AvaAi\Providers\ProviderException;
 
@@ -22,16 +23,19 @@ final class App
     /** @var array<string, Provider> */
     private array $providers;
 
+    private KeyVault $vault;
+
     public function __construct(
         private readonly Config $config,
         private readonly Store $store,
         private readonly Processor $processor = new Processor,
     ) {
+        $this->vault = new KeyVault($store, $config);
         $this->providers = [
             'fake' => new FakeProvider,
-            'deepseek' => new DeepSeekProvider($config),
-            'gemini' => new GeminiProvider($config),
-            'claude' => new ClaudeProvider($config),
+            'deepseek' => new DeepSeekProvider($config, $this->vault),
+            'gemini' => new GeminiProvider($config, $this->vault),
+            'claude' => new ClaudeProvider($config, $this->vault),
         ];
     }
 
@@ -74,6 +78,14 @@ final class App
             return [200, ['ok' => true, 'providers' => $status, 'time' => time()]];
         }
 
+        if ($path === '/v1/keys' && $method === 'GET') {
+            return $this->keyStatuses();
+        }
+
+        if (preg_match('#^/v1/keys/([a-z]+)(/test)?$#', $path, $match) === 1) {
+            return $this->keyAction($method, $match[1], isset($match[2]), $body);
+        }
+
         if ($method === 'POST' && $path === '/v1/jobs') {
             return $this->submit($body);
         }
@@ -100,6 +112,89 @@ final class App
         $this->run($job);
 
         return true;
+    }
+
+    /**
+     * وضعیت کلید هر ارائه‌دهنده‌ی مجاز (بدون افشای کلید؛ فقط تنظیم‌شده، منبع و ۴ نویسه‌ی آخر).
+     *
+     * @return array{0: int, 1: array<string, mixed>}
+     */
+    private function keyStatuses(): array
+    {
+        $statuses = [];
+        foreach ($this->allowedProviders() as $name) {
+            $provider = $this->providers[$name];
+            if ($provider instanceof HttpProvider) {
+                $statuses[$name] = $this->vault->status($name, $provider->envKeyName());
+            }
+        }
+
+        return [200, ['providers' => $statuses, 'encryption' => $this->vault->available()]];
+    }
+
+    /**
+     * ذخیره، حذف و آزمایش کلید یک ارائه‌دهنده. کلید فقط در بدنه‌ی همین درخواست امضاشده می‌آید.
+     *
+     * @return array{0: int, 1: array<string, mixed>}
+     */
+    private function keyAction(string $method, string $name, bool $test, string $body): array
+    {
+        $provider = $this->providers[$name] ?? null;
+        if (! $provider instanceof HttpProvider || ! in_array($name, $this->allowedProviders(), true)) {
+            return [404, ['error' => 'provider_not_found']];
+        }
+
+        $data = json_decode($body, true);
+        $data = is_array($data) ? $data : [];
+
+        if ($test && $method === 'POST') {
+            return $this->testProvider($provider, (string) ($data['model'] ?? ''));
+        }
+
+        if ($method === 'PUT') {
+            $key = is_string($data['key'] ?? null) ? trim($data['key']) : '';
+            if (preg_match('/^[!-~]{8,400}$/', $key) !== 1) {
+                return [422, ['error' => 'invalid_key']];
+            }
+            if (! $this->vault->available()) {
+                return [409, ['error' => 'key_encryption_not_configured']];
+            }
+
+            $this->vault->put($name, $key);
+
+            return [200, ['ok' => true, 'status' => $this->vault->status($name, $provider->envKeyName())]];
+        }
+
+        if ($method === 'DELETE') {
+            $this->vault->forget($name);
+
+            return [200, ['ok' => true, 'status' => $this->vault->status($name, $provider->envKeyName())]];
+        }
+
+        return [405, ['error' => 'method_not_allowed']];
+    }
+
+    /**
+     * آزمایش اتصال: یک درخواست خیلی کوتاه (چند توکن) با کلید فعلی؛ فقط نتیجه و شمار توکن برمی‌گردد.
+     *
+     * @return array{0: int, 1: array<string, mixed>}
+     */
+    private function testProvider(HttpProvider $provider, string $model): array
+    {
+        if (preg_match('/^[A-Za-z0-9._:-]{1,80}$/', $model) !== 1) {
+            return [422, ['error' => 'invalid_model']];
+        }
+        if (! $provider->isConfigured()) {
+            return [200, ['ok' => false, 'error' => 'کلید این ارائه‌دهنده تنظیم نشده است.']];
+        }
+
+        try {
+            $result = $provider->complete('You are a connection test. Reply with the single word OK.', 'ping', $model, 16);
+        } catch (ProviderException $exception) {
+            return [200, ['ok' => false, 'error' => $exception->getMessage()]];
+        }
+
+        return [200, ['ok' => true, 'tokens_in' => $result['tokens_in'], 'tokens_out' => $result['tokens_out']]];
     }
 
     /** @return array{0: int, 1: array<string, mixed>} */

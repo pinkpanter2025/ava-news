@@ -33,6 +33,51 @@ class AiServiceClient
     }
 
     /**
+     * وضعیت کلید ارائه‌دهنده‌ها روی سرویس (فقط تنظیم‌شده، منبع و ۴ نویسه‌ی آخر).
+     *
+     * @return array{providers: array<string, array{configured: bool, source: string|null, last4: string|null}>, encryption: bool}
+     *
+     * @throws AiServiceException
+     */
+    public function keys(): array
+    {
+        $data = $this->request('GET', '/v1/keys');
+
+        return ['providers' => is_array($data['providers'] ?? null) ? $data['providers'] : [], 'encryption' => (bool) ($data['encryption'] ?? false)];
+    }
+
+    /**
+     * ثبت کلید ارائه‌دهنده روی سرویس: کلید فقط در بدنه‌ی همین درخواست امضاشده می‌رود و در سایت ذخیره یا لاگ نمی‌شود.
+     * پیام خطا همیشه فارسی و ثابت است و هرگز بدنه‌ی درخواست را شامل نمی‌شود.
+     *
+     * @throws AiServiceException
+     */
+    public function saveKey(string $provider, string $apiKey): void
+    {
+        $this->request('PUT', '/v1/keys/'.$provider, ['key' => $apiKey]);
+    }
+
+    /** @throws AiServiceException */
+    public function deleteKey(string $provider): void
+    {
+        $this->request('DELETE', '/v1/keys/'.$provider);
+    }
+
+    /**
+     * آزمایش اتصال یک ارائه‌دهنده با کلید فعلی (چند توکن).
+     *
+     * @return array{ok: bool, error: string|null}
+     *
+     * @throws AiServiceException
+     */
+    public function testKey(string $provider, string $model): array
+    {
+        $data = $this->request('POST', '/v1/keys/'.$provider.'/test', ['model' => $model]);
+
+        return ['ok' => (bool) ($data['ok'] ?? false), 'error' => isset($data['error']) ? (string) $data['error'] : null];
+    }
+
+    /**
      * ارسال یک کار؛ شناسه‌ی کار روی سرویس را برمی‌گرداند.
      *
      * @param  array<string, mixed>  $payload
@@ -103,6 +148,18 @@ class AiServiceClient
 
         if ($response->status() === 429) {
             throw new AiServiceException('سرویس هوش مصنوعی موقتاً درخواست‌ها را محدود کرده است.');
+        }
+
+        // خطاهای شناخته‌شده‌ی سرویس با پیام فارسی ثابت (هرگز متن خام پاسخ یا درخواست)
+        $known = [
+            'key_encryption_not_configured' => 'روی سرویس KEY_ENCRYPTION_SECRET تنظیم نشده است؛ ذخیره‌ی کلید ممکن نیست.',
+            'invalid_key' => 'کلید واردشده معتبر نیست (حداقل ۸ نویسه، بدون فاصله).',
+            'provider_not_found' => 'این ارائه‌دهنده روی سرویس مجاز نیست.',
+            'provider_not_allowed' => 'این ارائه‌دهنده روی سرویس مجاز نیست.',
+        ];
+        $error = $response->json('error');
+        if (is_string($error) && isset($known[$error])) {
+            throw new AiServiceException($known[$error]);
         }
 
         $data = $response->json();

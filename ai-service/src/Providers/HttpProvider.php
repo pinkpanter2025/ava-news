@@ -5,25 +5,33 @@ declare(strict_types=1);
 namespace AvaAi\Providers;
 
 use AvaAi\Config;
+use AvaAi\KeyVault;
 
 /**
  * پایه‌ی ارائه‌دهنده‌های HTTP: درخواست JSON با curl، تایم‌اوت و بدون نشت کلید در پیام خطا.
  */
 abstract class HttpProvider implements Provider
 {
-    public function __construct(protected readonly Config $config) {}
+    public function __construct(protected readonly Config $config, protected readonly ?KeyVault $vault = null) {}
+
+    /** نام متغیر env کلید (برای وضعیت پنل) */
+    public function envKeyName(): string
+    {
+        return $this->keyName();
+    }
 
     /** نام متغیر env کلید API */
     abstract protected function keyName(): string;
 
     public function isConfigured(): bool
     {
-        return $this->config->get($this->keyName()) !== '';
+        return $this->key() !== '';
     }
 
+    /** کلید پنل (رمزنگاری‌شده) اولویت دارد؛ وگرنه متغیر env */
     protected function key(): string
     {
-        return $this->config->get($this->keyName());
+        return $this->vault?->find($this->name()) ?? $this->config->get($this->keyName());
     }
 
     /**

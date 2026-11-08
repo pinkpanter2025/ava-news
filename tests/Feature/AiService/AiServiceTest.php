@@ -166,4 +166,94 @@ class AiServiceTest extends TestCase
 
         $this->assertSame($a, $b);
     }
+
+    private function keyApp(array $env = []): array
+    {
+        $store = new Store(':memory:');
+        $config = new Config($env + ['SHARED_SECRET' => self::SECRET, 'ALLOWED_PROVIDERS' => 'fake,deepseek,gemini', 'RATE_LIMIT_PER_MINUTE' => '1000', 'KEY_ENCRYPTION_SECRET' => 'vault-secret-vault-secret-1234']);
+
+        return [new App($config, $store), $store];
+    }
+
+    public function test_provider_key_is_encrypted_at_rest_and_only_status_and_last4_are_returned(): void
+    {
+        [$app, $store] = $this->keyApp();
+        $key = 'sk-live-ABCDEFGHIJKLMNOP-1234';
+
+        [$status, $saved] = $this->call($app, 'PUT', '/v1/keys/deepseek', ['key' => $key]);
+        $this->assertSame(200, $status);
+        $this->assertSame(['configured' => true, 'source' => 'panel', 'last4' => '1234'], $saved['status']);
+        $this->assertStringNotContainsString($key, (string) json_encode($saved));
+
+        // رمزنگاری‌شده در دیتابیس: نه کلید خام، نه بخشی از آن
+        $stored = $store->keyGet('deepseek');
+        $this->assertNotNull($stored);
+        $this->assertStringNotContainsString($key, $stored['ciphertext']);
+        $this->assertStringNotContainsString('ABCDEFGH', $stored['ciphertext']);
+        $this->assertSame('1234', $stored['last4']);
+
+        [, $list] = $this->call($app, 'GET', '/v1/keys');
+        $this->assertSame(['deepseek' => ['configured' => true, 'source' => 'panel', 'last4' => '1234'], 'gemini' => ['configured' => false, 'source' => null, 'last4' => null]], $list['providers']);
+        $this->assertTrue($list['encryption']);
+        $this->assertStringNotContainsString($key, (string) json_encode($list));
+
+        // ping هم فقط «تنظیم شده» می‌گوید
+        $this->assertTrue($this->call($app, 'GET', '/v1/ping')[1]['providers']['deepseek']);
+
+        // حذف
+        [, $deleted] = $this->call($app, 'DELETE', '/v1/keys/deepseek');
+        $this->assertFalse($deleted['status']['configured']);
+        $this->assertNull($store->keyGet('deepseek'));
+    }
+
+    public function test_panel_key_has_priority_over_env_and_env_is_the_fallback(): void
+    {
+        [$app] = $this->keyApp(['GEMINI_API_KEY' => 'env-gemini-key-WXYZ']);
+
+        [, $list] = $this->call($app, 'GET', '/v1/keys');
+        $this->assertSame(['configured' => true, 'source' => 'env', 'last4' => 'WXYZ'], $list['providers']['gemini']);
+
+        $this->call($app, 'PUT', '/v1/keys/gemini', ['key' => 'panel-gemini-key-9999']);
+        [, $list] = $this->call($app, 'GET', '/v1/keys');
+        $this->assertSame(['configured' => true, 'source' => 'panel', 'last4' => '9999'], $list['providers']['gemini']);
+
+        $this->call($app, 'DELETE', '/v1/keys/gemini');
+        [, $list] = $this->call($app, 'GET', '/v1/keys');
+        $this->assertSame('env', $list['providers']['gemini']['source']);
+    }
+
+    public function test_key_endpoints_validate_authenticate_and_need_the_encryption_secret(): void
+    {
+        [$app] = $this->keyApp();
+
+        $this->assertSame(401, $this->call($app, 'PUT', '/v1/keys/deepseek', ['key' => 'sk-abcdefgh-1234'], 'wrong')[0]);
+        $this->assertSame('invalid_key', $this->call($app, 'PUT', '/v1/keys/deepseek', ['key' => 'short'])[1]['error']);
+        $this->assertSame('invalid_key', $this->call($app, 'PUT', '/v1/keys/deepseek', ['key' => 'has space inside 12345'])[1]['error']);
+        $this->assertSame(404, $this->call($app, 'PUT', '/v1/keys/fake', ['key' => 'sk-abcdefgh-1234'])[0]);
+        $this->assertSame(404, $this->call($app, 'PUT', '/v1/keys/claude', ['key' => 'sk-abcdefgh-1234'])[0]);
+
+        [$bare] = $this->keyApp(['KEY_ENCRYPTION_SECRET' => '']);
+        [$status, $body] = $this->call($bare, 'PUT', '/v1/keys/deepseek', ['key' => 'sk-abcdefgh-1234']);
+        $this->assertSame(409, $status);
+        $this->assertSame('key_encryption_not_configured', $body['error']);
+    }
+
+    public function test_key_test_endpoint_reports_missing_key_and_validates_the_model(): void
+    {
+        [$app] = $this->keyApp();
+
+        $this->assertSame('invalid_model', $this->call($app, 'POST', '/v1/keys/deepseek/test', ['model' => 'bad model'])[1]['error']);
+        [, $result] = $this->call($app, 'POST', '/v1/keys/deepseek/test', ['model' => 'deepseek-chat']);
+        $this->assertFalse($result['ok']);
+        $this->assertStringContainsString('تنظیم نشده', $result['error']);
+    }
+
+    public function test_undecryptable_key_after_secret_change_is_treated_as_missing(): void
+    {
+        [$app, $store] = $this->keyApp();
+        $this->call($app, 'PUT', '/v1/keys/deepseek', ['key' => 'sk-abcdefgh-1234']);
+
+        $other = new App(new Config(['SHARED_SECRET' => self::SECRET, 'ALLOWED_PROVIDERS' => 'fake,deepseek', 'RATE_LIMIT_PER_MINUTE' => '1000', 'KEY_ENCRYPTION_SECRET' => 'a-different-secret-1234567890']), $store);
+        $this->assertFalse($this->call($other, 'GET', '/v1/keys')[1]['providers']['deepseek']['configured']);
+    }
 }

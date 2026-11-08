@@ -37,6 +37,7 @@ final class Store
             tokens_in INTEGER NOT NULL DEFAULT 0, tokens_out INTEGER NOT NULL DEFAULT 0,
             created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)');
         $this->pdo->exec('CREATE INDEX IF NOT EXISTS jobs_status_index ON jobs (status, created_at)');
+        $this->pdo->exec('CREATE TABLE IF NOT EXISTS provider_keys (provider TEXT PRIMARY KEY, ciphertext TEXT NOT NULL, last4 TEXT NOT NULL, updated_at INTEGER NOT NULL)');
         $this->pdo->exec('CREATE TABLE IF NOT EXISTS nonces (signature TEXT PRIMARY KEY, expires_at INTEGER NOT NULL)');
         $this->pdo->exec('CREATE TABLE IF NOT EXISTS rate (key TEXT NOT NULL, minute INTEGER NOT NULL, hits INTEGER NOT NULL, PRIMARY KEY (key, minute))');
     }
@@ -116,6 +117,31 @@ final class Store
         $this->pdo->prepare("UPDATE jobs SET status = 'queued', updated_at = ? WHERE status = 'running' AND updated_at < ?")->execute([$now, $now - $stuckSeconds]);
         $this->pdo->prepare('DELETE FROM nonces WHERE expires_at < ?')->execute([$now]);
         $this->pdo->prepare('DELETE FROM rate WHERE minute < ?')->execute([intdiv($now, 60) - 5]);
+    }
+
+    /** کلید رمزنگاری‌شده‌ی ارائه‌دهنده (base64) و ۴ نویسه‌ی آخر کلید اصلی برای نمایش وضعیت */
+    public function keyPut(string $provider, string $ciphertext, string $last4): void
+    {
+        $this->pdo->prepare('INSERT INTO provider_keys (provider, ciphertext, last4, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(provider) DO UPDATE SET ciphertext = excluded.ciphertext, last4 = excluded.last4, updated_at = excluded.updated_at')
+            ->execute([$provider, $ciphertext, $last4, time()]);
+    }
+
+    /** @return array{ciphertext: string, last4: string}|null */
+    public function keyGet(string $provider): ?array
+    {
+        $statement = $this->pdo->prepare('SELECT ciphertext, last4 FROM provider_keys WHERE provider = ?');
+        $statement->execute([$provider]);
+        $row = $statement->fetch(PDO::FETCH_ASSOC);
+
+        return is_array($row) ? ['ciphertext' => (string) $row['ciphertext'], 'last4' => (string) $row['last4']] : null;
+    }
+
+    public function keyDelete(string $provider): bool
+    {
+        $statement = $this->pdo->prepare('DELETE FROM provider_keys WHERE provider = ?');
+        $statement->execute([$provider]);
+
+        return $statement->rowCount() > 0;
     }
 
     /** امضا فقط یک بار؛ false یعنی قبلاً دیده شده (تکرار) */

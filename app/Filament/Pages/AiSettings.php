@@ -20,11 +20,14 @@ use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\EmbeddedSchema;
 use Filament\Schemas\Components\Form;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Support\Components\Attributes\Unexposed;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\Facades\RateLimiter;
 use UnitEnum;
 
 /**
@@ -73,8 +76,25 @@ class AiSettings extends Page
         return $user instanceof User && $user->hasRole('super_admin') && $user->can('ai.manage');
     }
 
+    /**
+     * وضعیت کلید هر ارائه‌دهنده روی سرویس (فقط تنظیم‌شده، منبع و ۴ رقم آخر؛ خود کلید هرگز به سایت برنمی‌گردد).
+     *
+     * @var array<string, array{configured: bool, source: string|null, last4: string|null}>
+     */
+    public array $keyStatuses = [];
+
+    /** آیا سرویس کلید رمزنگاری دارد (بدون آن ذخیره‌ی کلید از پنل ممکن نیست)؟ */
+    public bool $keyEncryption = true;
+
+    /** پیام خطای خواندن وضعیت (مثلاً سرویس در دسترس نیست) */
+    public ?string $keyError = null;
+
+    /** ارائه‌دهنده‌هایی که کلید API می‌گیرند (fake کلید ندارد) */
+    public const KEY_PROVIDERS = ['deepseek', 'gemini', 'claude'];
+
     public function mount(): void
     {
+        $this->refreshKeyStatuses();
         $settings = app(SettingService::class);
         $prompts = app(AiPrompts::class);
 
@@ -133,9 +153,147 @@ class AiSettings extends Page
                     ->maxValue(self::MAX_BUDGET)
                     ->step(0.01)
                     ->extraInputAttributes(['dir' => 'ltr']),
+                $this->keysSection(),
                 ...array_map(fn (string $type): Textarea => $this->promptField($type), AiPrompts::TYPES),
             ])
             ->statePath('data');
+    }
+
+    /** وضعیت کلیدها را از سرویس می‌خواند؛ خطا (قطع سرویس) صفحه را خراب نمی‌کند */
+    public function refreshKeyStatuses(): void
+    {
+        try {
+            $keys = app(AiServiceClient::class)->keys();
+            $this->keyStatuses = $keys['providers'];
+            $this->keyEncryption = $keys['encryption'];
+            $this->keyError = null;
+        } catch (AiServiceException $exception) {
+            $this->keyStatuses = [];
+            $this->keyError = $exception->getMessage();
+        }
+    }
+
+    /** بخش «کلید ارائه‌دهنده‌ها»: وضعیت، ثبت/تغییر، حذف و تست اتصال برای هر ارائه‌دهنده */
+    private function keysSection(): Section
+    {
+        $groups = [];
+
+        foreach (self::KEY_PROVIDERS as $provider) {
+            $groups[] = Text::make(fn (): string => (self::providerOptions()[$provider] ?? $provider).': '.$this->keyStatusText($provider))
+                ->weight('bold');
+            $groups[] = Actions::make([
+                Action::make('setKey_'.$provider)
+                    ->label('ثبت یا تغییر کلید')
+                    ->icon(Heroicon::OutlinedKey)
+                    ->modalHeading('کلید API '.(self::providerOptions()[$provider] ?? $provider))
+                    ->modalDescription('کلید فقط با درخواست امضاشده به سرویس هوش مصنوعی فرستاده و همان‌جا رمزنگاری می‌شود؛ در سایت ذخیره یا لاگ نمی‌شود.')
+                    ->modalSubmitActionLabel('ثبت کلید')
+                    ->schema([
+                        TextInput::make('api_key')->label('کلید API')->password()->required()->minLength(8)->maxLength(400)
+                            ->autocomplete('off')->rule('regex:/^\S+$/')->extraInputAttributes(['dir' => 'ltr']),
+                    ])
+                    ->action(fn (array $data) => $this->saveKey($provider, (string) ($data['api_key'] ?? ''))),
+                Action::make('deleteKey_'.$provider)
+                    ->label('حذف کلید')
+                    ->icon(Heroicon::OutlinedTrash)
+                    ->color('danger')
+                    ->requiresConfirmation()
+                    ->modalDescription('کلید ثبت‌شده از پنل روی سرویس پاک می‌شود. اگر کلید env هم باشد همان به‌کار می‌رود.')
+                    ->visible(fn (): bool => ($this->keyStatuses[$provider]['source'] ?? null) === 'panel')
+                    ->action(fn () => $this->deleteKey($provider)),
+                Action::make('testKey_'.$provider)
+                    ->label('تست اتصال')
+                    ->icon(Heroicon::OutlinedSignal)
+                    ->color('gray')
+                    ->visible(fn (): bool => (bool) ($this->keyStatuses[$provider]['configured'] ?? false))
+                    ->action(fn () => $this->testKey($provider)),
+            ])->key('keys_'.$provider);
+        }
+
+        return Section::make('کلید ارائه‌دهنده‌ها')
+            ->description('فقط وضعیت و ۴ رقم آخر نشان داده می‌شود. کلید واردشده هیچ‌وقت در سایت اصلی ذخیره یا لاگ نمی‌شود.')
+            ->schema([
+                Text::make(fn (): string => $this->keyError ?? 'روی سرویس KEY_ENCRYPTION_SECRET تنظیم نشده؛ ثبت کلید از پنل ممکن نیست (کلید env کار می‌کند).')
+                    ->visible(fn (): bool => $this->keyError !== null || ! $this->keyEncryption)
+                    ->color('danger'),
+                ...$groups,
+            ]);
+    }
+
+    private function keyStatusText(string $provider): string
+    {
+        $status = $this->keyStatuses[$provider] ?? null;
+
+        if ($status === null) {
+            return $this->keyError !== null ? 'نامشخص' : 'تنظیم نشده';
+        }
+
+        if (! $status['configured']) {
+            return 'تنظیم نشده';
+        }
+
+        return 'تنظیم شده (••••'.$status['last4'].')'.($status['source'] === 'env' ? ' — از env سرویس' : '');
+    }
+
+    /** ثبت کلید روی سرویس؛ هیچ بخشی از کلید در لاگ یا پیام نمی‌آید */
+    private function saveKey(string $provider, string $apiKey): void
+    {
+        abort_unless(self::canAccess() && in_array($provider, self::KEY_PROVIDERS, true), 403);
+
+        try {
+            app(AiServiceClient::class)->saveKey($provider, $apiKey);
+        } catch (AiServiceException $exception) {
+            Notification::make()->danger()->title('کلید ثبت نشد')->body($exception->getMessage())->send();
+
+            return;
+        }
+
+        activity(self::LOG_NAME)->causedBy(Filament::auth()->user())->event('key_saved')->withProperties(['provider' => $provider])->log('ثبت کلید ارائه‌دهنده‌ی هوش مصنوعی');
+        Notification::make()->success()->title('کلید روی سرویس ثبت شد')->send();
+        $this->refreshKeyStatuses();
+    }
+
+    private function deleteKey(string $provider): void
+    {
+        abort_unless(self::canAccess() && in_array($provider, self::KEY_PROVIDERS, true), 403);
+
+        try {
+            app(AiServiceClient::class)->deleteKey($provider);
+        } catch (AiServiceException $exception) {
+            Notification::make()->danger()->title('کلید حذف نشد')->body($exception->getMessage())->send();
+
+            return;
+        }
+
+        activity(self::LOG_NAME)->causedBy(Filament::auth()->user())->event('key_deleted')->withProperties(['provider' => $provider])->log('حذف کلید ارائه‌دهنده‌ی هوش مصنوعی');
+        Notification::make()->success()->title('کلید از سرویس حذف شد')->send();
+        $this->refreshKeyStatuses();
+    }
+
+    /** تست اتصال یک ارائه‌دهنده با اولین مدلش؛ هر تست پول واقعی خرج می‌کند، پس سقف ۶ تست در دقیقه برای هر کاربر */
+    private function testKey(string $provider): void
+    {
+        abort_unless(self::canAccess() && in_array($provider, self::KEY_PROVIDERS, true), 403);
+
+        $limiter = 'ai-key-test:'.Filament::auth()->id();
+        if (RateLimiter::tooManyAttempts($limiter, 6)) {
+            Notification::make()->warning()->title('تعداد تست‌ها زیاد است؛ یک دقیقه بعد دوباره امتحان کنید')->send();
+
+            return;
+        }
+        RateLimiter::hit($limiter, 60);
+
+        try {
+            $result = app(AiServiceClient::class)->testKey($provider, self::models($provider)[0] ?? '');
+        } catch (AiServiceException $exception) {
+            Notification::make()->danger()->title('اتصال برقرار نشد')->body($exception->getMessage())->send();
+
+            return;
+        }
+
+        $result['ok']
+            ? Notification::make()->success()->title('اتصال به '.(self::providerOptions()[$provider] ?? $provider).' برقرار است')->send()
+            : Notification::make()->danger()->title('تست ناموفق بود')->body((string) $result['error'])->send();
     }
 
     /** دکمه‌ی «تست اتصال» بالای صفحه: ping امضاشده به سرویس و وضعیت کلید ارائه‌دهنده‌ی انتخاب‌شده */
