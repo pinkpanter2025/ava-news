@@ -116,4 +116,41 @@ class AiServiceClientTest extends TestCase
 
         Livewire::test(AiSettings::class)->callAction('testConnection')->assertNotified();
     }
+
+    public function test_short_site_secret_gives_a_clear_persian_error(): void
+    {
+        config(['automation.ai.secret' => 'too-short-secret']);
+
+        $this->expectExceptionMessage('حداقل ۳۲ نویسه');
+        app(AiServiceClient::class)->ping();
+    }
+
+    public function test_api_key_is_never_sent_over_plain_http_to_another_host(): void
+    {
+        config(['automation.ai.url' => 'http://ai.example.org']);
+        Http::fake();
+
+        try {
+            app(AiServiceClient::class)->saveKey('deepseek', 'sk-plain-http-key-123456');
+            $this->fail('ارسال کلید روی http باید رد شود');
+        } catch (AiServiceException $exception) {
+            $this->assertStringContainsString('https', $exception->getMessage());
+        }
+        Http::assertNothingSent();
+    }
+
+    public function test_api_key_over_http_is_allowed_only_on_the_same_server(): void
+    {
+        foreach (['http://127.0.0.1:8090', 'http://localhost:8090', 'http://[::1]:8090'] as $url) {
+            config(['automation.ai.url' => $url]);
+            $this->fakeService($this->service);
+
+            try {
+                app(AiServiceClient::class)->saveKey('deepseek', 'sk-loopback-key-123456');
+            } catch (AiServiceException $exception) {
+                // سرویس آزمایشی KEY_ENCRYPTION_SECRET ندارد؛ مهم این است که درخواست فرستاده شد (نه خطای https)
+                $this->assertStringNotContainsString('https', $exception->getMessage(), $url);
+            }
+        }
+    }
 }

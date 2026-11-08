@@ -22,13 +22,17 @@ final class Signer
 
     public const MAX_SKEW_SECONDS = 300;
 
-    public static function sign(string $secret, int $timestamp, string $nonce, string $method, string $pathWithQuery, string $body): string
+    /** حداقل طول کلید مشترک؛ کلید کوتاه از روی یک درخواست شنودشده با حدس آفلاین پیدا می‌شود */
+    public const MIN_SECRET_LENGTH = 32;
+
+    // SensitiveParameter: کلید و بدنه (که ممکن است کلید API باشد) در stack trace لاگ‌ها نیایند
+    public static function sign(#[\SensitiveParameter] string $secret, int $timestamp, string $nonce, string $method, string $pathWithQuery, #[\SensitiveParameter] string $body): string
     {
         return hash_hmac('sha256', self::message($timestamp, $nonce, $method, $pathWithQuery, $body), $secret);
     }
 
     /** @return array<string, string> */
-    public static function headers(string $secret, string $method, string $pathWithQuery, string $body, ?int $timestamp = null, ?string $nonce = null): array
+    public static function headers(#[\SensitiveParameter] string $secret, string $method, string $pathWithQuery, #[\SensitiveParameter] string $body, ?int $timestamp = null, ?string $nonce = null): array
     {
         $timestamp ??= time();
         $nonce ??= bin2hex(random_bytes(12));
@@ -40,10 +44,10 @@ final class Signer
         ];
     }
 
-    public static function verify(string $secret, string $timestamp, string $nonce, string $signature, string $method, string $pathWithQuery, string $body, ?int $now = null): bool
+    public static function verify(#[\SensitiveParameter] string $secret, string $timestamp, string $nonce, string $signature, string $method, string $pathWithQuery, #[\SensitiveParameter] string $body, ?int $now = null): bool
     {
-        // کلید خالی هرگز پذیرفته نمی‌شود (راه‌اندازی ناقص نباید سرویس را باز بگذارد)
-        if ($secret === '' || ! ctype_digit($timestamp) || $signature === '' || preg_match('/^[a-f0-9]{16,64}$/', $nonce) !== 1) {
+        // کلید خالی یا کوتاه هرگز پذیرفته نمی‌شود (راه‌اندازی ناقص یا ضعیف نباید سرویس را باز بگذارد)
+        if (strlen($secret) < self::MIN_SECRET_LENGTH || ! ctype_digit($timestamp) || $signature === '' || preg_match('/^[a-f0-9]{16,64}$/', $nonce) !== 1) {
             return false;
         }
 
@@ -54,7 +58,7 @@ final class Signer
         return hash_equals(self::sign($secret, (int) $timestamp, $nonce, $method, $pathWithQuery, $body), $signature);
     }
 
-    private static function message(int $timestamp, string $nonce, string $method, string $pathWithQuery, string $body): string
+    private static function message(int $timestamp, string $nonce, string $method, string $pathWithQuery, #[\SensitiveParameter] string $body): string
     {
         return $timestamp."\n".$nonce."\n".strtoupper($method)."\n".$pathWithQuery."\n".hash('sha256', $body);
     }

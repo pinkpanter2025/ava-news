@@ -52,8 +52,13 @@ class AiServiceClient
      *
      * @throws AiServiceException
      */
-    public function saveKey(string $provider, string $apiKey): void
+    public function saveKey(string $provider, #[\SensitiveParameter] string $apiKey): void
     {
+        // کلید API فقط با https (یا روی همین سرور) فرستاده می‌شود؛ امضای HMAC بدنه را رمزنگاری نمی‌کند و روی http شنود می‌شود
+        if (! $this->transportIsSecure()) {
+            throw new AiServiceException('برای ثبت کلید، آدرس سرویس هوش مصنوعی باید https باشد (یا سرویس روی همین سرور).');
+        }
+
         $this->request('PUT', '/v1/keys/'.$provider, ['key' => $apiKey]);
     }
 
@@ -123,10 +128,15 @@ class AiServiceClient
      *
      * @throws AiServiceException
      */
-    private function request(string $method, string $path, ?array $json = null, array $tolerated = []): array
+    private function request(string $method, string $path, #[\SensitiveParameter] ?array $json = null, array $tolerated = []): array
     {
         if (! $this->isConfigured()) {
             throw new AiServiceException('آدرس یا کلید مشترک سرویس هوش مصنوعی در env تنظیم نشده است.');
+        }
+
+        // سرویس کلید کوتاه را نمی‌پذیرد؛ پیام روشن به‌جای «امضا پذیرفته نشد»
+        if (strlen((string) config('automation.ai.secret')) < Signer::MIN_SECRET_LENGTH) {
+            throw new AiServiceException('کلید مشترک سرویس هوش مصنوعی (AI_SERVICE_SECRET) باید حداقل ۳۲ نویسه باشد.');
         }
 
         $body = $json === null ? '' : (string) json_encode($json, JSON_UNESCAPED_UNICODE);
@@ -178,6 +188,15 @@ class AiServiceClient
             ->timeout(max(1, (int) config('automation.ai.timeout', 10)))
             ->acceptJson()
             ->contentType('application/json');
+    }
+
+    /** https، یا http فقط وقتی سرویس روی همین سرور است (loopback) */
+    private function transportIsSecure(): bool
+    {
+        $scheme = strtolower((string) parse_url($this->baseUrl(), PHP_URL_SCHEME));
+        $host = trim(strtolower((string) parse_url($this->baseUrl(), PHP_URL_HOST)), '[]');
+
+        return $scheme === 'https' || ($scheme === 'http' && in_array($host, ['127.0.0.1', '::1', 'localhost'], true));
     }
 
     private function baseUrl(): string

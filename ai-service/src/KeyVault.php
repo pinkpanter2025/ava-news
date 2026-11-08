@@ -24,7 +24,7 @@ final class KeyVault
         return strlen($this->config->get('KEY_ENCRYPTION_SECRET')) >= 16;
     }
 
-    public function put(string $provider, string $apiKey): void
+    public function put(string $provider, #[\SensitiveParameter] string $apiKey): void
     {
         $nonce = random_bytes(SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
         $cipher = sodium_crypto_secretbox($apiKey, $nonce, $this->secret());

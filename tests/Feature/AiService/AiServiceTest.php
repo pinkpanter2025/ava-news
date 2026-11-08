@@ -256,4 +256,26 @@ class AiServiceTest extends TestCase
         $other = new App(new Config(['SHARED_SECRET' => self::SECRET, 'ALLOWED_PROVIDERS' => 'fake,deepseek', 'RATE_LIMIT_PER_MINUTE' => '1000', 'KEY_ENCRYPTION_SECRET' => 'a-different-secret-1234567890']), $store);
         $this->assertFalse($this->call($other, 'GET', '/v1/keys')[1]['providers']['deepseek']['configured']);
     }
+
+    public function test_short_shared_secret_never_authenticates(): void
+    {
+        // کلید کوتاه با حدس آفلاین از روی یک درخواست شنودشده پیدا می‌شود؛ حتی امضای درستش هم پذیرفته نمی‌شود
+        $short = str_repeat('a', Signer::MIN_SECRET_LENGTH - 1);
+        $headers = [];
+        foreach (Signer::headers($short, 'GET', '/v1/ping', '') as $name => $value) {
+            $headers[strtolower($name)] = $value;
+        }
+
+        $this->assertSame(401, $this->app(['SHARED_SECRET' => $short])->handle('GET', '/v1/ping', $headers, '', '1.1.1.1')[0]);
+    }
+
+    public function test_secrets_are_redacted_from_stack_traces(): void
+    {
+        // کلید و بدنه‌ی امضا (که ممکن است کلید API باشد) با SensitiveParameter در trace لاگ خطا نمی‌آیند
+        $reflection = new \ReflectionMethod(Signer::class, 'sign');
+        foreach (['secret', 'body'] as $name) {
+            $parameter = array_values(array_filter($reflection->getParameters(), fn (\ReflectionParameter $p): bool => $p->getName() === $name))[0];
+            $this->assertNotEmpty($parameter->getAttributes(\SensitiveParameter::class), $name);
+        }
+    }
 }

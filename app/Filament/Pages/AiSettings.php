@@ -324,7 +324,7 @@ class AiSettings extends Page
     }
 
     /** ثبت کلید روی سرویس؛ هیچ بخشی از کلید در لاگ یا پیام نمی‌آید */
-    private function saveKey(string $provider, string $apiKey): void
+    private function saveKey(string $provider, #[\SensitiveParameter] string $apiKey): void
     {
         abort_unless(self::canAccess() && in_array($provider, self::KEY_PROVIDERS, true), 403);
 
