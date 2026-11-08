@@ -6,6 +6,7 @@ use App\Filament\Resources\NewsletterSubscribers\Pages\ListNewsletterSubscribers
 use App\Models\NewsletterSubscriber;
 use App\Models\User;
 use App\Services\AdminActionException;
+use App\Services\Newsletter\DailyDigest;
 use App\Services\Newsletter\NewsletterExporter;
 use App\Services\Newsletter\NewsletterSender;
 use App\Services\Newsletter\NewsletterService;
@@ -31,6 +32,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\HtmlString;
 use UnitEnum;
 
 /**
@@ -160,6 +162,7 @@ class NewsletterSubscriberResource extends Resource
                     })
                     ->successNotificationTitle('مشترک اضافه شد'),
                 self::sendAction(),
+                self::digestPreviewAction(),
                 self::exportAction(NewsletterExporter::FORMAT_CSV, 'خروجی CSV'),
                 self::exportAction(NewsletterExporter::FORMAT_XLSX, 'خروجی اکسل'),
             ])
@@ -201,6 +204,23 @@ class NewsletterSubscriberResource extends Resource
     public static function getRecordTitle(?Model $record): string
     {
         return $record instanceof NewsletterSubscriber ? $record->email : 'مشترک';
+    }
+
+    /**
+     * پیش‌نمایش خلاصه‌ی روزانه‌ی امروز دقیقاً با قالب ایمیل؛ چیزی ارسال نمی‌شود.
+     * داخل iframe با sandbox کامل (بدون اسکریپت) نمایش داده می‌شود تا استایل ایمیل پنل را خراب نکند.
+     */
+    private static function digestPreviewAction(): Action
+    {
+        return Action::make('digestPreview')
+            ->label('پیش‌نمایش خلاصه روزانه')
+            ->icon(Heroicon::OutlinedEye)
+            ->color('gray')
+            ->visible(fn (): bool => self::userCan('send'))
+            ->modalHeading('پیش‌نمایش خلاصه‌ی روزانه‌ی امروز')
+            ->modalSubmitAction(false)
+            ->modalCancelActionLabel('بستن')
+            ->modalContent(fn (): HtmlString => new HtmlString(app(DailyDigest::class)->previewHtml(now())));
     }
 
     /**

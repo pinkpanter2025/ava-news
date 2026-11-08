@@ -40,6 +40,8 @@ class SettingSeeder extends Seeder
             'visit_retention_days' => 90,
             // آستانه‌ی شباهت تیتر برای حذف خبر تکراری RSS (درصد)
             'rss_title_similarity' => 85,
+            // ساعت ارسال خلاصه‌ی روزانه‌ی خبرنامه (۰ تا ۲۳)
+            'newsletter_digest_hour' => 20,
         ];
     }
 

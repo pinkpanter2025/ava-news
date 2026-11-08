@@ -111,3 +111,10 @@
 - کارهای بزرگ ناقص (فقط گزارش شده، شروع نشده): دریافت خودکار قیمت از منابع؛ دریافت زمان‌بندی‌شده‌ی RSS؛ خط تولید هوش مصنوعی (RSS ← پیش‌نویس خبر و ثبت AiJob).
 - کارهای فاز ۴ و بعد: ساخت سایت عمومی React/Inertia/SSR از روی docs/design (صفحه اصلی، خبر، دسته، موبایل)، نمایش شبکه‌های اجتماعی در فوتر، نقشه‌ی سایت و Google News، schema، hreflang، جستجوی Meilisearch، Redis روی سرور اصلی.
 - نیاز از مدیر پروژه: وارد کردن کلید ارائه‌دهنده‌ی هوش مصنوعی (DeepSeek) از پنل، تنظیم `DB_DUMP_BINARY_PATH` روی سرور اصلی، روشن نگه‌داشتن worker صف.
+
+## ۱۲. فاز ۵ (اتوماسیون) و فاز ۴ تمام‌شده
+
+- سایت عمومی (فاز ۴) کامل است: دو زبانه (/en)، چیدمان دو ستونی با ستون کناری ۳۰۰ (float + flow-root)، تبلیغ فقط در ستون کناری (جایگاه‌های home_sidebar، home_sidebar_2، article_sidebar، category_sidebar)، کلیدهای member_registration و member_login.
+- فاز ۵: ویژگی‌های auto_prices، auto_rss، ai_pipeline، daily_digest (گروه «خودکارسازی»). منابع قیمت (PriceSourceUpdater)، RSS (RssFeedFetcher)، سرویس هوش مصنوعی مستقل در `ai-service/` (PHP سبک، امضای HMAC، pull؛ راهنما docs/ai-service.md)، خط تولید (AiPipeline ← AutoNewsCreator: خبر همیشه «منتظر تأیید»، بدون تصویر، نویسنده‌ی سیستمی «تحریریه آوا نیوز» با users.is_system)، هزینه و سقف (AiCostCalculator، AiBudget)، خلاصه‌ی روزانه‌ی خبرنامه (DailyDigest). جدول ai_providers حذف شد: کلید API ارائه‌دهنده‌ها فقط روی سرویس است.
+- env تازه: AI_SERVICE_URL، AI_SERVICE_SECRET، AI_SERVICE_PROVIDER (و اختیاری: PRICE_*، RSS_*، AI_PIPELINE_*)؛ در تست‌ها خالی اجبار می‌شود.
+- زمان‌بند و worker: docs/deploy-notes.md.

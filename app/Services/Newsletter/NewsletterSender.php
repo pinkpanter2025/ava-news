@@ -58,14 +58,7 @@ class NewsletterSender
             throw new AdminActionException('متن خبرنامه حداکثر '.self::MAX_BODY_LENGTH.' نویسه می‌تواند باشد.');
         }
 
-        $queued = 0;
-
-        NewsletterSubscriber::query()->active()->orderBy('id')->chunkById(self::CHUNK_SIZE, function ($subscribers) use ($cleanSubject, $cleanBody, &$queued): void {
-            foreach ($subscribers as $subscriber) {
-                Mail::to($subscriber->email)->queue(new NewsletterMail($cleanSubject, $cleanBody, $this->unsubscribeUrl($subscriber)));
-                $queued++;
-            }
-        });
+        $queued = $this->queueToActive($cleanSubject, $cleanBody);
 
         // فهرست ایمیل‌ها در لاگ نمی‌آید (داده شخصی)؛ فقط تعداد
         activity(NewsletterService::LOG_NAME)
@@ -73,6 +66,29 @@ class NewsletterSender
             ->event('sent')
             ->withProperties(['recipients' => $queued])
             ->log('ارسال خبرنامه');
+
+        return $queued;
+    }
+
+    /**
+     * صف‌کردن یک خبرنامه‌ی از پیش پاک‌سازی‌شده برای همه‌ی مشترکین فعال (بدون کاربر و Gate).
+     * فقط برای کار خودکار سیستم (خلاصه‌ی روزانه)؛ ارسال دستی مدیر همیشه از send با Gate می‌گذرد.
+     * ایمیل خاموش باشد هیچ‌چیز صف نمی‌شود.
+     */
+    public function queueToActive(string $subject, string $body): int
+    {
+        if (! EmailSwitch::enabled()) {
+            return 0;
+        }
+
+        $queued = 0;
+
+        NewsletterSubscriber::query()->active()->orderBy('id')->chunkById(self::CHUNK_SIZE, function ($subscribers) use ($subject, $body, &$queued): void {
+            foreach ($subscribers as $subscriber) {
+                Mail::to($subscriber->email)->queue(new NewsletterMail($subject, $body, $this->unsubscribeUrl($subscriber)));
+                $queued++;
+            }
+        });
 
         return $queued;
     }
