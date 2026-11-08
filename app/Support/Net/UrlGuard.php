@@ -16,6 +16,11 @@ final class UrlGuard
     /** پورت‌های مجاز؛ سرویس‌های داخلی معمولاً روی پورت‌های دیگر هستند */
     private const ALLOWED_PORTS = [80, 443];
 
+    /** تعداد تلاش و فاصله‌ی ترجمه‌ی DNS (میلی‌ثانیه) */
+    private const DNS_ATTEMPTS = 3;
+
+    private const DNS_RETRY_MS = 300;
+
     /** پسوندهای نام میزبان که فقط داخل شبکه معنا دارند */
     private const INTERNAL_SUFFIXES = ['.localhost', '.local', '.internal', '.lan', '.home', '.corp', '.intranet'];
 
@@ -180,11 +185,19 @@ final class UrlGuard
             return (self::$resolver)($host);
         }
 
+        // چرا چند تلاش: DNS ویندوز و شبکه‌های ناپایدار گاهی یک‌بار جواب خالی می‌دهند؛ بدون تلاش دوباره، منبع قیمت یا
+        // فید معتبر بی‌دلیل «خطادار» می‌شد (نتیجه‌ی خالی هر بار فقط با تأخیر کوتاه دوباره پرسیده می‌شود).
         $ips = [];
-        foreach (@dns_get_record($host, DNS_A + DNS_AAAA) ?: [] as $record) {
-            $ip = $record['ip'] ?? $record['ipv6'] ?? null;
-            if (is_string($ip)) {
-                $ips[] = $ip;
+        for ($attempt = 1; $attempt <= self::DNS_ATTEMPTS && $ips === []; $attempt++) {
+            foreach (@dns_get_record($host, DNS_A + DNS_AAAA) ?: [] as $record) {
+                $ip = $record['ip'] ?? $record['ipv6'] ?? null;
+                if (is_string($ip)) {
+                    $ips[] = $ip;
+                }
+            }
+
+            if ($ips === [] && $attempt < self::DNS_ATTEMPTS) {
+                usleep(self::DNS_RETRY_MS * 1000);
             }
         }
 
