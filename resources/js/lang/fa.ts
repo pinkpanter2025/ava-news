@@ -19,6 +19,7 @@ export const fa = {
     'nav.submenu': 'زیرمنوی',
     'footer.aria': 'پاورقی',
     'footer.menu': 'پیوندها',
+    'footer.contact': 'تماس با ما',
     'footer.social': 'شبکه‌های اجتماعی ما',
     'footer.rights': 'کلیه حقوق برای {name} محفوظ است.',
     'slider.aria': 'خبرهای ویژه',

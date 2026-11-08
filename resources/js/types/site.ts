@@ -68,7 +68,10 @@ export type SiteShell = {
     menus: {
         header: MenuNode[];
         footer: MenuNode[];
+        footer_categories: MenuNode[];
     };
+    /** عنوان ستون‌های فوتر (عنوان منوها) */
+    footer_titles: { footer: string; footer_categories: string };
 };
 
 /** کارت خبر در فهرست‌ها (app/Services/Site/NewsCardPresenter.php) */

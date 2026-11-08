@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * منوی سایت (هدر یا فوتر)
+ * منوی سایت (هدر یا ستون‌های فوتر؛ عنوان منو عنوان ستون فوتر است)
  *
  * @property int $id
  * @property string $location
@@ -22,7 +22,7 @@ class Menu extends Model
     use SanitizesTranslations;
 
     /** جایگاه‌های مجاز منو؛ ساخت یا حذف منو از پنل ممکن نیست */
-    public const LOCATIONS = ['header', 'footer'];
+    public const LOCATIONS = ['header', 'footer', 'footer_categories'];
 
     /**
      * فیلدهای دوزبانه (کلیدهای fa و en)

@@ -155,7 +155,7 @@ class EnglishSiteTest extends TestCase
         });
 
         $urls = [];
-        foreach (['header', 'footer'] as $location) {
+        foreach (['header', 'footer', 'footer_categories'] as $location) {
             foreach ($menus[$location] as $item) {
                 $urls[] = $item['url'];
                 foreach ($item['children'] ?? [] as $child) {

@@ -7,13 +7,14 @@ use App\Models\Menu;
 use App\Models\Page;
 use Illuminate\Database\Seeder;
 
-/** منوهای هدر و فوتر */
+/** منوهای هدر و فوتر (فوتر: ستون دسته‌بندی‌ها و ستون لینک‌های سریع) */
 class MenuSeeder extends Seeder
 {
     public function run(): void
     {
         $header = Menu::firstOrCreate(['location' => 'header'], ['title' => ['fa' => 'منوی سربرگ', 'en' => 'Header Menu']]);
-        $footer = Menu::firstOrCreate(['location' => 'footer'], ['title' => ['fa' => 'منوی پاورقی', 'en' => 'Footer Menu']]);
+        $footer = Menu::firstOrCreate(['location' => 'footer'], ['title' => ['fa' => 'لینک‌های سریع', 'en' => 'Quick Links']]);
+        $footerCategories = Menu::firstOrCreate(['location' => 'footer_categories'], ['title' => ['fa' => 'دسته‌بندی‌ها', 'en' => 'Categories']]);
 
         // آیتم‌ها فقط هنگام ساخت اولیه منو ساخته می‌شوند تا تغییر نام/حذف/ترتیب مدیر برنگردد
         if ($header->wasRecentlyCreated) {
@@ -24,6 +25,15 @@ class MenuSeeder extends Seeder
                 ['بین‌الملل', 'International', $this->category('بین-الملل')],
                 ['چندرسانه‌ای', 'Multimedia', '/multimedia'],
                 ['آرشیو', 'Archive', '/archive'],
+            ]);
+        }
+
+        if ($footerCategories->wasRecentlyCreated) {
+            $this->createItems($footerCategories, [
+                ['سیاست', 'Politics', $this->category('سیاست')],
+                ['اقتصاد', 'Economy', $this->category('اقتصاد')],
+                ['بین‌الملل', 'International', $this->category('بین-الملل')],
+                ['چندرسانه‌ای', 'Multimedia', '/multimedia'],
             ]);
         }
 

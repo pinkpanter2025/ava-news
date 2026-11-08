@@ -49,8 +49,8 @@ class DatabaseSeederTest extends TestCase
         $this->assertSame(29, $afterFirstRun['features']);
         $this->assertSame(5, $afterFirstRun['price_items']);
         $this->assertSame(2, $afterFirstRun['pages']);
-        $this->assertSame(2, $afterFirstRun['menus']);
-        $this->assertSame(10, $afterFirstRun['menu_items']);
+        $this->assertSame(3, $afterFirstRun['menus']);
+        $this->assertSame(14, $afterFirstRun['menu_items']);
         $this->assertSame(31, $afterFirstRun['categories']);
         $this->assertSame(4, $afterFirstRun['ad_slots']);
     }

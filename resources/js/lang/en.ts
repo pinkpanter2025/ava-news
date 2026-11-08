@@ -21,6 +21,7 @@ export const en: Record<LangKey, string> = {
     'nav.submenu': 'Submenu of',
     'footer.aria': 'Footer',
     'footer.menu': 'Links',
+    'footer.contact': 'Contact Us',
     'footer.social': 'Our social networks',
     'footer.rights': 'All rights reserved for {name}.',
     'slider.aria': 'Featured news',

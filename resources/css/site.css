@@ -627,15 +627,26 @@
 }
 
 .s-footer__top {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 32px 40px;
-    justify-content: space-between;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 32px;
     padding-block: 40px 24px;
 }
 
+/* تبلت: دو ستون؛ دسکتاپ: چهار ستون هم‌عرض (معرفی | دسته‌ها | لینک‌های سریع | تماس) */
+@media (min-width: 768px) {
+    .s-footer__top {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (min-width: 1024px) {
+    .s-footer__top {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+
 .s-footer__brand {
-    max-width: 360px;
     display: flex;
     flex-direction: column;
     gap: 12px;
@@ -648,14 +659,45 @@
     color: var(--footer-text);
 }
 
-.s-footer__links {
+.s-footer__title {
+    margin: 0 0 16px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--footer-line);
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 24px;
+    color: var(--on-navy);
+}
+
+.s-footer__links,
+.s-footer__contact {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 4px;
     margin: 0;
     padding: 0;
     list-style: none;
     font-size: 14px;
+    line-height: 24px;
+    color: var(--footer-text);
+}
+
+/* هدف لمس حداقل ۴۴ پیکسل در موبایل */
+.s-footer__links a {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+}
+
+.s-footer__arrow {
+    display: inline-flex;
+    color: var(--brand-orange);
+}
+
+/* پیکان به سمت خواندن: در راست‌چین رو به چپ، در انگلیسی رو به راست */
+[dir='ltr'] .s-footer__arrow svg {
+    transform: scaleX(-1);
 }
 
 .site .s-footer a {

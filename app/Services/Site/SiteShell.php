@@ -57,6 +57,12 @@ class SiteShell
             'menus' => [
                 'header' => $this->menu('header', $locale),
                 'footer' => $this->menu('footer', $locale),
+                'footer_categories' => $this->menu('footer_categories', $locale),
+            ],
+            // عنوان ستون‌های فوتر همان عنوان منوهاست و از سازنده‌ی منو ویرایش می‌شود
+            'footer_titles' => [
+                'footer' => $this->menuTitle('footer', $locale),
+                'footer_categories' => $this->menuTitle('footer_categories', $locale),
             ],
         ];
     }
@@ -193,6 +199,16 @@ class SiteShell
         });
     }
 
+    /** عنوان منو (عنوان ستون فوتر)؛ رشته‌ی خالی یعنی منو یا عنوانش نیست */
+    public function menuTitle(string $location, string $locale): string
+    {
+        return (string) $this->cache->remember(SiteCache::GROUP_MENUS, implode(':', ['shell-title', $location, $locale]), self::MENU_TTL, function () use ($location, $locale): string {
+            $menu = Menu::query()->where('location', $location)->first();
+
+            return $menu === null ? '' : $this->localized($menu, 'title', $locale);
+        });
+    }
+
     /** ساعت انتشار تازه‌ترین خبر منتشرشده برای «آخرین بروزرسانی» هدر */
     private function lastUpdated(string $locale): ?string
     {
@@ -252,7 +268,7 @@ class SiteShell
     }
 
     /** مقدار ترجمه‌شده؛ اگر نسخه‌ی زبان خالی بود به فارسی برمی‌گردد */
-    private function localized(News|MenuItem|PriceItem|Category|Page $model, string $field, string $locale): string
+    private function localized(News|Menu|MenuItem|PriceItem|Category|Page $model, string $field, string $locale): string
     {
         $value = $model->getTranslation($field, $locale, false);
 

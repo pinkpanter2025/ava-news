@@ -42,7 +42,7 @@ class MenuResource extends Resource
     protected static ?string $navigationLabel = 'منوها';
 
     /** برچسب فارسی جایگاه منو */
-    private const LOCATION_LABELS = ['header' => 'منوی سربرگ (بالای سایت)', 'footer' => 'منوی پاورقی (پایین سایت)'];
+    private const LOCATION_LABELS = ['header' => 'منوی سربرگ (بالای سایت)', 'footer' => 'منوی پاورقی: ستون «لینک‌های سریع»', 'footer_categories' => 'منوی پاورقی: ستون «دسته‌بندی‌ها»'];
 
     public static function canCreate(): bool
     {
