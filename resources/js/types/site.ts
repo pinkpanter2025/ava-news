@@ -97,9 +97,18 @@ export type NewsCard = {
 };
 
 /** بلوک یک دسته در صفحه اصلی */
+/** سبک نمایش بلوک دسته (app/Enums/CategoryHomeStyle.php) */
+export type CategoryHomeStyle =
+    | 'featured_list'
+    | 'hero_cards'
+    | 'row_cards'
+    | 'mosaic'
+    | 'list_columns';
+
 export type CategoryBlock = {
     name: string;
     url: string;
+    style: CategoryHomeStyle;
     top: NewsCard;
     items: NewsCard[];
 };

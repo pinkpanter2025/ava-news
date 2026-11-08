@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Site;
 
+use App\Enums\CategoryHomeStyle;
 use App\Enums\NewsStatus;
 use App\Models\Feature;
 use App\Models\News;
@@ -151,18 +152,20 @@ class HomePageTest extends TestCase
         $popular = $this->published(['category_id' => $category->id, 'views_count' => 900, 'published_at' => now()->subDays(5)]);
         // خارج از پنجره‌ی ۳۰ روز نباید پر‌کننده شود
         $this->published(['category_id' => $category->id, 'views_count' => 5000, 'published_at' => now()->subDays(40)]);
-        // آخرین اخبار صفحه فقط ۱۲ تاست؛ «پربازدید» باید در فهرست آخرین‌ها نباشد تا پر‌کننده شود
+        // آخرین اخبار فقط ۴ تاست؛ «پربازدید» (۵ روز قبل) باید در فهرست آخرین‌ها نباشد تا پر‌کننده شود
         foreach (range(1, 12) as $i) {
             $this->published(['category_id' => $category->id, 'published_at' => now()->subMinutes($i)]);
         }
         Cache::flush();
 
         $this->get('/')->assertInertia(fn (Assert $page) => $page
-            ->has('selected', 3)
+            ->has('selected', 4)
             // تیک‌خورده‌ها جدیدترین اول، سپس پر‌کننده
             ->where('selected.0.id', $new->id)
             ->where('selected.1.id', $old->id)
             ->where('selected.2.id', $popular->id));
+
+        // تیک‌خورده‌ها و پربازدید قبل از بقیه‌ی خبرهای بی‌بازدید می‌آیند؛ سقف گزیده ۴ است
     }
 
     public function test_category_blocks_and_multimedia(): void
@@ -179,8 +182,9 @@ class HomePageTest extends TestCase
             $block = collect($props['category_blocks'])->firstWhere('name', 'بلوک');
 
             $this->assertNotNull($block);
-            // یک خبر برتر + چهار خبر فهرست (تصویر کوچک)
-            $this->assertCount(4, $block['items']);
+            // یک خبر برتر + بقیه‌ی خبرها (تا ۷ خبر برای سبک‌های فهرست؛ هر سبک فقط به اندازه‌ی خودش نشان می‌دهد)
+            $this->assertCount(5, $block['items']);
+            $this->assertContains($block['style'], array_column(CategoryHomeStyle::cases(), 'value'));
             $this->assertSame([$video->id], array_column($props['multimedia'], 'id'));
         });
     }

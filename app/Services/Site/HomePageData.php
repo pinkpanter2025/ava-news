@@ -22,7 +22,8 @@ class HomePageData
 {
     private const TTL = 300;
 
-    private const LATEST_LIMIT = 12;
+    /** «آخرین اخبار» یک ردیف ۴ کارتی است (مثل نمونه‌ی مرجع) */
+    private const LATEST_LIMIT = 4;
 
     private const SIDE_LIST_LIMIT = 4;
 
@@ -30,7 +31,8 @@ class HomePageData
 
     private const CATEGORY_BLOCKS = 3;
 
-    private const CATEGORY_BLOCK_NEWS = 5;
+    /** بیشترین خبر لازم برای سبک‌ها (فهرست دوستونه ۸ خبر می‌خواهد)؛ هر سبک فقط به اندازه‌ی خودش نشان می‌دهد */
+    private const CATEGORY_BLOCK_NEWS = 8;
 
     private const MULTIMEDIA_LIMIT = 4;
 
@@ -54,6 +56,7 @@ class HomePageData
         private readonly FeatureService $features,
         private readonly NewsCardPresenter $presenter,
         private readonly AdPayload $adPayload,
+        private readonly CategoryBlockStyles $styles,
     ) {}
 
     /**
@@ -151,7 +154,7 @@ class HomePageData
      */
     private function visibleCategories(): Collection
     {
-        return Category::query()->publiclyVisible()->orderBy('sort_order')->orderBy('id')->get(['id', 'name', 'slug', 'parent_id', 'sort_order']);
+        return Category::query()->publiclyVisible()->orderBy('sort_order')->orderBy('id')->get(['id', 'name', 'slug', 'parent_id', 'sort_order', 'home_style']);
     }
 
     /**
@@ -207,7 +210,7 @@ class HomePageData
      * بلوک چند دسته‌ی اول (به ترتیب مدیر) که خبر دارند؛ خبر زیردسته‌ها هم در بلوک والد می‌آید.
      *
      * @param  Collection<int, Category>  $visible
-     * @return list<array{name: string, url: string, top: array<string, mixed>, items: list<array<string, mixed>>}>
+     * @return list<array{name: string, url: string, style: string, top: array<string, mixed>, items: list<array<string, mixed>>}>
      */
     private function categoryBlocks(Collection $visible, string $locale): array
     {
@@ -215,6 +218,7 @@ class HomePageData
         $visibleIds = array_values($visible->pluck('id')->all());
         $children = $visible->whereNotNull('parent_id')->groupBy('parent_id');
         $blocks = [];
+        $explicit = [];
 
         foreach ($visible->whereNull('parent_id') as $root) {
             if (count($blocks) >= self::CATEGORY_BLOCKS) {
@@ -242,9 +246,17 @@ class HomePageData
                 'top' => $cards[0],
                 'items' => array_slice($cards, 1),
             ];
+            $explicit[] = $root->home_style;
         }
 
-        return $blocks;
+        // سبک بعد از دانستن بلوک‌های واقعی (دسته‌ی بی‌خبر نمایش داده نمی‌شود) تعیین می‌شود
+        $styles = $this->styles->assign($explicit);
+
+        return array_map(
+            fn (array $block, int $index): array => [...$block, 'style' => $styles[$index]->value],
+            $blocks,
+            array_keys($blocks),
+        );
     }
 
     /**

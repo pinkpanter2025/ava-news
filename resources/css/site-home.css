@@ -1,0 +1,449 @@
+/*
+ * صفحه اصلی: نوار بالایی (اسلایدر | پربازدید و گزیده)، قاب بخش‌ها و پنج سبک بلوک دسته.
+ * فقط چیدمان، اندازه و نحوه‌ی نمایش؛ رنگ‌ها همه از توکن‌های site.css (tokens.json) می‌آیند.
+ * هر قاب container است؛ چیدمان درونی با عرض خود قاب (container query) عوض می‌شود، نه عرض صفحه،
+ * چون قاب کنار ستون شناور باریک‌تر و بعد از آن تمام‌عرض می‌شود.
+ */
+
+/* ---------- نوار بالایی: ارتفاع اسلایدر = پربازدید + فاصله + گزیده ---------- */
+@media (min-width: 900px) {
+    .s-top {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 300px;
+        gap: 24px;
+        margin-bottom: 32px;
+    }
+
+    .s-top--solo {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    /* ستون دو کادر؛ ارتفاع ردیف را همین ستون تعیین می‌کند و اسلایدر با grid stretch هم‌قد می‌شود */
+    .s-top__side {
+        display: flex;
+        flex-direction: column;
+        gap: 24px;
+        min-width: 0;
+    }
+
+    /* اگر اسلایدر بلندتر از دو کادر بود، کادر آخر کش می‌آید تا لبه‌ی پایین یکی بماند */
+    .s-top__side > :last-child {
+        flex: 1 1 auto;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .s-top__side > :last-child > .s-ranked {
+        flex: 1 1 auto;
+        display: flex;
+        flex-direction: column;
+    }
+
+    /* ارتفاع پایه‌ی لیست (۱۲۰ یا ۲۲۳) می‌ماند و فقط اگر جا هست رشد می‌کند؛ محتوا ارتفاع ردیف را زیاد نمی‌کند (اسکرول داخلی) */
+    .s-top__side > :last-child .s-sidelist {
+        flex-grow: 1;
+        min-height: 0;
+    }
+
+    .s-top__slider {
+        display: flex;
+        min-width: 0;
+    }
+
+    .s-top__slider .s-hero {
+        flex: 1 1 auto;
+        display: flex;
+        min-height: 360px;
+        border-radius: var(--r-lg);
+    }
+
+    .s-top__slider .s-hero__slide:not([hidden]) {
+        flex: 1 1 auto;
+    }
+
+    /* تصویر تمام قد اسلاید را می‌پوشاند (نه ارتفاع ثابت) */
+    .s-top__slider .s-hero__slide .s-img {
+        position: absolute;
+        inset: 0;
+        height: 100%;
+        aspect-ratio: auto !important;
+    }
+}
+
+/* ---------- قاب بخش‌ها ---------- */
+.s-frame {
+    container-type: inline-size;
+    padding: 16px;
+    border: 1px solid var(--border-site);
+    border-radius: var(--r-lg);
+    background: var(--surface-subtle);
+}
+
+.s-frame__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.s-frame__title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-size: 16px;
+    line-height: 24px;
+    font-weight: 800;
+}
+
+.s-frame__title::before {
+    content: '';
+    width: 4px;
+    height: 18px;
+    border-radius: 999px;
+    background: var(--brand-orange);
+}
+
+.site .s-frame__more {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 32px;
+    padding: 4px 14px;
+    border: 1px solid var(--brand-orange);
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--brand-orange-ink);
+}
+
+.site .s-frame__more:hover {
+    background: color-mix(in srgb, var(--brand-orange) 12%, transparent);
+    text-decoration: none;
+}
+
+[dir='ltr'] .s-frame__more span {
+    display: inline-block;
+    transform: scaleX(-1);
+}
+
+/* ---------- کارت سفید داخل قاب ---------- */
+.site .s-fcard {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid var(--border-site);
+    border-radius: var(--r-md);
+    background: var(--surface-card);
+    color: var(--ink);
+}
+
+.s-fcard:hover {
+    border-color: var(--brand-orange);
+    box-shadow: var(--shadow-card);
+}
+
+.s-fcard .s-img {
+    flex: none;
+}
+
+.s-fcard__body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 12px;
+}
+
+.s-fcard__title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    min-height: 48px;
+    font-size: 15px;
+    line-height: 24px;
+    font-weight: 700;
+}
+
+.s-fcard__meta {
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--ink-muted);
+}
+
+/* ---------- آخرین اخبار: فقط یک ردیف ۴ کارتی ---------- */
+.s-latest__row {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+}
+
+/* قاب باریک: همان یک ردیف، با اسکرول افقی و چسبیدن به کارت (نه شکستن به ردیف دوم) */
+@container (max-width: 719px) {
+    .s-latest__row {
+        grid-template-columns: none;
+        grid-auto-flow: column;
+        grid-auto-columns: calc((100% - 12px) / 2);
+        overflow-x: auto;
+        scroll-snap-type: x mandatory;
+        scrollbar-width: thin;
+        padding-bottom: 8px;
+    }
+
+    .s-latest__row > * {
+        scroll-snap-align: start;
+    }
+}
+
+@container (max-width: 419px) {
+    .s-latest__row {
+        grid-auto-columns: 78%;
+    }
+}
+
+/* ---------- کاشی تصویری با تیتر روی تصویر ---------- */
+.site .s-tile {
+    position: relative;
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    border-radius: var(--r-md);
+    background: var(--brand-navy);
+    color: #ffffff;
+}
+
+.s-tile .s-img {
+    width: 100%;
+    height: 100%;
+    min-height: 140px;
+    aspect-ratio: auto !important;
+}
+
+.s-tile__title {
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    padding: 40px 12px 12px;
+    background: linear-gradient(
+        to top,
+        rgba(11, 18, 32, 0.92),
+        rgba(11, 18, 32, 0)
+    );
+    font-size: 14px;
+    line-height: 22px;
+    font-weight: 800;
+    color: #ffffff;
+}
+
+.s-tile--big {
+    min-height: 220px;
+}
+
+.s-tile--big .s-tile__title {
+    padding: 56px 16px 16px;
+    font-size: 17px;
+    line-height: 28px;
+}
+
+/* ---------- ردیف فشرده ---------- */
+.site .s-lrow {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding-block: 8px;
+    border-bottom: 1px solid var(--border-site);
+    color: var(--ink);
+}
+
+.s-lrow:last-child {
+    border-bottom: 0;
+}
+
+.s-lrow__thumb {
+    flex: none;
+    width: 56px;
+    overflow: hidden;
+    border-radius: var(--r-md);
+}
+
+.s-lrow__text {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.s-lrow__title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    font-size: 14px;
+    line-height: 22px;
+    font-weight: 700;
+}
+
+.s-lrow__lead {
+    display: none;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 12px;
+    line-height: 18px;
+    color: var(--ink-muted);
+}
+
+.s-lrow:hover .s-lrow__title {
+    color: var(--brand-orange-ink);
+}
+
+/* ---------- سبک ۱: خبر شاخص + فهرست ---------- */
+.s-cb__featured {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+}
+
+.s-cb__featured-list {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+/* ردیف‌ها قد ستون را پر می‌کنند تا لبه‌ی پایین فهرست با خبر شاخص یکی باشد */
+.s-cb__featured-list .s-lrow {
+    flex: 1 1 auto;
+}
+
+@container (min-width: 560px) {
+    .s-cb__featured {
+        grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    }
+
+    .s-cb__featured .s-tile--big {
+        min-height: 270px;
+    }
+
+    .s-cb__featured .s-lrow__lead {
+        display: block;
+    }
+}
+
+/* ---------- سبک ۲: خبر بزرگ + دو کارت بلند ---------- */
+.s-cb__hero {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.s-cb__hero > .s-tile--big {
+    grid-column: 1 / -1;
+}
+
+@container (max-width: 419px) {
+    .s-cb__hero {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* دو کارت بلند: تصویر قد اضافه‌ی ردیف را می‌گیرد (نه فضای خالی زیر تیتر) */
+.s-cb__hero .s-fcard .s-img {
+    flex: 1 1 0;
+    min-height: 140px;
+    aspect-ratio: auto !important;
+}
+
+.s-cb__hero .s-fcard__body {
+    flex: none;
+}
+
+@container (min-width: 640px) {
+    .s-cb__hero {
+        grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
+    }
+
+    .s-cb__hero > .s-tile--big {
+        grid-column: auto;
+        min-height: 300px;
+    }
+}
+
+/* ---------- سبک ۳: چهار کارت در یک ردیف ---------- */
+.s-cb__row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+@container (max-width: 419px) {
+    .s-cb__row {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@container (min-width: 640px) {
+    .s-cb__row {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+
+/* ---------- سبک ۴: خبر بزرگ + چهار کاشی ---------- */
+.s-cb__mosaic {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+}
+
+.s-cb__mosaic-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.s-cb__mosaic-grid .s-tile {
+    min-height: 120px;
+}
+
+@container (min-width: 560px) {
+    .s-cb__mosaic {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .s-cb__mosaic .s-tile--big {
+        min-height: 280px;
+    }
+
+    .s-cb__mosaic-grid .s-tile {
+        min-height: 134px;
+    }
+}
+
+/* ---------- سبک ۵: فهرست دوستونه ---------- */
+.s-cb__cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+}
+
+@container (min-width: 640px) {
+    .s-cb__cols {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-rows: repeat(4, auto);
+        grid-auto-flow: column;
+        column-gap: 24px;
+    }
+
+    .s-cb__cols .s-lrow__lead {
+        display: block;
+    }
+
+    .s-cb__cols .s-lrow:nth-child(4),
+    .s-cb__cols .s-lrow:last-child {
+        border-bottom: 0;
+    }
+}

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Categories;
 
+use App\Enums\CategoryHomeStyle;
 use App\Filament\Resources\Categories\Pages\ManageCategories;
 use App\Models\Category;
 use App\Models\User;
@@ -108,6 +109,12 @@ class CategoryResource extends Resource
                 ->helperText('حداکثر دو سطح: فقط دسته اصلی می‌تواند والد باشد.')
                 // دسته‌ای که زیردسته دارد زیردسته‌ی دسته دیگر نمی‌شود (عمق دو سطح)
                 ->disabled(fn (?Category $record): bool => $record?->exists === true && $record->children()->withTrashed()->exists()),
+            Select::make('home_style')
+                ->label('سبک نمایش در صفحه اصلی')
+                ->placeholder('خودکار')
+                ->options(CategoryHomeStyle::options())
+                ->native(false)
+                ->helperText('اگر خالی (خودکار) باشد، سبک‌ها طوری چیده می‌شوند که دو بلوک پشت‌سرهم یک‌شکل نباشند.'),
             Toggle::make('is_active')
                 ->label('فعال')
                 ->helperText('با غیرفعال شدن یک دسته اصلی، زیردسته‌هایش هم در سایت پنهان می‌شوند (وضعیت خودشان تغییر نمی‌کند).')

@@ -2,6 +2,7 @@
 
 namespace App\Services\Categories;
 
+use App\Enums\CategoryHomeStyle;
 use App\Models\Category;
 use App\Services\AdminActionException;
 use App\Services\Support\SiblingOrder;
@@ -213,7 +214,7 @@ class CategoryService
      * داده فرم را به مقدارهای تمیز و معتبر تبدیل می‌کند.
      *
      * @param  array<string, mixed>  $data
-     * @return array{name: array<string, string>, slug: array<string, string>, parent_id: int|null, is_active: bool}
+     * @return array{name: array<string, string>, slug: array<string, string>, parent_id: int|null, is_active: bool, home_style: CategoryHomeStyle|null}
      *
      * @throws AdminActionException
      */
@@ -230,6 +231,8 @@ class CategoryService
             'slug' => $this->resolveSlugs($names, $this->cleanLocales($data['slug'] ?? []), $category),
             'parent_id' => $this->resolveParentId($data['parent_id'] ?? null, $category),
             'is_active' => (bool) ($data['is_active'] ?? true),
+            // فقط مقدار شناخته‌شده؛ خالی یا ناشناخته یعنی خودکار
+            'home_style' => CategoryHomeStyle::tryFrom((string) ($data['home_style'] ?? '')),
         ];
     }
 
@@ -337,7 +340,7 @@ class CategoryService
     }
 
     /**
-     * @param  array{name: array<string, string>, slug: array<string, string>, parent_id: int|null, is_active: bool}  $values
+     * @param  array{name: array<string, string>, slug: array<string, string>, parent_id: int|null, is_active: bool, home_style: CategoryHomeStyle|null}  $values
      */
     private function fillCategory(Category $category, array $values): void
     {
@@ -345,6 +348,7 @@ class CategoryService
         $this->replaceTranslations($category, 'slug', $values['slug']);
         $category->parent_id = $values['parent_id'];
         $category->is_active = $values['is_active'];
+        $category->home_style = $values['home_style'];
     }
 
     /**

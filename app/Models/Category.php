@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\CategoryHomeStyle;
 use App\Observers\CategoryObserver;
 use App\Support\PersianFormat;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -19,9 +20,10 @@ use Spatie\Translatable\HasTranslations;
  * @property int $id
  * @property int|null $parent_id
  * @property bool $is_active
+ * @property CategoryHomeStyle|null $home_style سبک نمایش در صفحه اصلی؛ null = خودکار
  * @property int $sort_order
  */
-#[Fillable(['name', 'slug', 'parent_id', 'is_active', 'sort_order'])]
+#[Fillable(['name', 'slug', 'parent_id', 'is_active', 'sort_order', 'home_style'])]
 #[ObservedBy(CategoryObserver::class)]
 class Category extends Model
 {
@@ -39,6 +41,7 @@ class Category extends Model
     {
         return [
             'is_active' => 'boolean',
+            'home_style' => CategoryHomeStyle::class,
             'sort_order' => 'integer',
         ];
     }

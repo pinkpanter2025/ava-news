@@ -2,15 +2,14 @@ import { Head, Link, usePage } from '@inertiajs/react';
 import { AdBanner } from '@/components/site/ad-banner';
 import { HeroSlider } from '@/components/site/hero-slider';
 import { NewsletterBox } from '@/components/site/newsletter-box';
-import {
-    NewsCard,
-    NewsImage,
-    NewsRow,
-    TypeIcon,
-} from '@/components/site/news-card';
+import { NewsImage, TypeIcon } from '@/components/site/news-card';
+import { CategoryBlock, FrameCard } from '@/components/site/category-block';
 import { RankedTabs } from '@/components/site/ranked-tabs';
 import { SelectedBox } from '@/components/site/selected-box';
-import { SectionHeading } from '@/components/site/section-heading';
+import {
+    FrameHeading,
+    SectionHeading,
+} from '@/components/site/section-heading';
 import { useTranslation } from '@/hooks/use-translation';
 import { localePrefix, pickText } from '@/lib/site';
 import type { HomePageProps } from '@/types';
@@ -34,12 +33,26 @@ export default function Home({
         (locale === 'en' ? 'Ava News' : 'آوا نیوز');
     const tagline = pickText(settings.site_tagline, locale);
 
-    // ستون کناری فقط وقتی چیزی برای نمایش دارد ساخته می‌شود تا هیچ فضای خالی نماند
-    const hasSide =
-        most_viewed.length > 0 ||
-        hottest.length > 0 ||
-        selected.length > 0 ||
-        Boolean(ads.home_sidebar || ads.home_sidebar_2);
+    const hasStack =
+        most_viewed.length > 0 || hottest.length > 0 || selected.length > 0;
+    const hasAds = Boolean(ads.home_sidebar || ads.home_sidebar_2);
+    // کنار اسلایدر فقط وقتی اسلایدر هست؛ بدون اسلایدر دو کادر مثل قبل در ستون کناری می‌آیند
+    const stackInBand = hasStack && slider.length > 0;
+
+    const stack = (
+        <>
+            {most_viewed.length > 0 || hottest.length > 0 ? (
+                <div data-m="2">
+                    <RankedTabs mostViewed={most_viewed} hottest={hottest} />
+                </div>
+            ) : null}
+            {selected.length > 0 ? (
+                <div data-m="3">
+                    <SelectedBox items={selected} />
+                </div>
+            ) : null}
+        </>
+    );
 
     return (
         <div className="s-wrap s-home">
@@ -50,31 +63,31 @@ export default function Home({
             </h1>
 
             {/*
-              چیدمان دو ستونی (دسکتاپ): ستون اصلی (اسلایدر، آخرین اخبار، دسته‌ها، چندرسانه‌ای) و ستون کناری ۳۰۰ پیکسلی
-              (تب پربازدید، تبلیغ، گزیده، تبلیغ دوم). تبلیغ فقط در ستون کناری است و بین اخبار نیست.
-              در موبایل هر دو ستون به یک ستون تبدیل می‌شوند و ترتیب نمایش با data-m تعیین می‌شود:
+              دسکتاپ: بالا یک نوار دوستونه (اسلایدر | پربازدید و گزیده) که ارتفاع اسلایدر خودکار برابر مجموع ارتفاع دو کادر
+              و فاصله‌شان می‌شود (grid stretch)؛ زیرش ستون کناری شناور فقط تبلیغ‌ها را دارد و بخش‌های اصلی دورش جریان می‌یابند
+              (float + flow-root، بدون JS). موبایل: همه پشت هم با ترتیب data-m:
               اسلایدر، تب، گزیده، آخرین اخبار، دسته‌ها، چندرسانه‌ای، تبلیغ‌ها.
             */}
             <div className="s-layout">
-                {/* ستون کناری قبل از ستون اصلی می‌آید تا float بشود؛ ترتیب موبایل با data-m است نه ترتیب DOM */}
-                {hasSide ? (
-                    <aside className="s-layout__side">
-                        {most_viewed.length > 0 || hottest.length > 0 ? (
-                            <div data-m="2">
-                                <RankedTabs
-                                    mostViewed={most_viewed}
-                                    hottest={hottest}
-                                />
-                            </div>
+                {slider.length > 0 ? (
+                    <div
+                        className={`s-top ${stackInBand ? '' : 's-top--solo'}`}
+                    >
+                        <section className="s-top__slider" data-m="1">
+                            <HeroSlider slides={slider} />
+                        </section>
+                        {stackInBand ? (
+                            <div className="s-top__side">{stack}</div>
                         ) : null}
+                    </div>
+                ) : null}
+
+                {hasAds || (hasStack && !stackInBand) ? (
+                    <aside className="s-layout__side">
+                        {!stackInBand ? stack : null}
                         {ads.home_sidebar ? (
                             <div data-m="7">
                                 <AdBanner ad={ads.home_sidebar} />
-                            </div>
-                        ) : null}
-                        {selected.length > 0 ? (
-                            <div data-m="3">
-                                <SelectedBox items={selected} />
                             </div>
                         ) : null}
                         {ads.home_sidebar_2 ? (
@@ -84,58 +97,29 @@ export default function Home({
                         ) : null}
                     </aside>
                 ) : null}
-                <div className="s-layout__main">
-                    {slider.length > 0 ? (
-                        <section className="s-top__slider" data-m="1">
-                            <HeroSlider slides={slider} />
-                        </section>
-                    ) : null}
 
+                <div className="s-layout__main">
                     {latest.length > 0 ? (
-                        <section className="s-block--latest" data-m="4">
-                            <div className="s-latest__head">
-                                <SectionHeading
-                                    title={t('home.latest')}
-                                    href={`${prefix}/search`}
-                                    more={t('home.all_news')}
-                                />
-                            </div>
-                            <div className="s-latest">
+                        <section
+                            className="s-frame s-latest"
+                            aria-label={t('home.latest')}
+                            data-m="4"
+                        >
+                            <FrameHeading
+                                title={t('home.latest')}
+                                href={`${prefix}/search`}
+                                more={t('home.all_news')}
+                            />
+                            <div className="s-latest__row">
                                 {latest.map((news) => (
-                                    <NewsCard news={news} key={news.id} />
+                                    <FrameCard news={news} key={news.id} />
                                 ))}
                             </div>
                         </section>
                     ) : null}
 
                     {category_blocks.map((block) => (
-                        <section
-                            key={block.url}
-                            className="s-block s-cats__block"
-                            data-m="5"
-                        >
-                            <SectionHeading
-                                title={block.name}
-                                href={block.url}
-                                more={t('home.more')}
-                            />
-                            <div className="s-cats__body">
-                                <Link
-                                    href={block.top.url}
-                                    className="s-cats__top"
-                                >
-                                    <NewsImage news={block.top} />
-                                    <span className="s-cats__top-title">
-                                        {block.top.title}
-                                    </span>
-                                </Link>
-                                <div className="s-cats__list">
-                                    {block.items.map((news) => (
-                                        <NewsRow news={news} key={news.id} />
-                                    ))}
-                                </div>
-                            </div>
-                        </section>
+                        <CategoryBlock key={block.url} block={block} />
                     ))}
 
                     {multimedia.length > 0 ? (

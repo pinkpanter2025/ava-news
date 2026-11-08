@@ -428,4 +428,20 @@ class CategoryManagementTest extends TestCase
 
         $this->assertLessThan(25, $queries);
     }
+
+    public function test_panel_form_saves_the_home_style_and_empty_means_auto(): void
+    {
+        $this->actingAs($this->makePanelUser('editor'), 'admin');
+
+        Livewire::test(ManageCategories::class)
+            ->callAction(TestAction::make('create')->table(), ['name' => ['fa' => 'سبک‌دار', 'en' => ''], 'slug' => ['fa' => '', 'en' => ''], 'is_active' => true, 'home_style' => 'mosaic'])
+            ->assertHasNoActionErrors();
+        $category = Category::query()->where('name->fa', 'سبک‌دار')->firstOrFail();
+        $this->assertSame('mosaic', $category->home_style?->value);
+
+        Livewire::test(ManageCategories::class)
+            ->callAction(TestAction::make('edit')->table($category), ['name' => ['fa' => 'سبک‌دار', 'en' => ''], 'slug' => ['fa' => 'سبک-دار', 'en' => ''], 'is_active' => true, 'home_style' => null])
+            ->assertHasNoActionErrors();
+        $this->assertNull($category->fresh()?->home_style);
+    }
 }
