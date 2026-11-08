@@ -35,6 +35,7 @@ use Spatie\Permission\Traits\HasRoles;
  * @property string $password
  * @property string|null $avatar
  * @property bool $is_active
+ * @property bool $is_system
  * @property bool $must_change_password رمز موقت: کاربر باید در اولین ورود رمز خودش را بگذارد
  * @property string|null $two_factor_secret
  * @property string|null $two_factor_recovery_codes
@@ -127,6 +128,7 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
             'is_active' => 'boolean', // کاربر غیرفعال اجازه ورود ندارد
+            'is_system' => 'boolean',
             'must_change_password' => 'boolean',
         ];
     }
@@ -147,6 +149,7 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
         /** @var list<string> $staffRoles */
         $staffRoles = config('admin.staff_roles', []);
 
-        return $this->is_active && $this->hasAnyRole($staffRoles);
+        // کاربر سیستمی (نویسنده‌ی خبر خودکار) هرگز وارد پنل نمی‌شود
+        return $this->is_active && ! $this->is_system && $this->hasAnyRole($staffRoles);
     }
 }

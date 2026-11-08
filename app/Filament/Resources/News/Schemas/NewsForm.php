@@ -41,6 +41,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\HtmlString;
 use Illuminate\Validation\ValidationException;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 
@@ -190,6 +191,12 @@ class NewsForm
     {
         return [
             Text::make(fn (?News $record): string => 'وضعیت فعلی: '.($record?->status->label() ?? 'پیش‌نویس (پس از ذخیره)')),
+            // لینک منبع خبر خودکار: فقط برای دبیر به بالا و فقط در پنل (در سایت عمومی هرگز نمی‌آید)
+            Text::make(fn (?News $record): HtmlString => new HtmlString(
+                'منبع خبر (فقط برای مدیران): <a href="'.e((string) $record?->source_url).'" target="_blank" rel="noopener noreferrer nofollow" dir="ltr">'.e((string) $record?->source_url).'</a>',
+            ))->visible(fn (?News $record): bool => $record?->source_url !== null
+                && $record->source_url !== ''
+                && (bool) Filament::auth()->user()?->can('news.publish')),
             Select::make('category_id')
                 ->label('دسته')
                 ->required()

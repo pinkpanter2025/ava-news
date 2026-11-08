@@ -12,7 +12,6 @@ use App\Filament\Widgets\MyTasksWidget;
 use App\Filament\Widgets\ServicesStatusWidget;
 use App\Filament\Widgets\VisitsChartWidget;
 use App\Models\AiJob;
-use App\Models\AiProvider;
 use App\Models\Category;
 use App\Models\Media;
 use App\Models\News;
@@ -270,7 +269,7 @@ class AdminDashboardTest extends TestCase
     public function test_all_feeds_failing_is_error_and_healthy_state_is_green(): void
     {
         RssFeed::create(['title' => 'تنها فید', 'url' => 'https://example.test/rss', 'last_error' => 'boom']);
-        AiProvider::create(['name' => 'ارائه‌دهنده', 'driver' => 'openai', 'model' => 'm', 'api_key' => 'x', 'is_active' => true, 'is_default' => true]);
+        config(['automation.ai.url' => 'https://ai.example.org', 'automation.ai.secret' => 'dashboard-test-secret-123456789']);
 
         $services = collect(app(DashboardStats::class)->servicesStatus())->keyBy('key');
 
@@ -281,13 +280,13 @@ class AdminDashboardTest extends TestCase
 
     public function test_api_key_never_appears_in_output(): void
     {
-        AiProvider::create(['name' => 'ارائه‌دهنده امن', 'driver' => 'openai', 'model' => 'm', 'api_key' => 'sk-super-secret-key-123', 'is_active' => true, 'is_default' => true]);
+        config(['automation.ai.url' => 'https://ai.internal.example.org', 'automation.ai.secret' => 'sk-super-secret-key-123']);
 
         $this->actingAs($this->makePanelUser('super_admin'), 'admin');
         Livewire::test(ServicesStatusWidget::class)
-            ->assertSee('ارائه‌دهنده امن')
+            ->assertSee('آزمایشی')
             ->assertDontSee('sk-super-secret-key-123')
-            ->assertDontSee('api_key');
+            ->assertDontSee('ai.internal.example.org');
     }
 
     public function test_backup_problems_do_not_break_the_dashboard(): void

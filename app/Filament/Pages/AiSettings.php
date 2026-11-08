@@ -3,7 +3,6 @@
 namespace App\Filament\Pages;
 
 use App\Models\User;
-use App\Observers\AiProviderObserver;
 use App\Services\Ai\AiPrompts;
 use App\Services\Ai\Service\AiServiceClient;
 use App\Services\Ai\Service\AiServiceException;
@@ -38,6 +37,9 @@ class AiSettings extends Page
 {
     /** کلید تنظیم سقف هزینه‌ی روزانه (دلار) */
     public const BUDGET_KEY = 'ai_daily_budget_usd';
+
+    /** نام لاگ فعالیت تنظیمات هوش مصنوعی */
+    public const LOG_NAME = 'ai';
 
     /** کلیدهای ارائه‌دهنده و مدل فعال سرویس هوش مصنوعی */
     public const PROVIDER_KEY = 'ai_service_provider';
@@ -211,7 +213,7 @@ class AiSettings extends Page
         }
 
         // متن prompt در لاگ نمی‌آید؛ فقط اینکه تنظیمات عوض شد
-        activity(AiProviderObserver::LOG_NAME)
+        activity(self::LOG_NAME)
             ->causedBy(Filament::auth()->user())
             ->event('settings_updated')
             ->log('ذخیره تنظیمات هوش مصنوعی');

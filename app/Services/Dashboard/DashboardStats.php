@@ -2,16 +2,18 @@
 
 namespace App\Services\Dashboard;
 
+use App\Enums\AiJobStatus;
 use App\Enums\CommentStatus;
 use App\Enums\NewsStatus;
 use App\Enums\ServiceHealth;
+use App\Filament\Pages\AiSettings;
 use App\Models\AiJob;
-use App\Models\AiProvider;
 use App\Models\Comment;
 use App\Models\News;
 use App\Models\PriceSource;
 use App\Models\RssFeed;
 use App\Models\VisitDailyStat;
+use App\Services\Ai\Service\AiServiceClient;
 use App\Support\PersianFormat;
 use Carbon\CarbonImmutable;
 use Closure;
@@ -252,20 +254,27 @@ class DashboardStats
         return $this->item('rss', 'فیدهای RSS', $health, $summary, $details);
     }
 
-    /** @return ServiceItem */
+    /**
+     * سرویس هوش مصنوعی مستقل: تنظیم‌شده یا نه، ارائه‌دهنده‌ی فعال، و هشدار وقتی همه‌ی کارهای اخیر ناموفق بوده‌اند.
+     * هیچ درخواست شبکه‌ای در داشبورد نمی‌رود (نتیجه ۵ دقیقه کش می‌شود)؛ آدرس و کلید مشترک هم هرگز نمایش داده نمی‌شوند.
+     *
+     * @return ServiceItem
+     */
     private function aiProviderStatus(): array
     {
-        // فقط نام خوانده می‌شود؛ api_key عمداً هرگز select نمی‌شود
-        $name = AiProvider::query()->where('is_default', true)->where('is_active', true)->value('name');
-
-        if ($name !== null) {
-            return $this->item('ai', 'هوش مصنوعی', ServiceHealth::Healthy, 'ارائه‌دهنده پیش‌فرض: '.$name);
+        if (! app(AiServiceClient::class)->isConfigured()) {
+            return $this->item('ai', 'هوش مصنوعی', ServiceHealth::NotConfigured, 'آدرس یا کلید سرویس در env تنظیم نشده');
         }
 
-        // هیچ ارائه‌دهنده‌ای نیست: تنظیم نشده. ارائه‌دهنده هست ولی پیش‌فرض فعال ندارد: ناقص (هشدار)
-        return AiProvider::query()->exists()
-            ? $this->item('ai', 'هوش مصنوعی', ServiceHealth::Warning, 'ارائه‌دهنده پیش‌فرض فعال وجود ندارد')
-            : $this->item('ai', 'هوش مصنوعی', ServiceHealth::NotConfigured, 'هنوز ارائه‌دهنده‌ای ثبت نشده');
+        $provider = AiSettings::activeProvider();
+        $summary = 'ارائه‌دهنده: '.(AiSettings::providerOptions()[$provider] ?? $provider).' / '.AiSettings::activeModel($provider);
+
+        $recent = AiJob::query()->orderByDesc('id')->limit(5)->pluck('status');
+        $allFailed = $recent->count() >= 3 && $recent->every(fn ($status): bool => $status === AiJobStatus::Failed);
+
+        return $allFailed
+            ? $this->item('ai', 'هوش مصنوعی', ServiceHealth::Warning, 'همه‌ی کارهای اخیر ناموفق بودند', [$summary])
+            : $this->item('ai', 'هوش مصنوعی', ServiceHealth::Healthy, $summary);
     }
 
     /** @return ServiceItem */

@@ -68,13 +68,13 @@ class AutoNewsCreator
         });
     }
 
-    /** نویسنده‌ی خبر خودکار: اولین مدیر کل فعال (با ایمیل/نام عمومی خودش نمایش داده می‌شود) */
+    /** نویسنده‌ی خبر خودکار: کاربر سیستمی «تحریریه آوا نیوز» (بدون امکان ورود؛ EditorialUserSeeder) */
     private function author(): User
     {
-        $author = User::query()->role('super_admin')->where('is_active', true)->orderBy('id')->first();
+        $author = User::query()->where('is_system', true)->where('is_active', true)->orderBy('id')->first();
 
         if ($author === null) {
-            throw new RuntimeException('مدیر کل فعالی برای ثبت خبر خودکار وجود ندارد.');
+            throw new RuntimeException('کاربر سیستمی «تحریریه آوا نیوز» وجود ندارد؛ DatabaseSeeder را اجرا کنید.');
         }
 
         return $author;

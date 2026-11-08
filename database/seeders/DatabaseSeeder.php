@@ -26,8 +26,8 @@ class DatabaseSeeder extends Seeder
             PageSeeder::class,
             MenuSeeder::class,
             AdSlotSeeder::class,
-            AiProviderSeeder::class,
             SocialLinkSeeder::class,
+            EditorialUserSeeder::class,
         ]);
 
         // ریشه کش کهنه: WithoutModelEvents بالا رویدادهای saved مدل Feature و Setting را خاموش می‌کند،

@@ -21,7 +21,7 @@ class LogoutInactiveUser
     {
         $user = Auth::guard(self::GUARD)->user();
 
-        if ($user instanceof User && ! $user->is_active) {
+        if ($user instanceof User && (! $user->is_active || $user->is_system)) {
             Auth::guard(self::GUARD)->logout();
 
             // session کامل باطل شود تا هیچ داده‌ای از کاربر غیرفعال باقی نماند

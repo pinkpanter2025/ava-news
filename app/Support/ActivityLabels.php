@@ -44,7 +44,6 @@ final class ActivityLabels
         'NewsletterSubscriber' => 'مشترک خبرنامه',
         'AdSlot' => 'جایگاه تبلیغ',
         'PriceItem' => 'قلم قیمت',
-        'AiProvider' => 'ارائه‌دهنده هوش مصنوعی',
     ];
 
     public static function type(?string $logName): string

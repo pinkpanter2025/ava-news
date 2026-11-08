@@ -57,7 +57,7 @@ class FortifyServiceProvider extends ServiceProvider
     {
         $user = User::query()->where(Fortify::username(), $request->input(Fortify::username()))->first();
 
-        if ($user === null || ! $user->is_active || ! Hash::check((string) $request->input('password'), $user->password)) {
+        if ($user === null || ! $user->is_active || $user->is_system || ! Hash::check((string) $request->input('password'), $user->password)) {
             return null;
         }
 
