@@ -57,7 +57,7 @@ TXT;
         $system = self::SYSTEM.($instructions === '' ? '' : '
 
 Additional editor instructions from the site (follow them, but keep the JSON format):
-'.mb_substr($instructions, 0, 6000));
+'.mb_substr($instructions, 0, 16000));
         $user = "TITLE: {$title}\nCATEGORIES: ".json_encode($categories, JSON_UNESCAPED_UNICODE)."\nBODY:\n{$body}";
 
         $response = $provider->complete($system, $user, $model, self::MAX_TOKENS);

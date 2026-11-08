@@ -22,6 +22,8 @@ return [
         'url' => env('AI_SERVICE_URL', ''),
         'secret' => env('AI_SERVICE_SECRET', ''),
         'timeout' => (int) env('AI_SERVICE_TIMEOUT', 10),
+        // حداکثر انتظار (ثانیه) برای نتیجه‌ی «آزمایش روی خبر نمونه» و «پیشنهاد سئو»
+        'sample_wait_seconds' => (int) env('AI_SAMPLE_WAIT_SECONDS', 25),
         // تعداد خبر خامی که در هر دقیقه به سرویس فرستاده می‌شود و سقف نتیجه‌ی گرفته‌شده در هر اجرا
         'batch_size' => (int) env('AI_PIPELINE_BATCH', 5),
         'collect_limit' => (int) env('AI_PIPELINE_COLLECT_LIMIT', 20),

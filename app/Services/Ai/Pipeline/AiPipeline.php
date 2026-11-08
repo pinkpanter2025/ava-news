@@ -9,7 +9,6 @@ use App\Filament\Pages\AiSettings;
 use App\Models\AiJob;
 use App\Models\Category;
 use App\Models\RssItem;
-use App\Services\Ai\AiPrompts;
 use App\Services\Ai\Service\AiServiceClient;
 use App\Services\Ai\Service\AiServiceException;
 use Illuminate\Support\Facades\Cache;
@@ -29,6 +28,7 @@ class AiPipeline
         private readonly AutoNewsCreator $creator,
         private readonly AiCostCalculator $costs,
         private readonly AiBudget $budget,
+        private readonly PromptCompiler $compiler,
     ) {}
 
     /**
@@ -54,7 +54,6 @@ class AiPipeline
         $provider = AiSettings::activeProvider();
         $model = AiSettings::activeModel($provider);
         $categories = $this->categories();
-        $instructions = $this->instructions();
         $sent = 0;
 
         $items = RssItem::query()
@@ -70,7 +69,8 @@ class AiPipeline
                     'model' => $model,
                     'source' => ['title' => $item->original_title, 'body' => (string) $item->original_body],
                     'categories' => $categories,
-                    'instructions' => $instructions,
+                    // دستور هر مرحله + قوانین تحریریه با متغیرهای همین خبر ({title}، {body}، ...)
+                    'instructions' => $this->compiler->compile(['title' => $item->original_title, 'body' => (string) $item->original_body]),
                 ]);
             } catch (AiServiceException $exception) {
                 // سرویس در دسترس نیست: بقیه را هم امتحان نمی‌کنیم؛ دفعه‌ی بعد ادامه می‌یابد
@@ -219,13 +219,5 @@ class AiPipeline
         }
 
         return $list;
-    }
-
-    /** دستورالعمل‌های ویرایش‌شده‌ی مدیر (بازنویسی، سئو، ترجمه) برای سرویس */
-    private function instructions(): string
-    {
-        $prompts = app(AiPrompts::class);
-
-        return mb_substr(implode("\n\n", array_map(fn (string $type): string => $prompts->get($type), AiPrompts::TYPES)), 0, 6000);
     }
 }

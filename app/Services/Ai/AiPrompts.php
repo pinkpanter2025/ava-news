@@ -17,11 +17,31 @@ class AiPrompts
 
     public const SEO = 'seo';
 
+    public const HEADLINE = 'headline';
+
+    public const TAXONOMY = 'taxonomy';
+
+    /** کلید «قوانین تحریریه»: قوانین عمومی مدیر که به همه‌ی مرحله‌ها اضافه می‌شود */
+    public const RULES_KEY = 'ai_editorial_rules';
+
+    /** سقف طول قوانین تحریریه (نویسه) */
+    public const RULES_MAX_LENGTH = 4000;
+
+    /** متغیرهای مجاز در متن دستورها؛ هنگام ساخت دستور برای هر خبر با مقدار واقعی جایگزین می‌شوند */
+    public const VARIABLES = [
+        '{title}' => 'تیتر خبر خام',
+        '{body}' => 'متن خبر خام',
+        '{lead}' => 'لید خبر (اگر باشد)',
+        '{categories}' => 'فهرست دسته‌های سایت',
+        '{site_name}' => 'نام سایت',
+        '{date}' => 'تاریخ امروز (شمسی)',
+    ];
+
     /** سقف طول هر prompt (نویسه) */
     public const MAX_LENGTH = 6000;
 
     /** @var list<string> */
-    public const TYPES = [self::REWRITE, self::TRANSLATE, self::SEO];
+    public const TYPES = [self::REWRITE, self::HEADLINE, self::TAXONOMY, self::SEO, self::TRANSLATE];
 
     public function __construct(private readonly SettingService $settings) {}
 
@@ -75,8 +95,31 @@ TEXT,
 - از تکرار بی‌دلیل کلمه‌ی کلیدی و عبارت‌های کلیک‌طعمه پرهیز کنید.
 - زبان خروجی همان زبان خبر باشد.
 TEXT,
+            self::HEADLINE => <<<'TEXT'
+شما تیتر‌نویس و سردبیر خبر هستید. برای خبر بازنویسی‌شده تیتر و لید بنویسید.
+
+قواعد:
+- تیتر کوتاه، دقیق و اطلاع‌رسان (۳۰ تا ۷۰ نویسه)؛ بدون کلیک‌طعمه، اغراق و علامت تعجب.
+- لید در یک تا دو جمله مهم‌ترین نکته‌ی خبر (چه کسی، چه چیزی، کجا، کی) را بگوید و تیتر را تکرار نکند.
+- فقط واقعیت‌های خود متن را بیاورید.
+TEXT,
+            self::TAXONOMY => <<<'TEXT'
+شما مسئول دسته‌بندی محتوای یک سایت خبری هستید. برای خبر زیر دسته و برچسب پیشنهاد دهید.
+
+قواعد:
+- دسته را فقط از فهرست دسته‌های سایت ({categories}) انتخاب کنید؛ اگر هیچ‌کدام مناسب نبود خالی بگذارید.
+- حداکثر ۵ برچسب کوتاه فارسی (اسم‌های خاص و موضوع‌های مهم خبر)؛ برچسب کلی و تکراری مثل «خبر» نگذارید.
+TEXT,
             default => '',
         };
+    }
+
+    /** قوانین عمومی تحریریه‌ی مدیر (خالی = بدون قانون اضافه) */
+    public function rules(): string
+    {
+        $stored = $this->settings->get(self::RULES_KEY);
+
+        return is_string($stored) ? trim($stored) : '';
     }
 
     /** برچسب فارسی هر نوع prompt */
@@ -86,6 +129,9 @@ TEXT,
             self::REWRITE => 'دستورالعمل بازنویسی',
             self::TRANSLATE => 'دستورالعمل ترجمه',
             self::SEO => 'دستورالعمل سئو',
+            self::HEADLINE => 'دستورالعمل تیتر و لید',
+            self::TAXONOMY => 'دستورالعمل دسته و برچسب',
+            self::RULES_KEY => 'قوانین تحریریه',
             default => $type,
         };
     }

@@ -2,9 +2,12 @@
 
 namespace App\Filament\Pages;
 
+use App\Models\RssItem;
 use App\Models\User;
 use App\Services\Ai\AiPrompts;
 use App\Services\Ai\Pipeline\AiCostCalculator;
+use App\Services\Ai\Pipeline\PromptSampleRunner;
+use App\Services\Ai\PromptVersions;
 use App\Services\Ai\Service\AiServiceClient;
 use App\Services\Ai\Service\AiServiceException;
 use App\Services\SettingService;
@@ -28,6 +31,8 @@ use Filament\Schemas\Schema;
 use Filament\Support\Components\Attributes\Unexposed;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\HtmlString;
+use RuntimeException;
 use UnitEnum;
 
 /**
@@ -86,6 +91,13 @@ class AiSettings extends Page
     /** آیا سرویس کلید رمزنگاری دارد (بدون آن ذخیره‌ی کلید از پنل ممکن نیست)؟ */
     public bool $keyEncryption = true;
 
+    /**
+     * خروجی آخرین «آزمایش روی خبر نمونه» (فقط برای نمایش در همین صفحه؛ هیچ‌جا ذخیره نمی‌شود).
+     *
+     * @var array{result: array<string, mixed>, tokens_in: int, tokens_out: int, cost: float}|null
+     */
+    public ?array $sampleResult = null;
+
     /** پیام خطای خواندن وضعیت (مثلاً سرویس در دسترس نیست) */
     public ?string $keyError = null;
 
@@ -109,6 +121,9 @@ class AiSettings extends Page
             'prompt_rewrite' => $prompts->get(AiPrompts::REWRITE),
             'prompt_translate' => $prompts->get(AiPrompts::TRANSLATE),
             'prompt_seo' => $prompts->get(AiPrompts::SEO),
+            'prompt_headline' => $prompts->get(AiPrompts::HEADLINE),
+            'prompt_taxonomy' => $prompts->get(AiPrompts::TAXONOMY),
+            'editorial_rules' => $prompts->rules(),
         ]);
     }
 
@@ -153,10 +168,51 @@ class AiSettings extends Page
                     ->maxValue(self::MAX_BUDGET)
                     ->step(0.01)
                     ->extraInputAttributes(['dir' => 'ltr']),
+                $this->sampleSection(),
                 $this->keysSection(),
+                $this->rulesField(),
                 ...array_map(fn (string $type): Textarea => $this->promptField($type), AiPrompts::TYPES),
             ])
             ->statePath('data');
+    }
+
+    /** بخش نمایش خروجی آزمایش (فقط بعد از اجرای «آزمایش روی یک خبر نمونه») */
+    private function sampleSection(): Section
+    {
+        return Section::make('خروجی آزمایش روی خبر نمونه')
+            ->description('این خروجی ذخیره نمی‌شود و خبری ساخته نمی‌شود؛ فقط برای دیدن اثر دستورهای فعلی فرم است.')
+            ->visible(fn (): bool => $this->sampleResult !== null)
+            ->schema([
+                Text::make(fn (): HtmlString => new HtmlString($this->sampleHtml())),
+            ]);
+    }
+
+    /** خروجی آزمایش با escape کامل (خروجی هوش مصنوعی ورودی غیرقابل‌اعتماد است) */
+    private function sampleHtml(): string
+    {
+        if ($this->sampleResult === null) {
+            return '';
+        }
+
+        $result = $this->sampleResult['result'];
+        $rows = [
+            'تیتر' => $result['title'] ?? '',
+            'لید' => $result['lead'] ?? '',
+            'متن' => trim(strip_tags(str_replace(['</p>', '<br>'], "\n", (string) ($result['body_html'] ?? '')))),
+            'دسته‌ی پیشنهادی' => $result['category_slug'] ?? '',
+            'برچسب‌ها' => implode('، ', (array) ($result['tags'] ?? [])),
+            'عنوان سئو' => $result['seo_title'] ?? '',
+            'توضیح سئو' => $result['seo_description'] ?? '',
+            'کلمه‌ی کلیدی' => $result['focus_keyword'] ?? '',
+            'تیتر انگلیسی' => $result['title_en'] ?? '',
+        ];
+
+        $html = '';
+        foreach ($rows as $label => $value) {
+            $html .= '<p><strong>'.e($label).':</strong> '.nl2br(e((string) $value)).'</p>';
+        }
+
+        return $html.'<p>توکن ورودی/خروجی: '.e((string) $this->sampleResult['tokens_in']).' / '.e((string) $this->sampleResult['tokens_out']).' — هزینه: $'.e(number_format($this->sampleResult['cost'], 6)).'</p>';
     }
 
     /** وضعیت کلیدها را از سرویس می‌خواند؛ خطا (قطع سرویس) صفحه را خراب نمی‌کند */
@@ -235,6 +291,38 @@ class AiSettings extends Page
         return 'تنظیم شده (••••'.$status['last4'].')'.($status['source'] === 'env' ? ' — از env سرویس' : '');
     }
 
+    /** اجرای آزمایش با دستورهای فعلی فرم؛ خطاها پیام فارسی می‌شوند */
+    private function runSample(string $sample): void
+    {
+        abort_unless(self::canAccess(), 403);
+
+        $source = PromptSampleRunner::BUILTIN;
+        if ($sample !== 'builtin') {
+            $item = RssItem::query()->find((int) $sample);
+            if ($item !== null) {
+                $source = ['title' => $item->original_title, 'body' => mb_substr((string) $item->original_body, 0, 4000)];
+            }
+        }
+
+        /** @var array<string, mixed> $state */
+        $state = $this->form->getRawState();
+        $prompts = [AiPrompts::RULES_KEY => (string) ($state['editorial_rules'] ?? '')];
+        foreach (AiPrompts::TYPES as $type) {
+            $prompts[$type] = (string) ($state['prompt_'.$type] ?? '');
+        }
+
+        try {
+            $this->sampleResult = app(PromptSampleRunner::class)->run($source, $prompts);
+        } catch (RuntimeException $exception) {
+            $this->sampleResult = null;
+            Notification::make()->danger()->title('آزمایش انجام نشد')->body($exception->getMessage())->send();
+
+            return;
+        }
+
+        Notification::make()->success()->title('آزمایش انجام شد؛ خروجی بالای صفحه است')->send();
+    }
+
     /** ثبت کلید روی سرویس؛ هیچ بخشی از کلید در لاگ یا پیام نمی‌آید */
     private function saveKey(string $provider, string $apiKey): void
     {
@@ -300,6 +388,18 @@ class AiSettings extends Page
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('trySample')
+                ->label('آزمایش روی یک خبر نمونه')
+                ->icon(Heroicon::OutlinedBeaker)
+                ->color('gray')
+                ->modalHeading('آزمایش دستورها روی یک خبر نمونه')
+                ->modalDescription('دستورهای فعلی فرم (حتی ذخیره‌نشده) روی خبر نمونه اجرا می‌شوند. این آزمایش هزینه‌ی واقعی دارد و در سقف روزانه حساب می‌شود.')
+                ->modalSubmitActionLabel('اجرا')
+                ->schema([
+                    Select::make('sample')->label('خبر نمونه')->required()->native(false)->default('builtin')
+                        ->options(fn (): array => ['builtin' => 'خبر نمونه‌ی داخلی'] + RssItem::query()->orderByDesc('id')->limit(5)->pluck('original_title', 'id')->map(fn (string $title): string => 'خبر خام: '.mb_substr($title, 0, 60))->all()),
+                ])
+                ->action(fn (array $data) => $this->runSample((string) $data['sample'])),
             Action::make('testConnection')
                 ->label('تست اتصال به سرویس')
                 ->icon(Heroicon::OutlinedSignal)
@@ -382,7 +482,7 @@ class AiSettings extends Page
     {
         abort_unless(self::canAccess(), 403);
 
-        /** @var array{provider: string, model: string, price_in: numeric-string|int|float, price_out: numeric-string|int|float, budget: numeric-string|int|float, prompt_rewrite: string, prompt_translate: string, prompt_seo: string} $state */
+        /** @var array{provider: string, model: string, price_in: numeric-string|int|float, price_out: numeric-string|int|float, budget: numeric-string|int|float, prompt_rewrite: string, prompt_translate: string, prompt_seo: string, prompt_headline: string, prompt_taxonomy: string, editorial_rules: string|null} $state */
         $state = $this->form->getState();
         $settings = app(SettingService::class);
 
@@ -398,9 +498,18 @@ class AiSettings extends Page
         $settings->set('ai_prices', $prices);
 
         $settings->set(self::BUDGET_KEY, round((float) $state['budget'], 2));
+        $versions = app(PromptVersions::class);
+        $actor = Filament::auth()->user();
         foreach (AiPrompts::TYPES as $type) {
-            $settings->set(AiPrompts::settingKey($type), trim($state['prompt_'.$type]));
+            $text = trim($state['prompt_'.$type]);
+            $settings->set(AiPrompts::settingKey($type), $text);
+            $versions->record($type, $text, $actor instanceof User ? $actor : null);
         }
+
+        // قوانین تحریریه (می‌تواند خالی باشد)
+        $rules = trim((string) ($state['editorial_rules'] ?? ''));
+        $settings->set(AiPrompts::RULES_KEY, $rules);
+        $versions->record(AiPrompts::RULES_KEY, $rules, $actor instanceof User ? $actor : null);
 
         // متن prompt در لاگ نمی‌آید؛ فقط اینکه تنظیمات عوض شد
         activity(self::LOG_NAME)
@@ -415,15 +524,64 @@ class AiSettings extends Page
     {
         return Textarea::make('prompt_'.$type)
             ->label(AiPrompts::label($type))
+            ->helperText($this->variablesHelp())
             ->required()
             ->minLength(20)
             ->maxLength(AiPrompts::MAX_LENGTH)
             ->rows(10)
-            ->hintAction(
+            ->hintActions([
+                $this->historyAction('prompt_'.$type, $type, 'history_'.$type),
                 Action::make('reset_'.$type)
-                    ->label('بازگردانی پیش‌فرض')
+                    ->label('بازگشت به پیش‌فرض')
                     ->requiresConfirmation()
                     ->action(fn (Set $set) => $set('prompt_'.$type, AiPrompts::default($type))),
-            );
+            ]);
+    }
+
+    /** «قوانین تحریریه»: قوانین عمومی مدیر که به همه‌ی مرحله‌ها اضافه می‌شود (می‌تواند خالی باشد) */
+    private function rulesField(): Textarea
+    {
+        return Textarea::make('editorial_rules')
+            ->label(AiPrompts::label(AiPrompts::RULES_KEY))
+            ->helperText('قوانین عمومی شما (مثلاً لحن سایت، واژه‌های ممنوع، سیاست ذکر منبع) که به همه‌ی مرحله‌ها اضافه می‌شود. '.$this->variablesHelp())
+            ->maxLength(AiPrompts::RULES_MAX_LENGTH)
+            ->rows(5)
+            ->hintActions([
+                $this->historyAction('editorial_rules', AiPrompts::RULES_KEY, 'history_rules'),
+                Action::make('reset_rules')
+                    ->label('پاک کردن قوانین')
+                    ->requiresConfirmation()
+                    ->action(fn (Set $set) => $set('editorial_rules', '')),
+            ]);
+    }
+
+    /** توضیح متغیرهای مجاز زیر فیلد دستور */
+    private function variablesHelp(): string
+    {
+        $items = [];
+        foreach (AiPrompts::VARIABLES as $name => $description) {
+            $items[] = $name.' = '.$description;
+        }
+
+        return 'متغیرهای مجاز (هنگام اجرا برای هر خبر جایگزین می‌شوند): '.implode('، ', $items).'.';
+    }
+
+    /** تاریخچه‌ی نسخه‌ها: یک نسخه را در فیلد می‌گذارد (ذخیره‌ی نهایی با دکمه‌ی «ذخیره» است) */
+    private function historyAction(string $field, string $key, string $name): Action
+    {
+        return Action::make($name)
+            ->label('تاریخچه نسخه‌ها')
+            ->modalHeading('بازگرداندن نسخه‌ی قبلی')
+            ->modalDescription('نسخه‌ی انتخابی در فیلد گذاشته می‌شود؛ با «ذخیره» دوباره فعال می‌شود.')
+            ->modalSubmitActionLabel('گذاشتن در فیلد')
+            ->schema([
+                Select::make('version')->label('نسخه')->options(fn (): array => app(PromptVersions::class)->options($key))->required()->native(false),
+            ])
+            ->action(function (array $data, Set $set) use ($field, $key): void {
+                $body = app(PromptVersions::class)->body($key, (int) $data['version']);
+                if ($body !== null) {
+                    $set($field, $body);
+                }
+            });
     }
 }
