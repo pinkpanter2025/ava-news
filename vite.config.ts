@@ -64,6 +64,8 @@ export default defineConfig({
             'CLAUDE.md',
             // طرح‌های مرجع فاز ۴ (خروجی ابزار طراحی)؛ فقط مرجع‌اند و بازفرمت نمی‌شوند
             'docs/design/**',
+            // راهنمای PDF (HTML و CSS چاپی دستی و خروجی ساخته‌شده)؛ با node docs/guide/build.mjs ساخته می‌شود
+            'docs/guide/**',
             'composer.json',
             'resources/js/components/ui/*',
             'resources/views/mail/*',

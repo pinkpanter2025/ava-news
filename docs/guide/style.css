@@ -1,0 +1,310 @@
+/*
+ * استایل راهنمای PDF پنل. رنگ‌ها از docs/design/tokens.json (همان توکن‌های سایت) و فونت وزیرمتن محلی پروژه.
+ * چاپ A4، راست‌چین؛ هر فصل از صفحه‌ی تازه شروع می‌شود (شماره‌ی صفحه‌ی فهرست بر همین اساس حساب می‌شود).
+ */
+@font-face {
+    font-family: 'Vazirmatn';
+    src: url('../../public/fonts/vazirmatn/Vazirmatn-Variable.woff2') format('woff2');
+    font-weight: 100 900;
+}
+
+:root {
+    --navy: #13213f;
+    --orange: #f27420;
+    --orange-ink: #b4500c;
+    --subtle: #f6f7f9;
+    --border: #dde1e8;
+    --ink: #13182b;
+    --muted: #5a6178;
+    --danger: #c4202b;
+}
+
+@page {
+    size: A4;
+    margin: 18mm 16mm 20mm;
+
+    @bottom-center {
+        content: counter(page, persian);
+        font: 600 10pt 'Vazirmatn', sans-serif;
+        color: #5a6178;
+    }
+}
+
+@page :first {
+    margin: 0;
+
+    @bottom-center {
+        content: none;
+    }
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html {
+    font-family: 'Vazirmatn', Tahoma, sans-serif;
+    font-size: 11pt;
+    line-height: 1.95;
+    color: var(--ink);
+    direction: rtl;
+}
+
+body {
+    margin: 0;
+}
+
+/* ---------- جلد ---------- */
+.cover {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 297mm;
+    padding: 28mm 22mm 24mm;
+    background: var(--navy);
+    color: #ffffff;
+    break-after: page;
+}
+
+.cover-brand {
+    font-size: 26pt;
+    font-weight: 800;
+}
+
+.cover-brand b {
+    color: var(--orange);
+}
+
+.cover-title {
+    margin: 0 0 8mm;
+    font-size: 34pt;
+    line-height: 1.5;
+    font-weight: 800;
+}
+
+.cover-sub {
+    margin: 0;
+    max-width: 130mm;
+    font-size: 14pt;
+    line-height: 2;
+    color: #c5ccdb;
+}
+
+.cover-bar {
+    width: 40mm;
+    height: 3mm;
+    margin: 0 0 10mm;
+    border-radius: 2mm;
+    background: var(--orange);
+}
+
+.cover-meta {
+    font-size: 11pt;
+    color: #c5ccdb;
+}
+
+/* ---------- فهرست مطالب ---------- */
+.toc-page {
+    break-after: page;
+}
+
+.toc-h {
+    margin: 0 0 8mm;
+    padding-bottom: 3mm;
+    border-bottom: 2px solid var(--orange);
+    font-size: 22pt;
+}
+
+.toc {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.toc li {
+    border-bottom: 1px dotted var(--border);
+}
+
+.toc a {
+    display: flex;
+    align-items: baseline;
+    gap: 3mm;
+    padding: 1.2mm 0;
+    color: var(--ink);
+    text-decoration: none;
+    font-size: 11.5pt;
+}
+
+.toc-n {
+    flex: none;
+    width: 8mm;
+    font-weight: 700;
+    color: var(--orange-ink);
+}
+
+.toc-t {
+    flex: 1;
+}
+
+.toc-p {
+    flex: none;
+    font-weight: 700;
+    color: var(--muted);
+}
+
+/* ---------- فصل ---------- */
+.chapter {
+    break-before: page;
+}
+
+.chapter h1 {
+    margin: 0 0 6mm;
+    padding-bottom: 3mm;
+    border-bottom: 2px solid var(--orange);
+    font-size: 21pt;
+    line-height: 1.6;
+    color: var(--navy);
+}
+
+.ch-n {
+    display: block;
+    margin-bottom: 1mm;
+    font-size: 11pt;
+    font-weight: 700;
+    color: var(--orange-ink);
+}
+
+.chapter h2 {
+    margin: 7mm 0 2mm;
+    font-size: 14pt;
+    line-height: 1.7;
+    color: var(--navy);
+    break-after: avoid;
+}
+
+.chapter h3 {
+    margin: 5mm 0 1mm;
+    font-size: 12pt;
+    color: var(--orange-ink);
+    break-after: avoid;
+}
+
+p {
+    margin: 0 0 3mm;
+}
+
+ul,
+ol {
+    margin: 0 0 3mm;
+    padding-inline-start: 7mm;
+}
+
+li {
+    margin-bottom: 1.2mm;
+}
+
+ol {
+    list-style-type: persian;
+}
+
+b,
+strong {
+    color: var(--navy);
+}
+
+code,
+.kbd {
+    padding: 0 1.5mm;
+    border: 1px solid var(--border);
+    border-radius: 1.5mm;
+    background: var(--subtle);
+    font-family: 'Vazirmatn', monospace;
+    font-size: 10pt;
+}
+
+/* دکمه یا نام فیلد پنل */
+.ui {
+    padding: 0 1.8mm;
+    border-radius: 1.5mm;
+    background: #fdeee3;
+    color: var(--orange-ink);
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+/* ---------- عکس ---------- */
+figure {
+    margin: 4mm 0 5mm;
+    break-inside: avoid;
+}
+
+figure img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border: 1px solid var(--border);
+    border-radius: 2mm;
+}
+
+figcaption {
+    margin-top: 1.5mm;
+    font-size: 9.5pt;
+    color: var(--muted);
+    text-align: center;
+}
+
+/* ---------- نکته و هشدار ---------- */
+.note,
+.warn {
+    margin: 4mm 0 5mm;
+    padding: 3mm 4mm;
+    border-inline-start: 1.5mm solid var(--orange);
+    border-radius: 2mm;
+    background: #fff5ec;
+    break-inside: avoid;
+}
+
+.warn {
+    border-inline-start-color: var(--danger);
+    background: #fdecee;
+}
+
+.note::before,
+.warn::before {
+    display: block;
+    margin-bottom: 0.5mm;
+    font-weight: 800;
+    color: var(--orange-ink);
+}
+
+.note::before {
+    content: 'نکته';
+}
+
+.warn::before {
+    content: 'هشدار';
+    color: var(--danger);
+}
+
+/* ---------- جدول ---------- */
+table {
+    width: 100%;
+    margin: 3mm 0 5mm;
+    border-collapse: collapse;
+    font-size: 10pt;
+    line-height: 1.7;
+    break-inside: avoid;
+}
+
+th,
+td {
+    padding: 1.6mm 2.4mm;
+    border: 1px solid var(--border);
+    text-align: right;
+    vertical-align: top;
+}
+
+th {
+    background: var(--subtle);
+    color: var(--navy);
+}
