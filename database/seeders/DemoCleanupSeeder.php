@@ -4,10 +4,12 @@ namespace Database\Seeders;
 
 use App\Enums\AdSlotType;
 use App\Models\AdSlot;
+use App\Models\AiJob;
 use App\Models\Media;
 use App\Models\News;
 use App\Models\PageVisit;
 use App\Models\RssFeed;
+use App\Models\RssItem;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -47,6 +49,13 @@ class DemoCleanupSeeder extends Seeder
             }
 
             $this->resetAds();
+
+            // خبرهای خودکار و کارهای هوش مصنوعیِ ساخته‌شده از فیدهای آزمایشی
+            $demoItemIds = RssItem::query()->whereHas('feed', fn ($query) => $query->where('title', 'like', DemoRssFeedsSeeder::TITLE_PREFIX.'%'))->pluck('id')->all();
+            foreach (News::query()->withTrashed()->whereIn('rss_item_id', $demoItemIds)->get() as $auto) {
+                $auto->forceDelete();
+            }
+            AiJob::query()->whereIn('rss_item_id', $demoItemIds)->delete();
 
             // فیدهای آزمایشی (آیتم‌های خامشان با cascade پاک می‌شود)
             foreach (RssFeed::query()->where('title', 'like', DemoRssFeedsSeeder::TITLE_PREFIX.'%')->get() as $feed) {

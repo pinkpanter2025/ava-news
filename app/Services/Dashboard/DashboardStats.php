@@ -92,7 +92,7 @@ class DashboardStats
             $configured = setting('ai_daily_budget_usd', self::DEFAULT_AI_BUDGET);
             $budget = is_numeric($configured) ? (float) $configured : self::DEFAULT_AI_BUDGET;
 
-            return ['spent' => $spent, 'budget' => $budget, 'is_over_budget' => $spent > $budget];
+            return ['spent' => $spent, 'budget' => $budget, 'is_over_budget' => $budget > 0 && $spent >= $budget];
         });
     }
 
@@ -204,6 +204,9 @@ class DashboardStats
         $cost = $this->aiCost();
         $percent = $cost['budget'] > 0 ? (int) min(100, round($cost['spent'] / $cost['budget'] * 100)) : 0;
         $summary = PersianFormat::number($cost['spent'], 4).' دلار از سقف '.PersianFormat::number($cost['budget'], 2).' دلار';
+        if ($cost['spent'] >= $cost['budget'] && $cost['budget'] > 0) {
+            $summary .= ' — کارها تا فردا متوقف است';
+        }
 
         $health = match (true) {
             $cost['spent'] <= 0.0 => ServiceHealth::NotConfigured,

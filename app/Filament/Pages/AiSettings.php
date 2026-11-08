@@ -4,6 +4,7 @@ namespace App\Filament\Pages;
 
 use App\Models\User;
 use App\Services\Ai\AiPrompts;
+use App\Services\Ai\Pipeline\AiCostCalculator;
 use App\Services\Ai\Service\AiServiceClient;
 use App\Services\Ai\Service\AiServiceException;
 use App\Services\SettingService;
@@ -82,6 +83,8 @@ class AiSettings extends Page
         $this->form->fill([
             'provider' => $provider,
             'model' => self::activeModel($provider),
+            'price_in' => app(AiCostCalculator::class)->priceOf(self::activeModel($provider))['in'],
+            'price_out' => app(AiCostCalculator::class)->priceOf(self::activeModel($provider))['out'],
             'budget' => $settings->get(self::BUDGET_KEY, 1),
             'prompt_rewrite' => $prompts->get(AiPrompts::REWRITE),
             'prompt_translate' => $prompts->get(AiPrompts::TRANSLATE),
@@ -100,12 +103,27 @@ class AiSettings extends Page
                     ->required()
                     ->live()
                     ->native(false)
-                    ->afterStateUpdated(fn (Set $set, ?string $state) => $set('model', self::models((string) $state)[0] ?? null)),
+                    ->afterStateUpdated(function (Set $set, ?string $state): void {
+                        $model = self::models((string) $state)[0] ?? null;
+                        $set('model', $model);
+                        self::fillPrices($set, $model);
+                    }),
                 Select::make('model')
                     ->label('مدل')
                     ->options(fn (Get $get): array => array_combine(self::models((string) $get('provider')), self::models((string) $get('provider'))) ?: [])
                     ->required()
-                    ->native(false),
+                    ->live()
+                    ->native(false)
+                    ->afterStateUpdated(fn (Set $set, ?string $state) => self::fillPrices($set, $state)),
+                TextInput::make('price_in')
+                    ->label('قیمت هر یک میلیون توکن ورودی (دلار)')
+                    ->helperText('قیمت واقعی مدل را از ارائه‌دهنده بگیرید؛ هزینه‌ی هر کار با همین قیمت حساب می‌شود.')
+                    ->required()->numeric()->minValue(0)->maxValue(1000)->step(0.0001)
+                    ->extraInputAttributes(['dir' => 'ltr']),
+                TextInput::make('price_out')
+                    ->label('قیمت هر یک میلیون توکن خروجی (دلار)')
+                    ->required()->numeric()->minValue(0)->maxValue(1000)->step(0.0001)
+                    ->extraInputAttributes(['dir' => 'ltr']),
                 TextInput::make('budget')
                     ->label('سقف هزینه‌ی روزانه (دلار)')
                     ->helperText('وقتی هزینه‌ی امروز به این سقف برسد، کارهای هوش مصنوعی متوقف می‌شوند (اجرای خط تولید در فاز ۵).')
@@ -147,6 +165,14 @@ class AiSettings extends Page
                     }
                 }),
         ];
+    }
+
+    /** قیمت ثبت‌شده‌ی یک مدل را در فرم می‌گذارد (با تعویض مدل) */
+    private static function fillPrices(Set $set, ?string $model): void
+    {
+        $price = app(AiCostCalculator::class)->priceOf((string) $model);
+        $set('price_in', $price['in']);
+        $set('price_out', $price['out']);
     }
 
     /** @return array<string, string> */
@@ -198,7 +224,7 @@ class AiSettings extends Page
     {
         abort_unless(self::canAccess(), 403);
 
-        /** @var array{provider: string, model: string, budget: numeric-string|int|float, prompt_rewrite: string, prompt_translate: string, prompt_seo: string} $state */
+        /** @var array{provider: string, model: string, price_in: numeric-string|int|float, price_out: numeric-string|int|float, budget: numeric-string|int|float, prompt_rewrite: string, prompt_translate: string, prompt_seo: string} $state */
         $state = $this->form->getState();
         $settings = app(SettingService::class);
 
@@ -206,6 +232,12 @@ class AiSettings extends Page
         abort_unless(in_array($state['model'], self::models($state['provider']), true), 422);
         $settings->set(self::PROVIDER_KEY, $state['provider']);
         $settings->set(self::MODEL_KEY, $state['model']);
+
+        // قیمت مدل انتخاب‌شده در نقشه‌ی ai_prices (قیمت سایر مدل‌ها دست‌نخورده می‌ماند)
+        $prices = $settings->get('ai_prices');
+        $prices = is_array($prices) ? $prices : [];
+        $prices[$state['model']] = ['in' => round((float) $state['price_in'], 4), 'out' => round((float) $state['price_out'], 4)];
+        $settings->set('ai_prices', $prices);
 
         $settings->set(self::BUDGET_KEY, round((float) $state['budget'], 2));
         foreach (AiPrompts::TYPES as $type) {

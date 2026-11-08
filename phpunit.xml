@@ -41,6 +41,10 @@
         <env name="CAPTCHA_ENABLED" value="false" force="true"/>
         <!-- سرویس ایمیل در تست‌ها روشن است (فراموشی رمز و تأیید ایمیل فعال)؛ حالت خاموش در خود تست‌ها با config بررسی می‌شود -->
         <env name="EMAIL_ENABLED" value="true" force="true"/>
+        <!-- سرویس هوش مصنوعی در تست‌ها هرگز به .env توسعه وابسته نباشد (تست‌ها خودشان آدرس و کلید می‌دهند) -->
+        <env name="AI_SERVICE_URL" value="" force="true"/>
+        <env name="AI_SERVICE_SECRET" value="" force="true"/>
+        <env name="AI_SERVICE_PROVIDER" value="fake" force="true"/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>

@@ -44,14 +44,21 @@ final class SafeHttpClient
                         'allow_redirects' => false,
                         'curl' => [
                             CURLOPT_RESOLVE => ["{$target['host']}:{$target['port']}:{$target['ip']}"],
-                            CURLOPT_NOPROGRESS => false,
-                            // دانلود بیش از سقف حجم قطع می‌شود (قبل از پر شدن حافظه)
-                            CURLOPT_PROGRESSFUNCTION => static fn ($ch, $total, $downloaded): int => $downloaded > self::MAX_BYTES ? 1 : 0,
                         ],
+                        // دانلود بیش از سقف حجم قطع می‌شود (قبل از پر شدن حافظه). Guzzle جدید CURLOPT_PROGRESSFUNCTION را
+                        // نمی‌پذیرد؛ باید از گزینه‌ی progress استفاده شود و استثنای آن انتقال را قطع می‌کند
+                        'progress' => static function ($downloadTotal, $downloaded): void {
+                            if ($downloaded > self::MAX_BYTES) {
+                                throw new RuntimeException('حجم پاسخ بیش از حد مجاز است.');
+                            }
+                        },
                     ])
                     ->get($current);
             } catch (ConnectionException) {
                 throw new RuntimeException('اتصال به آدرس ممکن نشد یا زمان پاسخ تمام شد.');
+            } catch (RuntimeException $exception) {
+                // پیام فارسی خودمان (مثلاً سقف حجم) بی‌تغییر بالا می‌رود
+                throw $exception;
             } catch (Throwable) {
                 throw new RuntimeException('درخواست انجام نشد.');
             }

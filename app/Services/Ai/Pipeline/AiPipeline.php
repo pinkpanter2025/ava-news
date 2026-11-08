@@ -12,6 +12,7 @@ use App\Models\RssItem;
 use App\Services\Ai\AiPrompts;
 use App\Services\Ai\Service\AiServiceClient;
 use App\Services\Ai\Service\AiServiceException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -26,6 +27,8 @@ class AiPipeline
     public function __construct(
         private readonly AiServiceClient $client,
         private readonly AutoNewsCreator $creator,
+        private readonly AiCostCalculator $costs,
+        private readonly AiBudget $budget,
     ) {}
 
     /**
@@ -36,6 +39,15 @@ class AiPipeline
     public function dispatchNew(): int
     {
         if (! $this->client->isConfigured()) {
+            return 0;
+        }
+
+        // سقف هزینه‌ی روزانه: کار تازه تا روز بعد فرستاده نمی‌شود (داشبورد قرمز می‌شود)؛ هر روز فقط یک هشدار لاگ می‌شود
+        if ($this->budget->exhausted()) {
+            if (Cache::add('ai:budget-warning:'.now()->toDateString(), true, now()->endOfDay())) {
+                Log::warning('AI daily budget reached; new jobs are paused until tomorrow', ['limit' => $this->budget->limit(), 'spent' => $this->budget->spentToday()]);
+            }
+
             return 0;
         }
 
@@ -121,6 +133,8 @@ class AiPipeline
             $usage = is_array($remote['usage'] ?? null) ? $remote['usage'] : [];
             $job->tokens_in = (int) ($usage['tokens_in'] ?? 0);
             $job->tokens_out = (int) ($usage['tokens_out'] ?? 0);
+            // هزینه با قیمت همان مدلی که کار با آن فرستاده شد (حتی کار ناموفق، چون توکن مصرف شده)
+            $job->cost = number_format($this->costs->cost((string) $job->model, $job->tokens_in, $job->tokens_out), 6, '.', '');
 
             if ($status === 'done' && is_array($remote['result'] ?? null)) {
                 $created += $this->finish($job, $remote['result']) ? 1 : 0;
