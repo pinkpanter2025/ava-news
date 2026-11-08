@@ -13,7 +13,8 @@
 @media (min-width: 900px) {
     .s-home {
         gap: 40px;
-        padding-block: 32px 0;
+        /* بالای اسلایدر ۱۶ پیکسل (نه ۳۲) تا اسلایدر در ۷۲۰ پیکسل جا شود */
+        padding-block: 16px 0;
     }
 }
 
@@ -112,6 +113,23 @@
     overflow: hidden;
 }
 
+.s-grid--three {
+    grid-template-columns: 1fr;
+}
+
+@media (min-width: 560px) {
+    .s-grid--three {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (min-width: 900px) {
+    .s-grid--three {
+        grid-template-columns: repeat(3, 1fr);
+        gap: 16px;
+    }
+}
+
 .s-card:hover {
     box-shadow: var(--shadow-card);
 }
@@ -169,21 +187,92 @@
     font-weight: 700;
 }
 
-/* ---------- بخش بالا: اسلایدر و فهرست شماره‌دار ---------- */
-.s-top {
+/* ---------- چیدمان دو ستونی صفحه اصلی ---------- */
+.s-layout {
     display: flex;
-    flex-wrap: wrap;
+    flex-direction: column;
     gap: 24px;
 }
 
-.s-top__slider {
-    flex: 999 1 560px;
+/* موبایل: دو ستون «محو» می‌شوند و فرزندها با data-m (ترتیب ۱ تا ۹) پشت هم می‌آیند */
+.s-layout__main,
+.s-layout__side {
+    display: contents;
+}
+
+.s-layout [data-m='1'] {
+    order: 1;
+}
+
+.s-layout [data-m='2'] {
+    order: 2;
+}
+
+.s-layout [data-m='3'] {
+    order: 3;
+}
+
+.s-layout [data-m='4'] {
+    order: 4;
+}
+
+.s-layout [data-m='5'] {
+    order: 5;
+}
+
+.s-layout [data-m='6'] {
+    order: 6;
+}
+
+.s-layout [data-m='7'] {
+    order: 7;
+}
+
+.s-layout [data-m='8'] {
+    order: 8;
+}
+
+.s-layout [data-m='9'] {
+    order: 9;
+}
+
+.s-layout > * > * {
     min-width: 0;
 }
 
-.s-top__side {
-    flex: 1 1 280px;
-    min-width: 0;
+@media (min-width: 900px) {
+    /* ستون کناری ۳۰۰ پیکسل (سمت چپ در فارسی، سمت راست در انگلیسی)؛ اسلایدر و بقیه در ستون اصلی */
+    .s-layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 300px;
+        gap: 24px;
+        align-items: start;
+    }
+
+    .s-layout__main,
+    .s-layout__side {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+    }
+
+    .s-layout__main {
+        gap: 32px;
+    }
+
+    .s-layout__side {
+        gap: 24px;
+    }
+
+    .s-layout [data-m] {
+        order: 0;
+    }
+
+    /* اسلایدر کوتاه‌تر: با نوار فوری، قیمت، هدر و منو در ۱۲۸۰×۷۲۰ کامل و بدون اسکرول دیده شود */
+    .s-hero__slide .s-img {
+        aspect-ratio: auto !important;
+        height: 370px;
+    }
 }
 
 .s-hero {
@@ -341,6 +430,12 @@
     border-bottom-color: var(--brand-orange);
 }
 
+.s-ranked__panel {
+    /* ارتفاع ثابت با اسکرول داخلی تا تبلیغ زیر آن زود دیده شود */
+    max-height: 330px;
+    overflow-y: auto;
+}
+
 .s-ranked__item {
     display: flex;
     gap: 12px;
@@ -373,26 +468,6 @@
     font-size: 15px;
     line-height: 26px;
     font-weight: 700;
-}
-
-/* ---------- دو ستون: آخرین اخبار و ستون کناری ---------- */
-.s-split {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 32px;
-}
-
-.s-split__main {
-    flex: 999 1 560px;
-    min-width: 0;
-}
-
-.s-split__side {
-    flex: 1 1 280px;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 24px;
 }
 
 /* ---------- تبلیغ ---------- */
@@ -435,18 +510,23 @@
     }
 }
 
-/* ---------- بلوک دسته‌ها ---------- */
+/* ---------- بلوک دسته‌ها: یک خبر بزرگ و فهرست خبرهای تصویر کوچک ---------- */
 .s-cats {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    display: flex;
+    flex-direction: column;
     gap: 32px;
+}
+
+.s-cats__body {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 16px;
 }
 
 .s-cats__top {
     display: flex;
     flex-direction: column;
     gap: 8px;
-    margin-bottom: 4px;
 }
 
 .s-cats__top .s-img {
@@ -459,17 +539,19 @@
     font-weight: 800;
 }
 
-.s-cats__item {
-    display: block;
-    padding-block: 12px;
-    border-bottom: 1px solid var(--border-site);
-    font-size: 15px;
-    line-height: 26px;
-    font-weight: 600;
+.s-cats__list .s-row:first-child {
+    padding-top: 0;
 }
 
-.s-cats__item:last-child {
-    border-bottom: 0;
+@media (min-width: 640px) {
+    .s-cats__body {
+        grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+        gap: 24px;
+    }
+
+    .s-cats__list .s-row__thumb {
+        width: 72px;
+    }
 }
 
 /* ---------- چندرسانه‌ای ---------- */

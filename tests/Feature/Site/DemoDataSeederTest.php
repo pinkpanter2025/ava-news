@@ -47,7 +47,7 @@ class DemoDataSeederTest extends TestCase
         $this->assertSame($visits, (int) DB::table('news')->sum('views_count'));
         $this->assertSame($visits, (int) DB::table('visit_daily_stats')->sum('views'));
 
-        $this->assertSame(5, AdSlot::query()->where('is_active', true)->count());
+        $this->assertSame(6, AdSlot::query()->where('is_active', true)->count());
         $this->assertSame('code', AdSlot::query()->where('key', 'home_sidebar')->firstOrFail()->type->value);
 
         // اجرای دوباره چیزی اضافه نمی‌کند
@@ -68,8 +68,10 @@ class DemoDataSeederTest extends TestCase
             $this->assertCount(5, $hot);
             $this->assertCount(5, $week);
             $this->assertSame([], array_intersect($hot, $week));
-            $this->assertSame('image', $props['ads']['home_top']['type']);
+            // فقط ستون کناری؛ جایگاه‌های میان‌محتوا در صفحه اصلی خاموش‌اند
             $this->assertSame('code', $props['ads']['home_sidebar']['type']);
+            $this->assertSame('image', $props['ads']['home_sidebar_2']['type']);
+            $this->assertArrayNotHasKey('home_top', $props['ads']);
         });
     }
 

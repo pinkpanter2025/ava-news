@@ -63,18 +63,19 @@ class AdSlotTest extends TestCase
         return app(ImageProcessor::class)->process((string) $file->getRealPath())->path;
     }
 
-    public function test_seeder_creates_five_inactive_slots_idempotently_without_overwriting_edits(): void
+    public function test_seeder_creates_six_inactive_slots_idempotently_without_overwriting_edits(): void
     {
-        $this->assertSame(5, AdSlot::query()->count());
-        $expected = ['home_top' => '970x90', 'home_sidebar' => '300x250', 'article_sidebar' => '300x250', 'category_sidebar' => '300x250', 'mobile_home' => '320x100'];
-        $this->assertSame($expected, AdSlot::query()->pluck('size', 'key')->all());
+        $this->assertSame(6, AdSlot::query()->count());
+        $expected = ['home_top' => '970x90', 'home_sidebar' => '300x250', 'home_sidebar_2' => '300x250', 'article_sidebar' => '300x250', 'category_sidebar' => '300x250', 'mobile_home' => '320x100'];
+        $this->assertEqualsCanonicalizing($expected, AdSlot::query()->pluck('size', 'key')->all());
+        $this->assertEqualsCanonicalizing(array_keys($expected), AdSlot::query()->pluck('key')->all());
         $this->assertSame(0, AdSlot::query()->where('is_active', true)->count());
-        $this->assertSame(5, AdSlot::query()->where('type', AdSlotType::Image)->count());
+        $this->assertSame(6, AdSlot::query()->where('type', AdSlotType::Image)->count());
 
         $this->slot('home_top')->update(['is_active' => true, 'url' => 'https://ads.example.com/keep']);
         $this->seed(AdSlotSeeder::class);
 
-        $this->assertSame(5, AdSlot::query()->count());
+        $this->assertSame(6, AdSlot::query()->count());
         $this->assertTrue($this->slot('home_top')->is_active);
         $this->assertSame('https://ads.example.com/keep', $this->slot('home_top')->url);
     }

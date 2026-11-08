@@ -19,6 +19,7 @@ class AdSlotSeeder extends Seeder
         return [
             ['key' => 'home_top', 'title' => 'بالای صفحه اصلی', 'size' => '970x90'],
             ['key' => 'home_sidebar', 'title' => 'ستون کناری صفحه اصلی', 'size' => '300x250'],
+            ['key' => 'home_sidebar_2', 'title' => 'ستون کناری صفحه اصلی (دوم)', 'size' => '300x250'],
             ['key' => 'article_sidebar', 'title' => 'ستون کناری صفحه خبر', 'size' => '300x250'],
             ['key' => 'category_sidebar', 'title' => 'ستون کناری صفحه دسته', 'size' => '300x250'],
             ['key' => 'mobile_home', 'title' => 'موبایل - صفحه اصلی', 'size' => '320x100'],

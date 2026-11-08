@@ -30,7 +30,7 @@ class HomePageData
 
     private const CATEGORY_BLOCKS = 3;
 
-    private const CATEGORY_BLOCK_NEWS = 4;
+    private const CATEGORY_BLOCK_NEWS = 5;
 
     private const MULTIMEDIA_LIMIT = 4;
 
@@ -44,7 +44,10 @@ class HomePageData
     private const SELECTED_WINDOW_DAYS = 30;
 
     /** کلید جایگاه‌های تبلیغ صفحه اصلی */
-    private const AD_KEYS = ['home_top', 'home_sidebar', 'mobile_home'];
+    private const SIDEBAR_AD_KEYS = ['home_sidebar', 'home_sidebar_2'];
+
+    /** جایگاه‌های میان‌محتوا؛ فقط با config('site.home_inline_ads') در صفحه اصلی می‌آیند */
+    private const INLINE_AD_KEYS = ['home_top', 'mobile_home'];
 
     public function __construct(
         private readonly SiteCache $cache,
@@ -219,11 +222,12 @@ class HomePageData
      */
     private function ads(): array
     {
+        // (adKeys: فقط ستون کناری، مگر پرچم میان‌محتوا روشن باشد)
         /** @var array<string, array{type: string, title: string, width: int, height: int, image?: string, url?: string|null, srcdoc?: string}> */
-        return $this->cache->remember(SiteCache::GROUP_ADS, 'home', 60, function (): array {
+        return $this->cache->remember(SiteCache::GROUP_ADS, 'home:'.(int) config('site.home_inline_ads'), 60, function (): array {
             $ads = [];
 
-            foreach (AdSlot::query()->live()->whereIn('key', self::AD_KEYS)->get() as $slot) {
+            foreach (AdSlot::query()->live()->whereIn('key', $this->adKeys())->get() as $slot) {
                 $payload = $this->adPayload->fromSlot($slot);
                 if ($payload !== null) {
                     $ads[$slot->key] = $payload;
@@ -232,6 +236,18 @@ class HomePageData
 
             return $ads;
         });
+    }
+
+    /**
+     * کلیدهای جایگاه‌های نمایش‌داده‌شده در صفحه اصلی.
+     *
+     * @return list<string>
+     */
+    private function adKeys(): array
+    {
+        return config('site.home_inline_ads')
+            ? [...self::SIDEBAR_AD_KEYS, ...self::INLINE_AD_KEYS]
+            : self::SIDEBAR_AD_KEYS;
     }
 
     /**

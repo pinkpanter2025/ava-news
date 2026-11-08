@@ -179,8 +179,8 @@ class HomePageTest extends TestCase
             $block = collect($props['category_blocks'])->firstWhere('name', 'بلوک');
 
             $this->assertNotNull($block);
-            // یک خبر برتر + سه خبر فهرست
-            $this->assertCount(3, $block['items']);
+            // یک خبر برتر + چهار خبر فهرست (تصویر کوچک)
+            $this->assertCount(4, $block['items']);
             $this->assertSame([$video->id], array_column($props['multimedia'], 'id'));
         });
     }

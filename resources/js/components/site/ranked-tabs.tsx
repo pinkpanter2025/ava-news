@@ -49,6 +49,7 @@ export function RankedTabs({
             </div>
             <div
                 id="ranked-panel"
+                className="s-ranked__panel"
                 role="tabpanel"
                 aria-labelledby={`tab-${current.id}`}
             >

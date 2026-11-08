@@ -128,5 +128,10 @@ export type HomePageProps = {
     selected: NewsCard[];
     category_blocks: CategoryBlock[];
     multimedia: NewsCard[];
-    ads: Partial<Record<'home_top' | 'home_sidebar' | 'mobile_home', AdBanner>>;
+    ads: Partial<
+        Record<
+            'home_top' | 'home_sidebar' | 'home_sidebar_2' | 'mobile_home',
+            AdBanner
+        >
+    >;
 };
