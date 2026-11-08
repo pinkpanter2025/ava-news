@@ -52,7 +52,7 @@ class DatabaseSeederTest extends TestCase
         $this->assertSame(2, $afterFirstRun['menus']);
         $this->assertSame(10, $afterFirstRun['menu_items']);
         $this->assertSame(31, $afterFirstRun['categories']);
-        $this->assertSame(6, $afterFirstRun['ad_slots']);
+        $this->assertSame(4, $afterFirstRun['ad_slots']);
     }
 
     public function test_manual_changes_are_not_overwritten_by_reseeding(): void

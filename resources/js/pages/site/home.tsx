@@ -39,12 +39,7 @@ export default function Home({
         most_viewed.length > 0 ||
         hottest.length > 0 ||
         selected.length > 0 ||
-        Boolean(
-            ads.home_sidebar ||
-            ads.home_sidebar_2 ||
-            ads.home_top ||
-            ads.mobile_home,
-        );
+        Boolean(ads.home_sidebar || ads.home_sidebar_2);
 
     return (
         <div className="s-wrap s-home">
@@ -85,19 +80,6 @@ export default function Home({
                         {ads.home_sidebar_2 ? (
                             <div data-m="8">
                                 <AdBanner ad={ads.home_sidebar_2} />
-                            </div>
-                        ) : null}
-                        {/* جایگاه‌های میان‌محتوا (پرچم site.home_inline_ads) فقط وقتی روشن باشند، بالای ستون اصلی */}
-                        {ads.home_top || ads.mobile_home ? (
-                            <div data-m="9">
-                                <AdBanner
-                                    ad={ads.home_top}
-                                    className="s-ad--desktop"
-                                />
-                                <AdBanner
-                                    ad={ads.mobile_home}
-                                    className="s-ad--mobile"
-                                />
                             </div>
                         ) : null}
                     </aside>

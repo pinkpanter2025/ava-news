@@ -54,7 +54,7 @@ class DemoDataSeederTest extends TestCase
         $this->assertSame($visits, (int) DB::table('news')->sum('views_count'));
         $this->assertSame($visits, (int) DB::table('visit_daily_stats')->sum('views'));
 
-        $this->assertSame(6, AdSlot::query()->where('is_active', true)->count());
+        $this->assertSame(4, AdSlot::query()->where('is_active', true)->count());
         $this->assertSame('code', AdSlot::query()->where('key', 'home_sidebar')->firstOrFail()->type->value);
 
         // اجرای دوباره چیزی اضافه نمی‌کند

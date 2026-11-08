@@ -37,7 +37,7 @@ class AdSlotTest extends TestCase
         $this->seed(AdSlotSeeder::class);
     }
 
-    private function slot(string $key = 'home_top'): AdSlot
+    private function slot(string $key = 'article_sidebar'): AdSlot
     {
         return AdSlot::query()->where('key', $key)->firstOrFail();
     }
@@ -63,33 +63,32 @@ class AdSlotTest extends TestCase
         return app(ImageProcessor::class)->process((string) $file->getRealPath())->path;
     }
 
-    public function test_seeder_creates_six_inactive_slots_idempotently_without_overwriting_edits(): void
+    public function test_seeder_creates_four_inactive_slots_idempotently_without_overwriting_edits(): void
     {
-        $this->assertSame(6, AdSlot::query()->count());
-        $expected = ['home_top' => '970x90', 'home_sidebar' => '300x250', 'home_sidebar_2' => '300x250', 'article_sidebar' => '300x250', 'category_sidebar' => '300x250', 'mobile_home' => '320x100'];
+        $this->assertSame(4, AdSlot::query()->count());
+        $expected = ['home_sidebar' => '300x250', 'home_sidebar_2' => '300x250', 'article_sidebar' => '300x250', 'category_sidebar' => '300x250'];
         $this->assertEqualsCanonicalizing($expected, AdSlot::query()->pluck('size', 'key')->all());
         $this->assertEqualsCanonicalizing(array_keys($expected), AdSlot::query()->pluck('key')->all());
         $this->assertSame(0, AdSlot::query()->where('is_active', true)->count());
-        $this->assertSame(6, AdSlot::query()->where('type', AdSlotType::Image)->count());
+        $this->assertSame(4, AdSlot::query()->where('type', AdSlotType::Image)->count());
 
-        $this->slot('home_top')->update(['is_active' => true, 'url' => 'https://ads.example.com/keep']);
+        $this->slot('article_sidebar')->update(['is_active' => true, 'url' => 'https://ads.example.com/keep']);
         $this->seed(AdSlotSeeder::class);
 
-        $this->assertSame(6, AdSlot::query()->count());
-        $this->assertTrue($this->slot('home_top')->is_active);
-        $this->assertSame('https://ads.example.com/keep', $this->slot('home_top')->url);
+        $this->assertSame(4, AdSlot::query()->count());
+        $this->assertTrue($this->slot('article_sidebar')->is_active);
+        $this->assertSame('https://ads.example.com/keep', $this->slot('article_sidebar')->url);
     }
 
     public function test_scope_live_checks_active_flag_and_date_window(): void
     {
         $now = now();
-        $this->slot('home_top')->update(['is_active' => true]); // بدون بازه
+        $this->slot('article_sidebar')->update(['is_active' => true]); // بدون بازه
         $this->slot('home_sidebar')->update(['is_active' => true, 'starts_at' => $now->subDay(), 'ends_at' => $now->addDay()]); // داخل بازه
-        $this->slot('article_sidebar')->update(['is_active' => true, 'starts_at' => $now->addHour()]); // هنوز شروع نشده
+        $this->slot('home_sidebar_2')->update(['is_active' => true, 'starts_at' => $now->addHour()]); // هنوز شروع نشده
         $this->slot('category_sidebar')->update(['is_active' => true, 'ends_at' => $now->subMinute()]); // منقضی
-        $this->slot('mobile_home')->update(['is_active' => false, 'starts_at' => $now->subDay()]); // غیرفعال
 
-        $this->assertEqualsCanonicalizing(['home_top', 'home_sidebar'], AdSlot::live()->pluck('key')->all());
+        $this->assertEqualsCanonicalizing(['article_sidebar', 'home_sidebar'], AdSlot::live()->pluck('key')->all());
     }
 
     public function test_access_by_role(): void
@@ -133,9 +132,9 @@ class AdSlotTest extends TestCase
 
         $slot->refresh();
         $this->assertSame('https://ads.example.com/promo', $slot->url);
-        $this->assertSame('home_top', $slot->key);
-        $this->assertSame('970x90', $slot->size);
-        $this->assertSame('بالای صفحه اصلی', $slot->title);
+        $this->assertSame('article_sidebar', $slot->key);
+        $this->assertSame('300x250', $slot->size);
+        $this->assertSame('ستون کناری صفحه خبر', $slot->title);
     }
 
     public function test_editor_cannot_choose_code_type_in_the_form_or_by_tampering(): void
@@ -289,22 +288,22 @@ class AdSlotTest extends TestCase
     public function test_image_ratio_must_match_the_slot_and_path_must_be_ours(): void
     {
         $editor = $this->makePanelUser('editor');
-        $slot = $this->slot(); // 970x90
+        $slot = $this->slot(); // 300x250
 
-        $good = $this->imagePath(970, 90);
+        $good = $this->imagePath(300, 250);
         $this->service()->update($slot, $this->data(['image' => $good, 'is_active' => true, 'starts_at' => '2030-01-01 00:00:00', 'ends_at' => '2030-03-01 00:00:00']), $editor);
         $slot->refresh();
         $this->assertSame($good, $slot->image);
         $this->assertTrue($slot->is_active);
         $this->assertSame('2030-03-01', $slot->ends_at?->format('Y-m-d'));
 
-        // نسبت ابعاد نادرست (مربع) رد می‌شود
+        // نسبت ابعاد نادرست (باریک) رد می‌شود
         try {
-            $this->service()->update($slot, $this->data(['image' => $this->imagePath(300, 300)]), $editor);
+            $this->service()->update($slot, $this->data(['image' => $this->imagePath(300, 100)]), $editor);
             $this->fail('نسبت ابعاد باید رد شود');
         } catch (AdminActionException $exception) {
             $this->assertStringContainsString('نسبت ابعاد', $exception->getMessage());
-            $this->assertStringContainsString('970×90', $exception->getMessage());
+            $this->assertStringContainsString('300×250', $exception->getMessage());
             $this->assertSame($good, $slot->fresh()?->image);
         }
 

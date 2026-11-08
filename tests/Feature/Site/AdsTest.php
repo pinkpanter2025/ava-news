@@ -47,15 +47,13 @@ class AdsTest extends TestCase
 
     public function test_code_ad_is_delivered_only_as_sandboxed_iframe_srcdoc(): void
     {
-        // جایگاه‌های میان‌محتوا فقط با پرچم روشن در صفحه اصلی می‌آیند
-        config(['site.home_inline_ads' => true]);
-        $this->slot('home_top', ['type' => AdSlotType::Code, 'code' => self::CODE]);
+        $this->slot('home_sidebar', ['type' => AdSlotType::Code, 'code' => self::CODE]);
 
         $this->get('/')->assertOk()->assertInertia(fn (Assert $page) => $page
-            ->where('ads.home_top.type', 'code')
-            ->where('ads.home_top.width', 970)
-            ->where('ads.home_top.srcdoc', fn (string $doc): bool => str_contains($doc, self::CODE) && str_starts_with($doc, '<!doctype html>'))
-            ->missing('ads.home_top.image'));
+            ->where('ads.home_sidebar.type', 'code')
+            ->where('ads.home_sidebar.width', 300)
+            ->where('ads.home_sidebar.srcdoc', fn (string $doc): bool => str_contains($doc, self::CODE) && str_starts_with($doc, '<!doctype html>'))
+            ->missing('ads.home_sidebar.image'));
 
         // در HTML نهایی کد خام تزریق نشده است؛ فقط داخل داده‌ی صفحه (JSON امن‌شده) آمده
         $this->get('/')->assertDontSee(self::CODE, false)->assertDontSee('window.adMarker=12345</script>', false);
@@ -75,16 +73,14 @@ class AdsTest extends TestCase
 
     public function test_image_ad_still_works_and_empty_code_ad_is_skipped(): void
     {
-        // جایگاه‌های میان‌محتوا فقط با پرچم روشن در صفحه اصلی می‌آیند
-        config(['site.home_inline_ads' => true]);
         $this->slot('home_sidebar', ['type' => AdSlotType::Image, 'image' => 'ads/banner.png', 'url' => 'https://example.com/x']);
-        $this->slot('mobile_home', ['type' => AdSlotType::Code, 'code' => '   ']);
+        $this->slot('home_sidebar_2', ['type' => AdSlotType::Code, 'code' => '   ']);
 
         $this->get('/')->assertInertia(fn (Assert $page) => $page
             ->where('ads.home_sidebar.type', 'image')
             ->where('ads.home_sidebar.url', 'https://example.com/x')
             ->missing('ads.home_sidebar.srcdoc')
-            ->missing('ads.mobile_home'));
+            ->missing('ads.home_sidebar_2'));
     }
 
     public function test_code_ad_in_article_and_category_sidebars(): void
@@ -103,15 +99,13 @@ class AdsTest extends TestCase
 
     public function test_inactive_expired_and_disabled_feature_hide_ads(): void
     {
-        // جایگاه‌های میان‌محتوا فقط با پرچم روشن در صفحه اصلی می‌آیند
-        config(['site.home_inline_ads' => true]);
-        $this->slot('home_top', ['type' => AdSlotType::Code, 'code' => self::CODE, 'ends_at' => now()->subMinute()]);
-        $this->get('/')->assertInertia(fn (Assert $page) => $page->missing('ads.home_top'));
+        $this->slot('home_sidebar', ['type' => AdSlotType::Code, 'code' => self::CODE, 'ends_at' => now()->subMinute()]);
+        $this->get('/')->assertInertia(fn (Assert $page) => $page->missing('ads.home_sidebar'));
 
-        $this->slot('home_top', ['ends_at' => null, 'is_active' => false]);
-        $this->get('/')->assertInertia(fn (Assert $page) => $page->missing('ads.home_top'));
+        $this->slot('home_sidebar', ['ends_at' => null, 'is_active' => false]);
+        $this->get('/')->assertInertia(fn (Assert $page) => $page->missing('ads.home_sidebar'));
 
-        $this->slot('home_top', ['is_active' => true]);
+        $this->slot('home_sidebar', ['is_active' => true]);
         $feature = Feature::query()->where('key', 'ads')->firstOrFail();
         $feature->is_enabled = false;
         $feature->save();
@@ -119,20 +113,16 @@ class AdsTest extends TestCase
         $this->get('/')->assertInertia(fn (Assert $page) => $page->has('ads', 0));
     }
 
-    public function test_home_shows_only_sidebar_ads_by_default_and_inline_slots_stay_in_the_database(): void
+    public function test_only_sidebar_slots_exist_in_the_whole_site(): void
     {
-        $this->slot('home_top', ['type' => AdSlotType::Code, 'code' => self::CODE]);
-        $this->slot('mobile_home', ['type' => AdSlotType::Code, 'code' => self::CODE]);
+        $this->assertEqualsCanonicalizing(
+            ['home_sidebar', 'home_sidebar_2', 'article_sidebar', 'category_sidebar'],
+            AdSlot::query()->pluck('key')->all(),
+        );
+
         $this->slot('home_sidebar', ['type' => AdSlotType::Code, 'code' => self::CODE]);
         $this->slot('home_sidebar_2', ['type' => AdSlotType::Code, 'code' => self::CODE]);
 
-        $this->get('/')->assertInertia(fn (Assert $page) => $page
-            ->has('ads.home_sidebar')->has('ads.home_sidebar_2')
-            ->missing('ads.home_top')->missing('ads.mobile_home'));
-
-        // جایگاه‌ها حذف نشده‌اند و با پرچم دوباره نمایش داده می‌شوند
-        $this->assertSame(2, AdSlot::query()->whereIn('key', ['home_top', 'mobile_home'])->count());
-        config(['site.home_inline_ads' => true]);
-        $this->get('/')->assertInertia(fn (Assert $page) => $page->has('ads.home_top')->has('ads.mobile_home'));
+        $this->get('/')->assertInertia(fn (Assert $page) => $page->has('ads.home_sidebar')->has('ads.home_sidebar_2')->missing('ads.home_top')->missing('ads.mobile_home'));
     }
 }
