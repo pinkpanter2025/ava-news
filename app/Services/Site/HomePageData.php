@@ -24,9 +24,9 @@ class HomePageData
 
     private const LATEST_LIMIT = 9;
 
-    private const SIDE_LIST_LIMIT = 5;
+    private const SIDE_LIST_LIMIT = 4;
 
-    private const SELECTED_LIMIT = 3;
+    private const SELECTED_LIMIT = 4;
 
     private const CATEGORY_BLOCKS = 3;
 

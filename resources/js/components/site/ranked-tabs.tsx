@@ -5,7 +5,10 @@ import type { NewsCard } from '@/types';
 
 type Tab = { id: 'most' | 'hot'; label: string; items: NewsCard[] };
 
-/** فهرست شماره‌دار کنار اسلایدر: «پربازدیدترین» و «داغ‌ترین» (هر کدام فقط اگر ویژگی‌اش روشن و خبر دارد) */
+/**
+ * کادر «پربازدیدترین | داغ‌ترین» ستون کناری: دو تب، فهرست کارت‌های کوچک بدون تصویر با شماره‌ی دایره‌ای،
+ * ارتفاع ثابت و اسکرول داخلی (هر کدام فقط اگر ویژگی‌اش روشن و خبر دارد).
+ */
 export function RankedTabs({
     mostViewed,
     hottest,
@@ -49,26 +52,18 @@ export function RankedTabs({
             </div>
             <div
                 id="ranked-panel"
-                className="s-ranked__panel"
+                className="s-sidelist s-ranked__panel"
                 role="tabpanel"
                 aria-labelledby={`tab-${current.id}`}
             >
                 {current.items.map((news, position) => (
-                    <Link
-                        href={news.url}
-                        className="s-ranked__item"
-                        key={news.id}
-                    >
-                        <span className="s-ranked__num" aria-hidden="true">
+                    <Link href={news.url} className="s-sitem" key={news.id}>
+                        <span className="s-sitem__badge" aria-hidden="true">
                             {number(position + 1)}
                         </span>
-                        <span className="s-ranked__text">
-                            <span className="s-ranked__title">
-                                {news.title}
-                            </span>
-                            <span className="s-meta">
-                                {news.date} · {news.views}
-                            </span>
+                        <span className="s-sitem__text">
+                            <span className="s-sitem__title">{news.title}</span>
+                            <span className="s-sitem__meta">{news.date}</span>
                         </span>
                     </Link>
                 ))}

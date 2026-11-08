@@ -28,16 +28,27 @@ class DemoVisitsSeeder extends Seeder
             return;
         }
 
-        if (PageVisit::query()->where('visitor_hash', 'like', self::HASH_PREFIX.'%')->exists()) {
+        // خبر نمونه‌ای که هنوز بازدید نمونه ندارد؛ اجرای دوباره فقط خبرهای تازه را پر می‌کند
+        $seeded = PageVisit::query()->where('visitor_hash', 'like', self::HASH_PREFIX.'%')->distinct()->pluck('visitable_id')->all();
+        $firstRun = $seeded === [];
+        $news = News::query()->published()->where('slug->fa', 'like', DemoNewsSeeder::SLUG_PREFIX.'%')->whereNotIn('id', $seeded)->orderBy('id')->get(['id']);
+
+        if ($news->isEmpty()) {
             $this->command?->info('بازدید نمونه از قبل وجود دارد.');
 
             return;
         }
 
-        $news = News::query()->published()->where('slug->fa', 'like', DemoNewsSeeder::SLUG_PREFIX.'%')->orderBy('id')->get(['id']);
         $visits = [];
 
         foreach ($news->values() as $index => $item) {
+            if (! $firstRun) {
+                // خبر تازه (بین‌الملل، چندرسانه‌ای): چند ده بازدید در ۷ روز اخیر
+                $this->spread($visits, $item->id, mt_rand(12, 40), now()->subDays(7), now()->subMinutes(30));
+
+                continue;
+            }
+
             // خبرهای «داغ»: بازدید زیاد در ۲۴ ساعت اخیر + کمی در روزهای قبل
             if ($index < self::HOT_NEWS) {
                 $this->spread($visits, $item->id, 70 + $index * 15, now()->subHours(23), now());

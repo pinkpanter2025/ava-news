@@ -410,64 +410,157 @@
 }
 
 .s-tabs {
-    display: flex;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
     border-bottom: 1px solid var(--border-site);
 }
 
 .s-tab {
-    flex: 1;
-    height: 44px;
+    height: 36px;
+    padding-inline: 8px;
     border: 0;
-    border-bottom: 3px solid transparent;
+    border-bottom: 2px solid transparent;
     background: none;
-    color: var(--ink-muted);
-    font: 600 15px var(--font-site);
+    color: var(--ink);
+    font: 700 13px var(--font-site);
     cursor: pointer;
 }
 
 .s-tab--on {
-    color: var(--ink);
+    color: var(--brand-orange-ink);
     border-bottom-color: var(--brand-orange);
 }
 
-.s-ranked__panel {
-    /* ارتفاع ثابت با اسکرول داخلی تا تبلیغ زیر آن زود دیده شود */
-    max-height: 330px;
+/* فهرست کارت‌های کوچک (پربازدید، داغ‌ترین، گزیده): ارتفاع ثابت با اسکرول داخلی */
+.s-sidelist {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 8px;
     overflow-y: auto;
+    scrollbar-width: thin;
 }
 
-.s-ranked__item {
+.s-ranked__panel {
+    height: 178px;
+}
+
+.s-selected__panel {
+    height: 93px;
+}
+
+@media (min-width: 900px) {
+    .s-ranked__panel {
+        height: 223px;
+    }
+
+    .s-selected__panel {
+        height: 120px;
+    }
+}
+
+.s-sitem {
     display: flex;
-    gap: 12px;
+    flex: none;
     align-items: flex-start;
-    padding: 12px 16px;
+    gap: 8px;
+    padding: 8px 10px;
+    border: 1px solid var(--border-site);
+    border-radius: var(--r-md);
+    background: var(--surface-subtle);
+}
+
+.site .s-sitem,
+.site .s-sitem:hover {
+    color: var(--ink);
+}
+
+.s-sitem:hover {
+    border-color: var(--brand-orange);
+}
+
+.s-sitem__badge {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--brand-orange) 14%, transparent);
+    color: var(--brand-orange-ink);
+    font-size: 11px;
+    line-height: 1;
+    font-weight: 800;
+}
+
+.s-sitem__badge .s-icon {
+    width: 12px;
+    height: 12px;
+}
+
+.s-sitem__text {
+    min-width: 0;
+    flex: 1;
+}
+
+.s-sitem__title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 700;
+}
+
+.s-sitem__meta {
+    display: block;
+    margin-top: 4px;
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--ink-muted);
+}
+
+.s-sitem--hot {
+    border-color: color-mix(
+        in srgb,
+        var(--brand-orange) 35%,
+        var(--border-site)
+    );
+    background: color-mix(in srgb, var(--brand-orange) 8%, var(--surface-card));
+}
+
+.s-selected__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
     border-bottom: 1px solid var(--border-site);
 }
 
-.s-ranked__item:last-child {
-    border-bottom: 0;
+.s-selected__title {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin: 0;
+    font-size: 13px;
+    line-height: 20px;
+    font-weight: 800;
 }
 
-.s-ranked__num {
-    flex: none;
-    width: 28px;
-    font-size: 28px;
-    line-height: 1;
-    font-weight: 900;
-    /* نارنجی ink: روی زمینه‌ی روشن کنتراست کافی دارد (brand-orange فقط برای پس‌زمینه) */
+.s-selected__title .s-icon {
+    width: 14px;
+    height: 14px;
     color: var(--brand-orange-ink);
 }
 
-.s-ranked__text {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-}
-
-.s-ranked__title {
-    font-size: 15px;
-    line-height: 26px;
-    font-weight: 700;
+.s-selected__pill {
+    width: 6px;
+    height: 20px;
+    border-radius: 999px;
+    background: var(--brand-orange);
 }
 
 /* ---------- تبلیغ ---------- */
@@ -578,8 +671,16 @@
 
 .s-media__grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
     gap: 24px;
+}
+
+/* ستون اصلی باریک‌تر از کل صفحه است: چهار مورد همیشه در یک ردیف */
+@media (min-width: 900px) {
+    .s-media__grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 16px;
+    }
 }
 
 .site .s-media__item,

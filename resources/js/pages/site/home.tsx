@@ -9,6 +9,7 @@ import {
     TypeIcon,
 } from '@/components/site/news-card';
 import { RankedTabs } from '@/components/site/ranked-tabs';
+import { SelectedBox } from '@/components/site/selected-box';
 import { SectionHeading } from '@/components/site/section-heading';
 import { useTranslation } from '@/hooks/use-translation';
 import { localePrefix, pickText } from '@/lib/site';
@@ -155,10 +156,7 @@ export default function Home({
                     ) : null}
                     {selected.length > 0 ? (
                         <div data-m="3">
-                            <SectionHeading title={t('home.selected')} />
-                            {selected.map((news) => (
-                                <NewsRow news={news} key={news.id} />
-                            ))}
+                            <SelectedBox items={selected} />
                         </div>
                     ) : null}
                     {ads.home_sidebar_2 ? (

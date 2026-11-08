@@ -3,6 +3,7 @@
 namespace Tests\Feature\Site;
 
 use App\Models\AdSlot;
+use App\Models\Category;
 use App\Models\News;
 use App\Models\PageVisit;
 use App\Models\User;
@@ -31,11 +32,17 @@ class DemoDataSeederTest extends TestCase
         Cache::flush();
     }
 
-    public function test_seeds_20_news_visits_and_ads_and_is_repeatable(): void
+    public function test_seeds_news_sections_visits_and_ads_and_is_repeatable(): void
     {
         $this->seed(DemoNewsSeeder::class);
 
-        $this->assertSame(20, News::query()->published()->count());
+        // ۲۰ خبر پایه + تکمیل بین‌الملل (۶) و چندرسانه‌ای (۴ ویدیو، ۲ پادکست، ۲ اینفوگرافی)
+        $international = Category::query()->where('slug->fa', 'بین-الملل')->firstOrFail();
+        $this->assertGreaterThanOrEqual(6, News::query()->published()->where('category_id', $international->id)->count());
+        foreach (['video' => 4, 'podcast' => 2, 'infographic' => 2] as $type => $minimum) {
+            $this->assertGreaterThanOrEqual($minimum, News::query()->published()->where('type', $type)->count(), $type);
+        }
+        $this->assertSame(0, News::query()->published()->whereNull('featured_media_id')->count());
         $this->assertGreaterThan(0, News::query()->where('en_enabled', true)->count());
         $this->assertGreaterThan(0, News::query()->where('is_featured', true)->count());
         $this->assertGreaterThan(5, DB::table('news')->distinct()->count('category_id') + 4);
@@ -51,8 +58,10 @@ class DemoDataSeederTest extends TestCase
         $this->assertSame('code', AdSlot::query()->where('key', 'home_sidebar')->firstOrFail()->type->value);
 
         // اجرای دوباره چیزی اضافه نمی‌کند
+        $count = News::query()->published()->count();
+        $this->assertGreaterThanOrEqual(20, $count);
         $this->seed(DemoNewsSeeder::class);
-        $this->assertSame(20, News::query()->published()->count());
+        $this->assertSame($count, News::query()->published()->count());
         $this->assertSame($visits, PageVisit::query()->count());
     }
 
@@ -65,8 +74,8 @@ class DemoDataSeederTest extends TestCase
             $hot = array_column($props['hottest'], 'id');
             $week = array_column($props['most_viewed'], 'id');
 
-            $this->assertCount(5, $hot);
-            $this->assertCount(5, $week);
+            $this->assertCount(4, $hot);
+            $this->assertCount(4, $week);
             $this->assertSame([], array_intersect($hot, $week));
             // فقط ستون کناری؛ جایگاه‌های میان‌محتوا در صفحه اصلی خاموش‌اند
             $this->assertSame('code', $props['ads']['home_sidebar']['type']);

@@ -42,6 +42,7 @@ class DemoNewsSeeder extends Seeder
 
         $this->seedPrices();
         $this->seedNews();
+        $this->seedSections();
         $this->call([DemoVisitsSeeder::class, DemoAdsSeeder::class, DemoRssFeedsSeeder::class]);
 
         // خروجی صفحه اصلی و داشبورد کش دارد؛ بدون پاک کردن، داده‌ی تازه دیده نمی‌شود
@@ -88,27 +89,82 @@ class DemoNewsSeeder extends Seeder
             $index = $number - 1;
             $category = $categories[$index % $categories->count()];
 
-            $news = new News([
-                'title' => ['fa' => $title, 'en' => 'Sample news '.$number],
-                'lead' => ['fa' => $lead, 'en' => 'Short lead of sample news '.$number.'.'],
-                'body' => ['fa' => '<p>'.$lead.'</p><p>این خبر فقط برای دیدن ظاهر سایت ساخته شده و محتوای واقعی ندارد.</p>', 'en' => '<p>Demo content.</p>'],
-                'slug' => ['fa' => self::SLUG_PREFIX.$number, 'en' => 'sample-news-'.$number],
-                'status' => NewsStatus::Published,
-                'category_id' => $category->id,
-                'author_id' => $author->id,
-                'featured_media_id' => $this->makeImage($number)->id,
-                'published_at' => now()->subHours($hoursAgo),
-                'en_enabled' => $number % 2 === 1,
-                // هر پنجمین خبر «گزیده» است
-                'is_featured' => $number % 5 === 0,
-            ]);
-            $news->show_in_slider = $slider;
-            // مهلت فوری را observer از ساعت تنظیم‌شده می‌سازد
-            $news->is_breaking = $breaking;
-            $news->save();
+            $this->createNews($number, $title, $lead, $category->id, $author->id, $hoursAgo, $slider, $breaking);
         }
 
         $this->command?->info('خبرهای نمونه ساخته شد.');
+    }
+
+    /**
+     * خبر نمونه‌ی کامل با تصویر؛ فقط ظاهر سایت را آزمایش می‌کند.
+     */
+    private function createNews(int $number, string $title, string $lead, int $categoryId, int $authorId, int $hoursAgo, bool $slider = false, bool $breaking = false, string $type = 'text'): News
+    {
+        $news = new News([
+            'title' => ['fa' => $title, 'en' => 'Sample news '.$number],
+            'lead' => ['fa' => $lead, 'en' => 'Short lead of sample news '.$number.'.'],
+            'body' => ['fa' => '<p>'.$lead.'</p><p>این خبر فقط برای دیدن ظاهر سایت ساخته شده و محتوای واقعی ندارد.</p>', 'en' => '<p>Demo content.</p>'],
+            'slug' => ['fa' => self::SLUG_PREFIX.$number, 'en' => 'sample-news-'.$number],
+            'status' => NewsStatus::Published,
+            'type' => $type,
+            'category_id' => $categoryId,
+            'author_id' => $authorId,
+            'featured_media_id' => $this->makeImage($number)->id,
+            'published_at' => now()->subHours($hoursAgo),
+            // فرد بودن شماره: چند خبر نسخه‌ی انگلیسی دارند
+            'en_enabled' => $number % 2 === 1,
+            // هر پنجمین خبر «گزیده» است
+            'is_featured' => $number % 5 === 0,
+        ]);
+        $news->show_in_slider = $slider;
+        // مهلت فوری را observer از ساعت تنظیم‌شده می‌سازد
+        $news->is_breaking = $breaking;
+        $news->save();
+
+        return $news;
+    }
+
+    /**
+     * بلوک «بین‌الملل» (حداقل ۶ خبر) و بخش چندرسانه‌ای (۴ ویدیو، ۲ پادکست، ۲ اینفوگرافی با تصویر کاور).
+     * فایل ویدیو و صدا لازم نیست؛ خبر با نوع مناسب و تصویر کاور کافی است. هر بار فقط کسری ساخته می‌شود.
+     */
+    private function seedSections(): void
+    {
+        $author = User::query()->orderBy('id')->first();
+        $international = Category::query()->where('slug->fa', 'بین-الملل')->first();
+        $fallback = Category::query()->where('is_active', true)->orderBy('id')->first();
+
+        if ($author === null || $fallback === null) {
+            return;
+        }
+
+        $next = News::query()->where('slug->fa', 'like', self::SLUG_PREFIX.'%')->count() + 1;
+        $hours = 6;
+
+        $internationalTitles = [
+            'نشست سران منطقه‌ای درباره‌ی امنیت انرژی آغاز شد',
+            'توافق تازه‌ی دو کشور برای گسترش همکاری گمرکی',
+            'رایزنی وزیران خارجه درباره‌ی بازسازی مناطق آسیب‌دیده',
+            'گزارش سازمان ملل از وضعیت پناهجویان در سال جاری',
+            'افزایش صادرات منطقه‌ای پس از کاهش تعرفه‌ها',
+            'دیدار دیپلمات‌ها در حاشیه‌ی اجلاس سالانه‌ی بین‌المللی',
+        ];
+        $countInternational = $international === null ? 0 : News::query()->published()->where('category_id', $international->id)->count();
+        for ($i = $countInternational; $i < count($internationalTitles); $i++) {
+            $this->createNews($next++, $internationalTitles[$i], 'گزارش آزمایشی از رویدادهای بین‌المللی برای دیدن ظاهر بلوک.', ($international ?? $fallback)->id, $author->id, $hours += 7);
+        }
+
+        $media = [
+            'video' => [4, 'ویدیو: ', ['گزارش تصویری از نمایشگاه صنعت', 'مصاحبه با کارشناس اقتصادی', 'لحظه‌های ورزشی هفته', 'جشنواره‌ی فیلم کوتاه']],
+            'podcast' => [2, 'پادکست: ', ['گفت‌وگوی هفته با تحلیلگر', 'مرور خبرهای صبح']],
+            'infographic' => [2, 'اینفوگرافیک: ', ['روند قیمت‌ها در یک سال', 'سهم دسته‌ها از بازدید سایت']],
+        ];
+        foreach ($media as $type => [$target, $prefix, $titles]) {
+            $count = News::query()->published()->where('type', $type)->count();
+            for ($i = $count; $i < $target; $i++) {
+                $this->createNews($next++, $prefix.$titles[$i % count($titles)], 'نمونه‌ی چندرسانه‌ای با تصویر کاور (بدون فایل ویدیو یا صدا).', $fallback->id, $author->id, $hours += 5, type: $type);
+            }
+        }
     }
 
     /** قیمت نمونه برای اقلام نوار قیمت که هنوز هیچ قیمتی ندارند (قیمت واقعی را دبیر از پنل ثبت می‌کند) */
