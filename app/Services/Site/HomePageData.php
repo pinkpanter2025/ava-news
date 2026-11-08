@@ -22,7 +22,7 @@ class HomePageData
 {
     private const TTL = 300;
 
-    private const LATEST_LIMIT = 9;
+    private const LATEST_LIMIT = 12;
 
     private const SIDE_LIST_LIMIT = 4;
 
@@ -33,6 +33,9 @@ class HomePageData
     private const CATEGORY_BLOCK_NEWS = 5;
 
     private const MULTIMEDIA_LIMIT = 4;
+
+    /** سهم هر نوع در بخش چندرسانه‌ای صفحه اصلی */
+    private const MULTIMEDIA_QUOTA = ['video' => 2, 'podcast' => 1, 'infographic' => 1];
 
     /** «داغ‌ترین»: خبرهایی که در این چند ساعت اخیر بیشترین بازدید را داشته‌اند */
     private const HOT_WINDOW_HOURS = 24;
@@ -105,11 +108,43 @@ class HomePageData
             'latest' => $this->cards($latest, $locale),
             'selected' => $this->selected($visibleIds, $locale, $shownIds),
             'category_blocks' => $this->categoryBlocks($visible, $locale),
-            'multimedia' => $this->cards(
-                $this->presenter->baseQuery($visibleIds, $locale)->where('type', '!=', NewsType::Text->value)->orderByDesc('published_at')->limit(self::MULTIMEDIA_LIMIT)->get(),
-                $locale,
-            ),
+            'multimedia' => $this->multimedia($visibleIds, $locale),
         ];
+    }
+
+    /**
+     * چندرسانه‌ای ترکیبی: جدیدترین ۲ ویدیو، ۱ پادکست و ۱ اینفوگرافی؛ اگر نوعی کم بود با جدیدترین‌های بقیه پر می‌شود.
+     * نتیجه به ترتیب تاریخ انتشار (جدیدترین اول) نمایش داده می‌شود.
+     *
+     * @param  list<int>  $visibleIds
+     * @return list<array<string, mixed>>
+     */
+    private function multimedia(array $visibleIds, string $locale): array
+    {
+        $picked = [];
+        foreach (self::MULTIMEDIA_QUOTA as $type => $count) {
+            $items = $this->presenter->baseQuery($visibleIds, $locale)->where('type', $type)->orderByDesc('published_at')->limit($count)->get();
+            foreach ($items as $item) {
+                $picked[$item->id] = $item;
+            }
+        }
+
+        $missing = self::MULTIMEDIA_LIMIT - count($picked);
+        if ($missing > 0) {
+            $fill = $this->presenter->baseQuery($visibleIds, $locale)
+                ->where('type', '!=', NewsType::Text->value)
+                ->whereNotIn('id', array_keys($picked))
+                ->orderByDesc('published_at')
+                ->limit($missing)
+                ->get();
+            foreach ($fill as $item) {
+                $picked[$item->id] = $item;
+            }
+        }
+
+        $sorted = collect($picked)->sortByDesc(fn (News $news) => $news->published_at?->getTimestamp() ?? 0)->values();
+
+        return $this->cards(new EloquentCollection($sorted->all()), $locale);
     }
 
     /**

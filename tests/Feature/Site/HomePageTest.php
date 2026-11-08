@@ -151,8 +151,8 @@ class HomePageTest extends TestCase
         $popular = $this->published(['category_id' => $category->id, 'views_count' => 900, 'published_at' => now()->subDays(5)]);
         // خارج از پنجره‌ی ۳۰ روز نباید پر‌کننده شود
         $this->published(['category_id' => $category->id, 'views_count' => 5000, 'published_at' => now()->subDays(40)]);
-        // آخرین اخبار صفحه فقط ۹ تاست؛ «پربازدید» باید در فهرست آخرین‌ها نباشد تا پر‌کننده شود
-        foreach (range(1, 9) as $i) {
+        // آخرین اخبار صفحه فقط ۱۲ تاست؛ «پربازدید» باید در فهرست آخرین‌ها نباشد تا پر‌کننده شود
+        foreach (range(1, 12) as $i) {
             $this->published(['category_id' => $category->id, 'published_at' => now()->subMinutes($i)]);
         }
         Cache::flush();
@@ -212,5 +212,32 @@ class HomePageTest extends TestCase
 
         // بدون N+1: هشت خبر تازه (هر کدام با تصویر و دسته) یک کوئری هم اضافه نمی‌کند
         $this->assertSame($before, count(DB::getQueryLog()));
+    }
+
+    public function test_multimedia_is_mixed_two_videos_one_podcast_one_infographic_and_fills_when_a_type_is_missing(): void
+    {
+        $category = $this->makeCategory('ترکیبی');
+        $videos = [];
+        foreach (range(1, 3) as $i) {
+            $videos[] = $this->published(['category_id' => $category->id, 'type' => 'video', 'published_at' => now()->subHours($i)]);
+        }
+        $podcast = $this->published(['category_id' => $category->id, 'type' => 'podcast', 'published_at' => now()->subHours(10)]);
+        $infographic = $this->published(['category_id' => $category->id, 'type' => 'infographic', 'published_at' => now()->subHours(20)]);
+        Cache::flush();
+
+        $this->get('/')->assertInertia(function (Assert $page) use ($videos, $podcast, $infographic): void {
+            $ids = array_column($page->toArray()['props']['multimedia'], 'id');
+            // جدیدترین ۲ ویدیو، پادکست و اینفوگرافی؛ ویدیوی سوم نه
+            $this->assertEqualsCanonicalizing([$videos[0]->id, $videos[1]->id, $podcast->id, $infographic->id], $ids);
+            // جدیدترین اول
+            $this->assertSame([$videos[0]->id, $videos[1]->id, $podcast->id, $infographic->id], $ids);
+        });
+
+        // اینفوگرافی و پادکست نیست: با ویدیوهای بعدی پر می‌شود
+        $podcast->forceFill(['type' => 'video'])->save();
+        $infographic->forceFill(['type' => 'video'])->save();
+        Cache::flush();
+
+        $this->get('/')->assertInertia(fn (Assert $page) => $page->has('multimedia', 4));
     }
 }

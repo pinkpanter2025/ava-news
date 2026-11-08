@@ -34,6 +34,18 @@ export default function Home({
         (locale === 'en' ? 'Ava News' : 'آوا نیوز');
     const tagline = pickText(settings.site_tagline, locale);
 
+    // ستون کناری فقط وقتی چیزی برای نمایش دارد ساخته می‌شود تا هیچ فضای خالی نماند
+    const hasSide =
+        most_viewed.length > 0 ||
+        hottest.length > 0 ||
+        selected.length > 0 ||
+        Boolean(
+            ads.home_sidebar ||
+            ads.home_sidebar_2 ||
+            ads.home_top ||
+            ads.mobile_home,
+        );
+
     return (
         <div className="s-wrap s-home">
             <Head title={tagline ? `${siteName} | ${tagline}` : siteName} />
@@ -49,6 +61,47 @@ export default function Home({
               اسلایدر، تب، گزیده، آخرین اخبار، دسته‌ها، چندرسانه‌ای، تبلیغ‌ها.
             */}
             <div className="s-layout">
+                {/* ستون کناری قبل از ستون اصلی می‌آید تا float بشود؛ ترتیب موبایل با data-m است نه ترتیب DOM */}
+                {hasSide ? (
+                    <aside className="s-layout__side">
+                        {most_viewed.length > 0 || hottest.length > 0 ? (
+                            <div data-m="2">
+                                <RankedTabs
+                                    mostViewed={most_viewed}
+                                    hottest={hottest}
+                                />
+                            </div>
+                        ) : null}
+                        {ads.home_sidebar ? (
+                            <div data-m="7">
+                                <AdBanner ad={ads.home_sidebar} />
+                            </div>
+                        ) : null}
+                        {selected.length > 0 ? (
+                            <div data-m="3">
+                                <SelectedBox items={selected} />
+                            </div>
+                        ) : null}
+                        {ads.home_sidebar_2 ? (
+                            <div data-m="8">
+                                <AdBanner ad={ads.home_sidebar_2} />
+                            </div>
+                        ) : null}
+                        {/* جایگاه‌های میان‌محتوا (پرچم site.home_inline_ads) فقط وقتی روشن باشند، بالای ستون اصلی */}
+                        {ads.home_top || ads.mobile_home ? (
+                            <div data-m="9">
+                                <AdBanner
+                                    ad={ads.home_top}
+                                    className="s-ad--desktop"
+                                />
+                                <AdBanner
+                                    ad={ads.mobile_home}
+                                    className="s-ad--mobile"
+                                />
+                            </div>
+                        ) : null}
+                    </aside>
+                ) : null}
                 <div className="s-layout__main">
                     {slider.length > 0 ? (
                         <section className="s-top__slider" data-m="1">
@@ -57,13 +110,15 @@ export default function Home({
                     ) : null}
 
                     {latest.length > 0 ? (
-                        <section data-m="4">
-                            <SectionHeading
-                                title={t('home.latest')}
-                                href={`${prefix}/search`}
-                                more={t('home.all_news')}
-                            />
-                            <div className="s-grid s-grid--three">
+                        <section className="s-block--latest" data-m="4">
+                            <div className="s-latest__head">
+                                <SectionHeading
+                                    title={t('home.latest')}
+                                    href={`${prefix}/search`}
+                                    more={t('home.all_news')}
+                                />
+                            </div>
+                            <div className="s-latest">
                                 {latest.map((news) => (
                                     <NewsCard news={news} key={news.id} />
                                 ))}
@@ -71,41 +126,38 @@ export default function Home({
                         </section>
                     ) : null}
 
-                    {category_blocks.length > 0 ? (
-                        <section className="s-cats" data-m="5">
-                            {category_blocks.map((block) => (
-                                <div key={block.url} className="s-cats__block">
-                                    <SectionHeading
-                                        title={block.name}
-                                        href={block.url}
-                                        more={t('home.more')}
-                                    />
-                                    <div className="s-cats__body">
-                                        <Link
-                                            href={block.top.url}
-                                            className="s-cats__top"
-                                        >
-                                            <NewsImage news={block.top} />
-                                            <span className="s-cats__top-title">
-                                                {block.top.title}
-                                            </span>
-                                        </Link>
-                                        <div className="s-cats__list">
-                                            {block.items.map((news) => (
-                                                <NewsRow
-                                                    news={news}
-                                                    key={news.id}
-                                                />
-                                            ))}
-                                        </div>
-                                    </div>
+                    {category_blocks.map((block) => (
+                        <section
+                            key={block.url}
+                            className="s-block s-cats__block"
+                            data-m="5"
+                        >
+                            <SectionHeading
+                                title={block.name}
+                                href={block.url}
+                                more={t('home.more')}
+                            />
+                            <div className="s-cats__body">
+                                <Link
+                                    href={block.top.url}
+                                    className="s-cats__top"
+                                >
+                                    <NewsImage news={block.top} />
+                                    <span className="s-cats__top-title">
+                                        {block.top.title}
+                                    </span>
+                                </Link>
+                                <div className="s-cats__list">
+                                    {block.items.map((news) => (
+                                        <NewsRow news={news} key={news.id} />
+                                    ))}
                                 </div>
-                            ))}
+                            </div>
                         </section>
-                    ) : null}
+                    ))}
 
                     {multimedia.length > 0 ? (
-                        <section className="s-media" data-m="6">
+                        <section className="s-block s-media" data-m="6">
                             <SectionHeading
                                 title={t('home.multimedia')}
                                 href={`${prefix}/multimedia`}
@@ -139,45 +191,6 @@ export default function Home({
                         </section>
                     ) : null}
                 </div>
-
-                <aside className="s-layout__side">
-                    {most_viewed.length > 0 || hottest.length > 0 ? (
-                        <div data-m="2">
-                            <RankedTabs
-                                mostViewed={most_viewed}
-                                hottest={hottest}
-                            />
-                        </div>
-                    ) : null}
-                    {ads.home_sidebar ? (
-                        <div data-m="7">
-                            <AdBanner ad={ads.home_sidebar} />
-                        </div>
-                    ) : null}
-                    {selected.length > 0 ? (
-                        <div data-m="3">
-                            <SelectedBox items={selected} />
-                        </div>
-                    ) : null}
-                    {ads.home_sidebar_2 ? (
-                        <div data-m="8">
-                            <AdBanner ad={ads.home_sidebar_2} />
-                        </div>
-                    ) : null}
-                    {/* جایگاه‌های میان‌محتوا (پرچم site.home_inline_ads) فقط وقتی روشن باشند، بالای ستون اصلی */}
-                    {ads.home_top || ads.mobile_home ? (
-                        <div data-m="9">
-                            <AdBanner
-                                ad={ads.home_top}
-                                className="s-ad--desktop"
-                            />
-                            <AdBanner
-                                ad={ads.mobile_home}
-                                className="s-ad--mobile"
-                            />
-                        </div>
-                    ) : null}
-                </aside>
             </div>
 
             {features.newsletter ? <NewsletterBox /> : null}
