@@ -5,12 +5,15 @@ use App\Http\Controllers\Newsletter\UnsubscribeController;
 use App\Http\Controllers\Site\CaptchaImageController;
 use App\Http\Controllers\Site\CommentController;
 use App\Http\Controllers\Site\ContactController;
+use App\Http\Controllers\Site\FeedController;
 use App\Http\Controllers\Site\HomeController;
 use App\Http\Controllers\Site\ListingController;
 use App\Http\Controllers\Site\NewsController;
 use App\Http\Controllers\Site\NewsletterController;
 use App\Http\Controllers\Site\PageController;
 use App\Http\Controllers\Site\PollVoteController;
+use App\Http\Controllers\Site\RobotsController;
+use App\Http\Controllers\Site\SitemapController;
 use App\Http\Middleware\SetSiteLocale;
 use App\Http\Middleware\TrackVisit;
 use App\Services\Captcha\CaptchaService;
@@ -39,11 +42,23 @@ $siteRoutes = function (): void {
     Route::post('contact', [ContactController::class, 'store'])->middleware('throttle:contact')->name('contact.store');
     Route::get('newsletter', [NewsletterController::class, 'show'])->name('newsletter');
     Route::post('newsletter/subscribe', [NewsletterController::class, 'subscribe'])->middleware('throttle:newsletter')->name('newsletter.subscribe');
+    // فید RSS خود سایت: کل سایت و هر دسته
+    Route::get('rss.xml', [FeedController::class, 'site'])->name('rss');
+    Route::get('rss/category/{slug}.xml', [FeedController::class, 'category'])->name('rss.category');
     Route::get('newsletter/confirm/{subscriber}', [NewsletterController::class, 'confirm'])->middleware(['signed', 'throttle:30,1'])->name('newsletter.confirm');
 };
 
 Route::middleware(SetSiteLocale::class.':fa')->group($siteRoutes);
 Route::middleware(SetSiteLocale::class.':en')->prefix('en')->name('en.')->group($siteRoutes);
+
+// نقشه‌های سایت و robots.txt (بدون پیشوند زبان؛ نقشه خودش هر دو زبان را دارد)
+Route::get('robots.txt', RobotsController::class)->name('robots');
+Route::get('sitemap.xml', [SitemapController::class, 'index'])->name('sitemap');
+Route::get('sitemap-news-{page}.xml', [SitemapController::class, 'news'])->whereNumber('page')->name('sitemap.news');
+Route::get('sitemap-categories.xml', [SitemapController::class, 'categories'])->name('sitemap.categories');
+Route::get('sitemap-tags.xml', [SitemapController::class, 'tags'])->name('sitemap.tags');
+Route::get('sitemap-pages.xml', [SitemapController::class, 'pages'])->name('sitemap.pages');
+Route::get('sitemap-google-news.xml', [SitemapController::class, 'googleNews'])->name('sitemap.google-news');
 
 // تصویر کپچای فرم‌های عمومی (نظر، تماس)
 Route::get('captcha/{scope}', CaptchaImageController::class)->whereIn('scope', CaptchaService::PUBLIC_FORM_SCOPES)->middleware('throttle:register-captcha')->name('captcha.public');

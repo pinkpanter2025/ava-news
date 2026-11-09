@@ -3,6 +3,7 @@
 ## فاز ۶: سئو و سرعت
 
 - ۱ داده ساختاریافته (JSON-LD): انجام شد (NewsArticle، BreadcrumbList، Organization و WebSite با SearchAction، VideoObject؛ هر دو زبان؛ ویژگی «داده ساختاریافته»؛ سرویس‌ها: Seo/StructuredData، SeoContext، SiteIdentity)
+- ۲ نقشه سایت، robots و RSS: انجام شد (sitemap index با خبر صفحه‌بندی‌شده، دسته، برچسب، صفحات و /en با hreflang؛ نقشه Google News ۴۸ ساعت؛ کش با نسخه‌ی گروه؛ robots.txt پویا بدون آدرس پنل و هدر noindex برای پنل؛ RSS کل و هر دسته به دو زبان)
 
 ## بستن فاز ۵: زیرقدم‌های ۱۰ تا ۱۲
 

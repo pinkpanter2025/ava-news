@@ -12,6 +12,7 @@ use App\Http\Middleware\Admin\AuthenticateAdmin;
 use App\Http\Middleware\Admin\EnsureAdminTwoFactorIsEnabled;
 use App\Http\Middleware\Admin\ForcePasswordChange;
 use App\Http\Middleware\Admin\LogoutIdleAdmin;
+use App\Http\Middleware\Admin\NoIndexAdmin;
 use App\Http\Middleware\Admin\SetAdminLocale;
 use App\Models\User;
 use App\Support\Admin\DashboardLinks;
@@ -178,7 +179,7 @@ class AdminPanelProvider extends PanelProvider
                 DispatchServingFilamentEvent::class,
             ])
             // پایدار (persistent): روی درخواست‌های Livewire پنل هم اجرا شوند، نه فقط بار اول صفحه
-            ->middleware([SetAdminLocale::class], isPersistent: true)
+            ->middleware([SetAdminLocale::class, NoIndexAdmin::class], isPersistent: true)
             ->authMiddleware([
                 AuthenticateAdmin::class,
                 LogoutIdleAdmin::class,
