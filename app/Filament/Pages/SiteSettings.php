@@ -42,7 +42,7 @@ use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use UnitEnum;
 
 /**
- * تنظیمات سایت (فقط مدیر کل): عمومی، متن‌های ثابت، شبکه‌های اجتماعی و محتوا.
+ * تنظیمات سایت (فقط مدیر کل): عمومی، اطلاعات تماس و فوتر، شبکه‌های اجتماعی و محتوا.
  * ذخیره با SettingService (نه update گروهی) تا کش پاک شود. فقط کلیدهای فهرست سفید PublicSettings به سایت عمومی می‌رسند.
  *
  * @property-read Schema $form
@@ -128,12 +128,12 @@ class SiteSettings extends Page
                         $this->fileField('logo_dark', 'لوگوی تیره', 'برای پس‌زمینه‌ی تیره'),
                         $this->fileField('favicon', 'Favicon', 'تصویر مربع‌شکل؛ SVG هم مجاز است'),
                     ]),
-                    Tab::make('متن‌های ثابت')->schema([
-                        Textarea::make('footer_text.fa')->label('متن فوتر (فارسی)')->rows(2)->maxLength(500),
+                    Tab::make('اطلاعات تماس و فوتر')->schema([
+                        Textarea::make('footer_text.fa')->label('متن فوتر (فارسی)')->helperText('پایین فوتر، کنار حق نشر.')->rows(2)->maxLength(500),
                         Textarea::make('footer_text.en')->label('متن فوتر (انگلیسی)')->rows(2)->maxLength(500)->extraInputAttributes(['dir' => 'ltr']),
-                        Textarea::make('short_intro.fa')->label('معرفی کوتاه (فارسی)')->rows(3)->maxLength(1000),
+                        Textarea::make('short_intro.fa')->label('معرفی کوتاه (فارسی)')->helperText('ستون «معرفی» فوتر و توضیح صفحه اصلی در گوگل.')->rows(3)->maxLength(1000),
                         Textarea::make('short_intro.en')->label('معرفی کوتاه (انگلیسی)')->rows(3)->maxLength(1000)->extraInputAttributes(['dir' => 'ltr']),
-                        TextInput::make('contact_email')->label('ایمیل تماس')->email()->maxLength(254)->extraInputAttributes(['dir' => 'ltr']),
+                        TextInput::make('contact_email')->label('ایمیل تماس')->helperText('ستون «تماس با ما» فوتر و صفحه تماس.')->email()->maxLength(254)->extraInputAttributes(['dir' => 'ltr']),
                         TextInput::make('contact_phone')->label('تلفن تماس')->maxLength(40)->regex('/^[0-9+\-\s()۰-۹]*$/u')->extraInputAttributes(['dir' => 'ltr']),
                         Textarea::make('contact_address.fa')->label('نشانی (فارسی)')->rows(2)->maxLength(500),
                         Textarea::make('contact_address.en')->label('نشانی (انگلیسی)')->rows(2)->maxLength(500)->extraInputAttributes(['dir' => 'ltr']),
