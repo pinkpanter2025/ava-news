@@ -4,6 +4,7 @@
 
 - ۱ داده ساختاریافته (JSON-LD): انجام شد (NewsArticle، BreadcrumbList، Organization و WebSite با SearchAction، VideoObject؛ هر دو زبان؛ ویژگی «داده ساختاریافته»؛ سرویس‌ها: Seo/StructuredData، SeoContext، SiteIdentity)
 - ۲ نقشه سایت، robots و RSS: انجام شد (sitemap index با خبر صفحه‌بندی‌شده، دسته، برچسب، صفحات و /en با hreflang؛ نقشه Google News ۴۸ ساعت؛ کش با نسخه‌ی گروه؛ robots.txt پویا بدون آدرس پنل و هدر noindex برای پنل؛ RSS کل و هر دسته به دو زبان)
+- ۳ متا: انجام شد (PageMeta + SeoHead: title، description، canonical، robots، Open Graph، Twitter، hreflang کامل برای خبر/دسته/برچسب/صفحه/خانه/تماس/چندرسانه‌ای، autodiscovery فید؛ noindex برای جستجو، صفحه‌ی عمیق (قابل تنظیم) و صفحات عضو؛ عنوان صفحه‌های بعدی فهرست جدا؛ الگوی متا + تصویر پیش‌فرض + حد صفحه‌ی عمیق از «بهینه‌ساز سئو ← الگوی متای صفحه‌ها»؛ ریدایرکت‌ها و نامک قدیمی دست‌نخورده)
 
 ## بستن فاز ۵: زیرقدم‌های ۱۰ تا ۱۲
 

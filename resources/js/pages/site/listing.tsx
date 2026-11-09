@@ -1,4 +1,4 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import { AdBanner } from '@/components/site/ad-banner';
 import { ArchivePicker } from '@/components/site/archive-picker';
 import { NewsCard, NewsImage } from '@/components/site/news-card';
@@ -22,6 +22,7 @@ export default function Listing({
     filters = [],
 }: ListingPageProps) {
     const { t, locale } = useTranslation();
+    const { seo } = usePage().props;
     const number = (value: number) =>
         locale === 'fa' ? value.toLocaleString('fa-IR') : String(value);
 
@@ -36,9 +37,6 @@ export default function Listing({
                   ? `${t('listing.archive')} ${heading}`
                   : heading;
 
-    // نتیجه‌ی جستجو یا آرشیو برای موتور جستجو بی‌ارزش است و ایندکس نمی‌شود
-    const noindex =
-        kind === 'search' || (kind === 'archive' && items.length === 0);
     const showSide = ad !== null || price_table.length > 0;
     // «خبر برتر»: اولین خبر صفحه‌ی اول دسته بزرگ‌تر نشان داده می‌شود
     const featured =
@@ -46,11 +44,8 @@ export default function Listing({
 
     return (
         <div className="s-wrap s-listing">
-            <Head title={title}>
-                {noindex ? (
-                    <meta name="robots" content="noindex,follow" />
-                ) : null}
-            </Head>
+            {/* دسته، برچسب و نویسنده عنوان را از سرور (SeoHead) می‌گیرند؛ بقیه عنوان خودشان را دارند */}
+            {seo?.title ? null : <Head title={title} />}
 
             {parent ? (
                 <nav className="s-crumbs">

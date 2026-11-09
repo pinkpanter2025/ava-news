@@ -1,4 +1,4 @@
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { AdBanner } from '@/components/site/ad-banner';
 import { HeroSlider } from '@/components/site/hero-slider';
 import { NewsletterBox } from '@/components/site/newsletter-box';
@@ -56,7 +56,6 @@ export default function Home({
 
     return (
         <div className="s-wrap s-home">
-            <Head title={tagline ? `${siteName} | ${tagline}` : siteName} />
             {/* عنوان اصلی صفحه برای صفحه‌خوان‌ها؛ طراحی صفحه اصلی عنوان دیداری ندارد */}
             <h1 className="s-sr">
                 {tagline ? `${siteName} | ${tagline}` : siteName}

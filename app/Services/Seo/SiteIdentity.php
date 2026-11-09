@@ -24,6 +24,12 @@ class SiteIdentity
         return $this->localized('site_tagline', $locale);
     }
 
+    /** معرفی کوتاه سایت (توضیح صفحه‌ی اصلی) */
+    public function shortIntro(string $locale): string
+    {
+        return $this->localized('short_intro', $locale) ?: $this->tagline($locale);
+    }
+
     /** لوگوی روشن (برای ناشر در JSON-LD) یا null */
     public function logoUrl(): ?string
     {

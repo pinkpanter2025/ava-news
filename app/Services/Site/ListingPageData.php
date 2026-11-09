@@ -74,6 +74,12 @@ class ListingPageData
 
         return $listing + [
             'kind' => 'category',
+            // hreflang فقط وقتی نامک انگلیسی دارد؛ فید همین دسته برای autodiscovery
+            'alternates' => [
+                'fa' => url('/category/'.rawurlencode((string) $category->getAttribute('slug_fa'))),
+                'en' => (string) $category->getAttribute('slug_en') !== '' ? url('/en/category/'.rawurlencode((string) $category->getAttribute('slug_en'))) : null,
+            ],
+            'feed' => ['slug' => $this->text($category, 'slug', $locale), 'name' => $this->text($category, 'name', $locale)],
             'heading' => $this->text($category, 'name', $locale),
             'description' => '',
             'parent' => $category->parent === null ? null : ['name' => $this->text($category->parent, 'name', $locale), 'url' => $prefix.'/category/'.rawurlencode($this->text($category->parent, 'slug', $locale))],
@@ -102,7 +108,12 @@ class ListingPageData
             $this->presenter->baseQuery($this->visibleIds(), $locale)->whereHas('tags', fn (Builder $query) => $query->whereKey($tag->id))->orderByDesc('published_at'),
             $page, $locale, $path,
             "tag:{$tag->id}:{$locale}:{$page}",
-        ) + ['kind' => 'tag', 'heading' => $name, 'description' => '', 'subcategories' => [], 'parent' => null, 'price_table' => [], 'ad' => null];
+        ) + [
+            'alternates' => [
+                'fa' => url('/tag/'.rawurlencode($tag->slug)),
+                'en' => $tag->slug_en !== null && $tag->slug_en !== '' ? url('/en/tag/'.rawurlencode($tag->slug_en)) : null,
+            ],
+            'kind' => 'tag', 'heading' => $name, 'description' => '', 'subcategories' => [], 'parent' => null, 'price_table' => [], 'ad' => null];
     }
 
     /**

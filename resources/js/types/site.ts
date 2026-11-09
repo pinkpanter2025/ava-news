@@ -142,3 +142,30 @@ export type HomePageProps = {
     multimedia: NewsCard[];
     ads: Partial<Record<'home_sidebar' | 'home_sidebar_2', AdBanner>>;
 };
+
+/** متای سئوی صفحه (خروجی PageMeta::resolve) */
+export type SeoMeta = {
+    title: string | null;
+    description: string;
+    canonical: string;
+    robots: string;
+    type: 'website' | 'article';
+    site_name: string;
+    locale: string;
+    locale_alternate: string;
+    image: {
+        url: string;
+        width: number | null;
+        height: number | null;
+        alt: string;
+    } | null;
+    alternates: { fa: string; en: string; default: string } | null;
+    feeds: { title: string; href: string }[];
+    article: {
+        published: string | null;
+        modified: string | null;
+        section: string | null;
+        author: string | null;
+        tags: string[];
+    } | null;
+};

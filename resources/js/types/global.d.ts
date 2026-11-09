@@ -1,5 +1,10 @@
 import type { Auth } from '@/types/auth';
-import type { Features, PublicSettings, SiteShell } from '@/types/site';
+import type {
+    Features,
+    PublicSettings,
+    SeoMeta,
+    SiteShell,
+} from '@/types/site';
 
 declare module 'react' {
     interface InputHTMLAttributes<T> {
@@ -18,6 +23,8 @@ declare module '@inertiajs/core' {
             site: SiteShell;
             /** آدرس نسخه‌ی فارسی و انگلیسی همین صفحه برای hreflang؛ en خالی یعنی نسخه‌ی انگلیسی ندارد */
             alternates?: { fa: string; en: string | null };
+            /** متای سئوی صفحه که سرور (PageMeta) ساخته و SeoHead چاپ می‌کند */
+            seo?: SeoMeta;
             [key: string]: unknown;
         };
     }

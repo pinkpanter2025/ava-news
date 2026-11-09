@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Services\FeatureService;
+use App\Services\Seo\PageMeta;
 use App\Services\SettingService;
 use App\Services\Site\SiteShell;
 use App\Support\PublicSettings;
@@ -51,6 +52,8 @@ class HandleInertiaRequests extends Middleware
             'settings' => PublicSettings::from(app(SettingService::class)),
             // قالب مشترک سایت (نوارها، منوها، تاریخ)؛ تنبل و کش‌شده تا فقط صفحه‌های Inertia هزینه‌اش را بدهند
             'site' => fn (): array => app(SiteShell::class)->forLocale(app()->getLocale() === 'en' ? 'en' : 'fa'),
+            // متای سئو پس از اجرای کنترلر ساخته می‌شود (closure تنبل)؛ کنترلر فقط نوع صفحه و داده‌اش را ثبت کرده است
+            'seo' => fn (): array => app(PageMeta::class)->resolve($request),
         ];
     }
 }

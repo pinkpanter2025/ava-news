@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Site;
 
 use App\Http\Controllers\Controller;
+use App\Services\Seo\PageMeta;
 use App\Services\Seo\SeoContext;
 use App\Services\Seo\StructuredData;
 use App\Services\Site\ListingPageData;
@@ -13,7 +14,7 @@ use Inertia\Response;
 /** صفحه‌های فهرستی: دسته، برچسب، نویسنده، جستجو و آرشیو (همه یک کامپوننت React) */
 class ListingController extends Controller
 {
-    public function __construct(private readonly ListingPageData $listings, private readonly SeoContext $seo, private readonly StructuredData $structured) {}
+    public function __construct(private readonly ListingPageData $listings, private readonly SeoContext $seo, private readonly StructuredData $structured, private readonly PageMeta $meta) {}
 
     public function category(Request $request, string $slug): Response
     {
@@ -58,6 +59,7 @@ class ListingController extends Controller
     {
         abort_if($data === null, 404);
         $this->addBreadcrumb($data);
+        $this->addMeta($data);
 
         return Inertia::render('site/listing', $data);
     }
@@ -81,6 +83,36 @@ class ListingController extends Controller
         $crumbs[] = ['name' => (string) $data['heading'], 'url' => null];
 
         $this->seo->addJsonLd(...$this->structured->breadcrumb($crumbs));
+    }
+
+    /**
+     * متای فهرست‌ها: دسته، برچسب و نویسنده الگوی خودشان را می‌گیرند؛ جستجو، آرشیو و چندرسانه‌ای عنوان خودشان را دارند.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function addMeta(array $data): void
+    {
+        $kind = $data['kind'] ?? null;
+        $locale = $this->locale();
+        $meta = [];
+
+        if (in_array($kind, ['category', 'tag', 'author'], true)) {
+            $heading = (string) $data['heading'];
+            $meta = [
+                'kind' => $kind,
+                'tokens' => ['title' => $heading, 'description' => $this->meta->defaultDescription((string) $kind, $heading, $locale)],
+                'alternates' => $data['alternates'] ?? null,
+                'feed_category' => $kind === 'category' ? ($data['feed'] ?? null) : null,
+            ];
+        }
+        // آرشیوِ تاریخِ بدون خبر صفحه‌ی خالی است و ایندکس نمی‌شود
+        if ($kind === 'archive' && ($data['items'] ?? []) === []) {
+            $meta['noindex'] = true;
+        }
+
+        if ($meta !== []) {
+            $this->meta->set($meta);
+        }
     }
 
     private function page(Request $request): int

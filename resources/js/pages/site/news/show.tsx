@@ -1,4 +1,4 @@
-import { Head, Link, router, usePage } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import {
     Bookmark,
     Calendar,
@@ -17,7 +17,6 @@ import { SectionHeading } from '@/components/site/section-heading';
 import { ShareButtons } from '@/components/site/share-buttons';
 import { useClipboard } from '@/hooks/use-clipboard';
 import { useTranslation } from '@/hooks/use-translation';
-import { pickText } from '@/lib/site';
 import type { ArticlePageProps } from '@/types';
 
 const FONT_SIZES = [15, 16, 18, 20, 22, 24];
@@ -36,14 +35,11 @@ export default function NewsShow({
     bookmarked,
 }: ArticlePageProps) {
     const { t, locale } = useTranslation();
-    const { features, settings, auth } = usePage().props;
+    const { features, auth } = usePage().props;
     const [fontIndex, setFontIndex] = useState(DEFAULT_FONT_INDEX);
     const [, copy] = useClipboard();
     const [copied, setCopied] = useState(false);
     const fontSize = FONT_SIZES[fontIndex];
-    const siteName =
-        pickText(settings.site_name, locale) ||
-        (locale === 'en' ? 'Ava News' : 'آوا نیوز');
 
     const copyShortLink = async () => {
         setCopied(await copy(article.short_url));
@@ -52,19 +48,6 @@ export default function NewsShow({
 
     return (
         <div className="s-wrap s-article-page">
-            <Head title={article.title}>
-                <meta name="description" content={article.lead} />
-                <link rel="canonical" href={article.canonical} />
-                <meta property="og:type" content="article" />
-                <meta property="og:title" content={article.title} />
-                <meta property="og:description" content={article.lead} />
-                <meta property="og:url" content={article.canonical} />
-                <meta property="og:site_name" content={siteName} />
-                {article.og_image ? (
-                    <meta property="og:image" content={article.og_image} />
-                ) : null}
-            </Head>
-
             <nav aria-label={t('article.breadcrumb')} className="s-crumbs">
                 <ol>
                     {article.breadcrumb.map((crumb) => (
