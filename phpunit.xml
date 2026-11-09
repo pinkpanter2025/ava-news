@@ -25,6 +25,7 @@
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="BROADCAST_CONNECTION" value="null"/>
         <env name="CACHE_STORE" value="array"/>
+        <env name="SEARCH_FULLTEXT" value="false"/>
         <!-- تست‌ها فقط روی دیتابیس جدای ava_news_testing اجرا می‌شوند (محافظ در tests/TestCase.php) -->
         <env name="DB_CONNECTION" value="mysql" force="true"/>
         <env name="DB_HOST" value="127.0.0.1" force="true"/>

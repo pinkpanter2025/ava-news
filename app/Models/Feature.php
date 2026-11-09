@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Cache\PageCache;
 use App\Services\Cache\SiteCache;
 use App\Services\FeatureService;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -19,10 +20,12 @@ class Feature extends Model
     {
         static::saved(function (Feature $feature): void {
             FeatureService::flush();
+            PageCache::flush();
             app(SiteCache::class)->forgetForFeature($feature->key);
         });
         static::deleted(function (Feature $feature): void {
             FeatureService::flush();
+            PageCache::flush();
             app(SiteCache::class)->forgetForFeature($feature->key);
         });
     }

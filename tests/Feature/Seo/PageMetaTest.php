@@ -126,10 +126,10 @@ class PageMetaTest extends TestCase
         $news = $this->published();
         $path = '/category/'.rawurlencode((string) $news->category->getTranslation('slug', 'fa'));
 
-        $this->get($path.'?page=2')->assertInertia(fn (Assert $page) => $page
+        $response = $this->get($path.'?page=2');
+        $response->assertInertia(fn (Assert $page) => $page
             ->where('seo.canonical', url($path).'?page=2')
             ->where('seo.robots', 'index,follow,max-image-preview:large'));
-        $response = $this->get($path.'?page=2');
         $this->assertStringContainsString(' - صفحه ۲', (string) $response->viewData('page')['props']['seo']['title']);
 
         $this->get($path.'?page=4')->assertInertia(fn (Assert $page) => $page->where('seo.robots', 'noindex,follow'));

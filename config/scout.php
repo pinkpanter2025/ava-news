@@ -19,6 +19,12 @@ return [
     'driver' => env('SCOUT_DRIVER', 'database'),
 
     /*
+    | با درایور database جستجوی سایت روی ایندکس FULLTEXT ستون‌های search_title و search_lead انجام می‌شود (نه LIKE روی JSON).
+    | فقط در تست خاموش است، چون InnoDB ردیف‌های تراکنش باز را در FULLTEXT نمی‌بیند.
+    */
+    'news_fulltext' => (bool) env('SEARCH_FULLTEXT', true),
+
+    /*
     |--------------------------------------------------------------------------
     | Index Prefix
     |--------------------------------------------------------------------------

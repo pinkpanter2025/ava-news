@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Cache\PageCache;
 use App\Services\Cache\SiteCache;
 use App\Services\SettingService;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -24,11 +25,14 @@ class Setting extends Model
     {
         static::saved(function (Setting $setting): void {
             SettingService::flush();
+            // نام سایت، لوگو و مانند آن در همه‌ی صفحه‌هاست
+            PageCache::flush();
             // تنظیم‌هایی مثل slider_count و breaking_hours خروجی عمومی را عوض می‌کنند؛ کش سایت هم تازه شود
             app(SiteCache::class)->forgetForSetting($setting->key);
         });
         static::deleted(function (Setting $setting): void {
             SettingService::flush();
+            PageCache::flush();
             app(SiteCache::class)->forgetForSetting($setting->key);
         });
     }

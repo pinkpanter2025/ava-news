@@ -190,6 +190,8 @@ class SiteCache
     private function bump(string $group): void
     {
         Cache::forever($this->versionKey($group), $this->newToken());
+        // هر تغییر محتوا، صفحه‌های کش‌شده‌ی مهمان‌ها را هم بی‌اعتبار می‌کند
+        PageCache::flush();
     }
 
     private function newToken(): string

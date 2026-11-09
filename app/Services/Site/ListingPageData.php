@@ -93,6 +93,30 @@ class ListingPageData
     }
 
     /**
+     * جستجوی تیتر و لید روی دیتابیس.
+     *
+     * با واژه‌های ۳ نویسه‌ای و بیشتر از ایندکس FULLTEXT استفاده می‌شود (هر واژه پیشوند-جستجو، همه باید باشند). واژه‌ی کوتاه‌تر از ۳ نویسه
+     * در ایندکس InnoDB نمی‌آید (innodb_ft_min_token_size)؛ پس فقط برای آن حالت به LIKE روی همان دو ستون برمی‌گردیم.
+     *
+     * @param  list<int>  $visible
+     * @return Builder<News>
+     */
+    private function databaseSearch(string $term, array $visible, string $locale): Builder
+    {
+        $query = $this->presenter->decorate(News::query(), $visible, $locale)->orderByDesc('published_at');
+        // نیم‌فاصله در متن فارسی جداکننده‌ی واژه است؛ علامت‌های عملگر FULLTEXT حذف می‌شوند تا ورودی کاربر عملگر نشود
+        $tokens = preg_split('/[\s\x{200C}+\-<>()~*"@]+/u', $term, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+        if ($tokens !== [] && config('scout.news_fulltext') && min(array_map('mb_strlen', $tokens)) >= 3) {
+            return $query->whereRaw('MATCH(search_title, search_lead) AGAINST (? IN BOOLEAN MODE)', [implode(' ', array_map(fn (string $token): string => '+'.$token.'*', $tokens))]);
+        }
+
+        $like = '%'.addcslashes($term, '%_\\').'%';
+
+        return $query->where(fn (Builder $inner) => $inner->where('search_title', 'like', $like)->orWhere('search_lead', 'like', $like));
+    }
+
+    /**
      * @return array<string, mixed>|null
      */
     public function tag(string $slug, int $page, string $locale, string $path): ?array
@@ -204,11 +228,14 @@ class ListingPageData
         $term = trim(mb_substr($term, 0, 100));
         $visible = $this->visibleIds();
 
-        $paginator = mb_strlen($term) < 2
-            ? null
-            : News::search($term)
+        $paginator = match (true) {
+            mb_strlen($term) < 2 => null,
+            // درایور database: ایندکس FULLTEXT روی تیتر و لید (سریع)؛ Meilisearch و بقیه از Scout
+            config('scout.driver') === 'database' => $this->databaseSearch($term, $visible, $locale)->paginate(self::PER_PAGE, ['*'], 'page', $page),
+            default => News::search($term)
                 ->query(fn (Builder $query) => $this->presenter->decorate($query, $visible, $locale)->orderByDesc('published_at'))
-                ->paginate(self::PER_PAGE, 'page', $page);
+                ->paginate(self::PER_PAGE, 'page', $page),
+        };
 
         return $this->shape($paginator, $locale, $path, ['q' => $term]) + [
             'kind' => 'search',

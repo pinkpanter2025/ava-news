@@ -91,3 +91,95 @@ server {
 
 - بعد از استقرار: «ابزارها ← منابع قیمت ← منبع نوبیتکس» را باز کنید، ارزها را تیک بزنید و ذخیره کنید (برای تتر، بیت‌کوین و اتریوم پیش‌فرض آماده است).
 - API عمومی و بدون توکن (`GET apiv2.nobitex.ir/market/stats`)، سقف رسمی ۲۰ درخواست در دقیقه؛ ما هر ارز را هر ۵ دقیقه یک بار می‌خوانیم. ویژگی «دریافت خودکار قیمت» (auto_prices) باید روشن باشد.
+
+## سئو و سرعت (فاز ۶)
+
+### Redis روی سرور اصلی (در توسعه همان `database` می‌ماند)
+
+در `.env` سرور اصلی:
+
+```
+CACHE_STORE=redis
+QUEUE_CONNECTION=redis
+SESSION_DRIVER=redis
+REDIS_CLIENT=phpredis
+REDIS_HOST=127.0.0.1
+REDIS_PORT=6379
+# اگر Redis رمز دارد (حتماً رمز بگذارید یا فقط روی 127.0.0.1 گوش بدهد):
+REDIS_PASSWORD=
+# جدا کردن پایگاه‌ها تا پاک کردن کش صف و نشست را خراب نکند
+REDIS_DB=0
+REDIS_CACHE_DB=1
+```
+
+- افزونه‌ی `php-redis` باید نصب باشد (`php -m | grep redis`).
+- در `redis.conf`: `maxmemory 512mb` و `maxmemory-policy allkeys-lru` (کش کامل صفحه و نقشه‌ها با TTL خودشان تمام می‌شوند).
+- بعد از تغییر `.env`: `php artisan config:cache` و راه‌اندازی دوباره‌ی worker صف.
+- نشست‌های فعلی (database) با تغییر درایور بی‌اعتبار می‌شوند؛ مدیران یک بار دوباره وارد می‌شوند.
+
+### کش کامل صفحه برای مهمان‌ها
+
+- از «مدیریت ویژگی‌ها ← سئو و سرعت ← کش کامل صفحه برای مهمان‌ها» روشن/خاموش می‌شود.
+- فقط GET مهمان؛ عضو و کارمند هرگز کش نمی‌خوانند. هر انتشار یا ویرایش خبر/دسته/منو/تبلیغ/قیمت و هر تغییر تنظیمات و ویژگی، همه‌ی صفحه‌ها را خودکار بی‌اعتبار می‌کند (TTL پیش‌فرض ۱۰ دقیقه).
+- هدر پاسخ `X-Page-Cache` مقدار `HIT`، `MISS` یا `BYPASS` دارد؛ برای عیب‌یابی `curl -I https://سایت/`.
+- صفحه‌ی خبری که نظرسنجی دارد کش نمی‌شود (وضعیت رأی هر بازدیدکننده فرق دارد).
+
+### نقشه سایت، robots و RSS
+
+- آدرس‌ها: `/sitemap.xml` (فهرست)، `/sitemap-news-{n}.xml`، `/sitemap-categories.xml`، `/sitemap-tags.xml`، `/sitemap-pages.xml`، `/sitemap-google-news.xml` (۴۸ ساعت اخیر)، `/robots.txt`، `/rss.xml`، `/rss/category/{نامک}.xml` و نسخه‌ی انگلیسی زیر `/en`.
+- فایل ثابت `public/robots.txt` حذف شده؛ nginx نباید برایش `location` جدا داشته باشد وگرنه نسخه‌ی پویا نمی‌رسد.
+- آدرس پنل عمداً در robots.txt نیست (آدرس محرمانه لو می‌رود)؛ پنل با هدر `X-Robots-Tag: noindex` محافظت می‌شود.
+- نقشه‌ی سایت را در Google Search Console و Bing Webmaster ثبت کنید (`/sitemap.xml`)، و نقشه‌ی Google News را در Publisher Center.
+
+### جستجوی سریع (FULLTEXT)
+
+- migration `add_fulltext_search_to_news_table` دو ستون ذخیره‌شده (`search_title`, `search_lead`) و ایندکس FULLTEXT می‌سازد. **جدول `news` را یک بار بازسازی می‌کند**؛ روی سرور پرداده در ساعت کم‌ترافیک اجرا شود.
+- واژه‌ی کوتاه‌تر از ۳ نویسه در FULLTEXT نیست (`innodb_ft_min_token_size`)؛ برای آن حالت جستجو به LIKE روی همان دو ستون برمی‌گردد. اگر می‌خواهید واژه‌های ۲ نویسه‌ای هم در ایندکس باشند: در `my.cnf` مقدار `innodb_ft_min_token_size=2` بگذارید، MySQL را راه‌اندازی مجدد کنید و `OPTIMIZE TABLE news;` بزنید.
+- روی Meilisearch (`SCOUT_DRIVER=meilisearch`) این مسیر استفاده نمی‌شود.
+
+### تبدیل تصاویر قدیمی (نسخه‌های جدید و واترمارک)
+
+```
+php artisan ava:regenerate-images --only-missing        # در صف (worker لازم است)
+php artisan ava:regenerate-images --sync --limit=50     # همین‌جا، برای آزمایش
+```
+
+فایل‌های قدیمی پاک یا بازنویسی نمی‌شوند؛ نسخه‌های جدید کنارشان با نام `-{عرض}.webp` ساخته می‌شود. اگر واترمارک را روشن/تغییر دادید، دستور را بدون `--only-missing` اجرا کنید.
+
+### Nginx: فشرده‌سازی و هدرهای کش فایل‌های ثابت
+
+داخل `server { ... }` (کنار بلوک‌های بخش اول):
+
+```nginx
+# فشرده‌سازی متن (gzip همیشه در دسترس است؛ اگر ماژول brotli نصب است آن را هم روشن کنید)
+gzip on;
+gzip_comp_level 5;
+gzip_min_length 1024;
+gzip_vary on;
+gzip_types text/plain text/css text/xml application/xml application/json application/javascript text/javascript image/svg+xml application/rss+xml font/woff2;
+# brotli on; brotli_comp_level 5; brotli_types text/plain text/css text/xml application/xml application/json application/javascript text/javascript image/svg+xml application/rss+xml;
+
+# فایل‌های ساخته‌شده‌ی Vite نام هش‌دار دارند؛ یک سال و تغییرناپذیر
+location ^~ /build/assets/ {
+    try_files $uri =404;
+    add_header Cache-Control "public, max-age=31536000, immutable" always;
+    access_log off;
+}
+
+# فونت وزیرمتن (فایل ثابت خودمان)
+location ^~ /fonts/ {
+    try_files $uri =404;
+    add_header Cache-Control "public, max-age=31536000, immutable" always;
+    add_header Access-Control-Allow-Origin "*" always;
+    access_log off;
+}
+
+# favicon و آیکون‌ها
+location ~* ^/(favicon\.ico|favicon\.svg|apple-touch-icon\.png)$ {
+    try_files $uri =404;
+    add_header Cache-Control "public, max-age=604800" always;
+}
+```
+
+- بلوک `/storage/` همان بخش اول است (۳۰ روز)؛ تصاویر نام تصادفی دارند و تغییر نمی‌کنند، پس می‌توان `immutable` هم گذاشت.
+- `robots.txt` و `sitemap*.xml` و `rss*.xml` را به PHP بدهید (بلوک `location /` همین کار را می‌کند).

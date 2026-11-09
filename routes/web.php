@@ -14,6 +14,7 @@ use App\Http\Controllers\Site\PageController;
 use App\Http\Controllers\Site\PollVoteController;
 use App\Http\Controllers\Site\RobotsController;
 use App\Http\Controllers\Site\SitemapController;
+use App\Http\Middleware\CacheGuestPage;
 use App\Http\Middleware\SetSiteLocale;
 use App\Http\Middleware\TrackVisit;
 use App\Services\Captcha\CaptchaService;
@@ -22,22 +23,23 @@ use Illuminate\Support\Facades\Route;
 // مسیرهای محتوای سایت دو بار ثبت می‌شوند: فارسی (بدون پیشوند) و انگلیسی زیر /en با نام‌های en.*
 // چرا یک تعریف مشترک: دو نسخه هرگز از هم جدا نشوند؛ زبان را middleware از روی مسیر تعیین می‌کند
 $siteRoutes = function (): void {
-    Route::get('/', HomeController::class)->name('home');
+    // صفحه‌های پرتکرار عمومی در کش کامل صفحه‌ی مهمان‌ها می‌نشینند (CacheGuestPage)؛ جستجو، تماس و فرم‌ها نه
+    Route::get('/', HomeController::class)->middleware(CacheGuestPage::class)->name('home');
 
     // صفحه‌ی خبر، لینک کوتاه، نظر و رأی‌گیری (شناسه‌ها عددی‌اند تا با مسیرهای دیگر قاطی نشوند)
-    Route::get('news/{id}/{slug}', [NewsController::class, 'show'])->whereNumber('id')->middleware(TrackVisit::class)->name('news.show');
+    Route::get('news/{id}/{slug}', [NewsController::class, 'show'])->whereNumber('id')->middleware([TrackVisit::class, CacheGuestPage::class])->name('news.show');
     Route::get('n/{id}', [NewsController::class, 'short'])->whereNumber('id')->name('news.short');
     Route::post('news/{id}/comments', [CommentController::class, 'store'])->whereNumber('id')->middleware('throttle:comments')->name('news.comments.store');
     Route::post('polls/{poll}/vote', [PollVoteController::class, 'store'])->whereNumber('poll')->middleware('throttle:poll-vote')->name('polls.vote');
     // فهرست‌ها: دسته، برچسب، نویسنده، جستجو (با سقف درخواست) و آرشیو شمسی
-    Route::get('category/{slug}', [ListingController::class, 'category'])->name('category.show');
-    Route::get('tag/{slug}', [ListingController::class, 'tag'])->name('tag.show');
-    Route::get('author/{username}', [ListingController::class, 'author'])->name('author.show');
+    Route::get('category/{slug}', [ListingController::class, 'category'])->middleware(CacheGuestPage::class)->name('category.show');
+    Route::get('tag/{slug}', [ListingController::class, 'tag'])->middleware(CacheGuestPage::class)->name('tag.show');
+    Route::get('author/{username}', [ListingController::class, 'author'])->middleware(CacheGuestPage::class)->name('author.show');
     Route::get('search', [ListingController::class, 'search'])->middleware('throttle:60,1')->name('search');
     Route::get('archive', [ListingController::class, 'archive'])->name('archive');
     // چندرسانه‌ای، صفحه‌های ثابت، تماس با ما و عضویت خبرنامه
-    Route::get('multimedia', [ListingController::class, 'multimedia'])->name('multimedia');
-    Route::get('page/{slug}', [PageController::class, 'show'])->name('page.show');
+    Route::get('multimedia', [ListingController::class, 'multimedia'])->middleware(CacheGuestPage::class)->name('multimedia');
+    Route::get('page/{slug}', [PageController::class, 'show'])->middleware(CacheGuestPage::class)->name('page.show');
     Route::get('contact', [ContactController::class, 'show'])->name('contact');
     Route::post('contact', [ContactController::class, 'store'])->middleware('throttle:contact')->name('contact.store');
     Route::get('newsletter', [NewsletterController::class, 'show'])->name('newsletter');

@@ -48,7 +48,7 @@ use Spatie\Activitylog\Support\LogOptions;
  */
 #[Fillable(['title', 'lead', 'body', 'slug', 'seo_title', 'seo_description', 'focus_keyword', 'seo_score', 'seo_issues', 'type', 'status', 'reject_reason', 'is_breaking', 'en_enabled', 'breaking_until', 'category_id', 'author_id', 'featured_media_id', 'published_at', 'views_count', 'reading_time', 'is_auto_generated', 'rss_item_id', 'source_url'])]
 // فیلدهای داخلی (دلیل رد، نویسنده، منشأ خودکار، منبع) هرگز در toArray/JSON و پاسخ Inertia نمی‌آیند؛ دسترسی مستقیم به attribute همچنان کار می‌کند
-#[Hidden(['source_url', 'reject_reason', 'author_id', 'is_auto_generated', 'rss_item_id'])]
+#[Hidden(['source_url', 'reject_reason', 'author_id', 'is_auto_generated', 'rss_item_id', 'search_title', 'search_lead'])]
 #[ObservedBy(NewsObserver::class)]
 #[UsePolicy(NewsPolicy::class)]
 class News extends Model

@@ -13,6 +13,7 @@ use App\Models\PollOption;
 use App\Models\PollVote;
 use App\Models\Tag;
 use App\Models\User;
+use App\Services\Cache\PageCache;
 use App\Services\Cache\SiteCache;
 use App\Services\FeatureService;
 use App\Services\Media\BodyImageEnhancer;
@@ -265,6 +266,8 @@ class ArticlePageData
             return null;
         }
 
+        // وضعیت «رأی داده‌ام» و نتیجه مخصوص هر بازدیدکننده است؛ این صفحه در کش کامل صفحه نمی‌نشیند
+        PageCache::skip($request);
         $options = $poll->options()->withCount('votes')->orderBy('sort_order')->orderBy('id')->get();
         $voted = PollVote::query()->where('poll_id', $poll->id)->where(function ($query) use ($request): void {
             $request->user() !== null
