@@ -4,12 +4,14 @@ namespace App\Providers;
 
 use App\Models\User;
 use App\Policies\ActivityPolicy;
+use App\Services\Cache\SiteCache;
 use App\Services\FeatureService;
 use App\Services\News\RevisionRecorder;
 use App\Services\Prices\EffectivePrice;
 use App\Services\Seo\SeoContext;
 use App\Services\SettingService;
 use App\Support\AdminPanelPath;
+use App\Support\Inertia\ResilientSsrGateway;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
@@ -22,6 +24,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Inertia\Ssr\Gateway;
 use Spatie\Activitylog\Models\Activity;
 
 class AppServiceProvider extends ServiceProvider
@@ -38,6 +41,11 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(RevisionRecorder::class);
         // scoped: داده‌ی سئوی هر درخواست جدا باشد و بین درخواست‌ها نشت نکند
         $this->app->scoped(SeoContext::class);
+        // SSR با قطع‌کن مدار: سرور node در دسترس نباشد، صفحه بی‌معطلی سمت مرورگر ساخته می‌شود
+        $this->app->singleton(ResilientSsrGateway::class);
+        $this->app->bind(Gateway::class, ResilientSsrGateway::class);
+        // نسخه‌ی گروه‌های کش سایت در هر درخواست یک بار خوانده می‌شود (پیش‌تر برای هر کلید دوباره از کش)
+        $this->app->scoped(SiteCache::class);
         // scoped: قیمت نمایشی اقلام فقط در همان درخواست حافظه می‌شود
         $this->app->scoped(EffectivePrice::class);
     }

@@ -54,11 +54,14 @@ class SiteCache
         self::GROUP_REDIRECTS,
     ];
 
-    /** نسخه فعلی یک گروه (اگر هنوز نباشد ساخته می‌شود) */
+    /** @var array<string, string> نسخه‌های خوانده‌شده در همین درخواست (سرویس scoped است؛ بین درخواست‌ها نمی‌ماند) */
+    private array $versions = [];
+
+    /** نسخه فعلی یک گروه (اگر هنوز نباشد ساخته می‌شود)؛ در هر درخواست یک بار از کش خوانده می‌شود */
     public function version(string $group): string
     {
         /** @var string */
-        return Cache::rememberForever($this->versionKey($group), fn (): string => $this->newToken());
+        return $this->versions[$group] ??= Cache::rememberForever($this->versionKey($group), fn (): string => $this->newToken());
     }
 
     /** کلید کامل داده‌ی یک گروه، شامل نسخه فعلی */
@@ -189,7 +192,9 @@ class SiteCache
     /** نسخه تازه: توکن تصادفی تا دو تغییر هم‌زمان هرگز یک نسخه نسازند (شمارنده race دارد) */
     private function bump(string $group): void
     {
-        Cache::forever($this->versionKey($group), $this->newToken());
+        $token = $this->newToken();
+        Cache::forever($this->versionKey($group), $token);
+        $this->versions[$group] = $token;
         // هر تغییر محتوا، صفحه‌های کش‌شده‌ی مهمان‌ها را هم بی‌اعتبار می‌کند
         PageCache::flush();
     }

@@ -7,6 +7,8 @@
 - ۲ رفع یافته‌های قبلی: انجام شد (SecurityHeaders با CSP nonce سایت و CSP پنل، HSTS production؛ تبلیغ کدی به /ad-frame؛ کوکی Secure در production؛ TrustProxies از TRUSTED_PROXIES؛ ai-service: ClientIp + ALLOWED_IPS؛ قفل همزمانی ویرایش خبر و صفحه GuardsConcurrentEdits)
 - ۳ سخت‌سازی ورود: انجام شد (LoginLockout: ۵ تلاش ← ۱۵ دقیقه برای حساب و IP، پیش‌رونده؛ StaffPasswordPolicy: ۱۲ نویسه، حرف+عدد، رمزهای رایج؛ رمز ضعیف فعلی ← تغییر اجباری در ورود بعدی؛ users.session_epoch و EnforceSessionEpoch؛ آخرین ورود در پروفایل؛ اقدام‌های «باطل کردن نشست‌ها»، «برداشتن قفل ورود»، «قفل حساب»؛ خروج خودکار ۶۰ دقیقه‌ای قابل تنظیم با public/js/admin/session-guard.js (فعالیت واقعی، keepalive حداکثر هر ۵ دقیقه، هشدار ۲ دقیقه، هم‌گامی تب‌ها، ورود دوباره در پنجره و ارسال دوباره‌ی ذخیره)؛ پیش‌نویس خودکار خبر و صفحه هر ۳۰ ثانیه در مرورگر و سرور، form_drafts، پاک‌سازی ۳۰ روزه؛ تنظیمات «امنیت ورود»)
 - ۴ پشتیبان و بازگردانی واقعی: انجام شد (روی ava_news_drill و ava_news_drill_restore؛ ۵۱ جدول و ۵۱۲۸ ردیف یکسان، ۱۰۸ فایل با هش یکسان؛ زمان‌ها در docs/backup-drill-phase7.md؛ تست BackupExposureTest)
+- ۵ تست‌ها: انجام شد (تست گردش کامل خبرنگار ← دبیر ← سایت/نقشه/RSS در tests/Feature/EndToEnd؛ تست بار k6 با ۵۰ کاربر ۲ دقیقه، ۰ خطا، جدول در docs/load-test-phase7.md؛ رفع گلوگاه: جستجو بدون SSR + هدر noindex، حافظه‌ی نسخه‌ی کش در هر درخواست، قطع‌کن مدار SSR؛ گلوگاه باقی‌مانده سربار Herd روی ویندوز است و تست روی سرور اصلی تکرار شود)
+- باقی‌مانده: ۶ فصل امنیت ورود در راهنمای PDF، ci:check کامل، push
 
 ## اصلاحات بعد از فاز ۶
 

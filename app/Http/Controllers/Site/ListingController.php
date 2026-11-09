@@ -10,6 +10,7 @@ use App\Services\Site\ListingPageData;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 /** صفحه‌های فهرستی: دسته، برچسب، نویسنده، جستجو و آرشیو (همه یک کامپوننت React) */
 class ListingController extends Controller
@@ -31,11 +32,16 @@ class ListingController extends Controller
         return $this->render($this->listings->author($username, $this->page($request), $this->locale(), $request->getPathInfo()));
     }
 
-    public function search(Request $request): Response
+    public function search(Request $request): SymfonyResponse
     {
         $term = $request->query('q');
+        $page = $this->render($this->listings->search(is_string($term) ? $term : '', $this->page($request), $this->locale(), $request->getPathInfo()));
 
-        return $this->render($this->listings->search(is_string($term) ? $term : '', $this->page($request), $this->locale(), $request->getPathInfo()));
+        // جستجو بدون SSR ساخته می‌شود (ResilientSsrGateway)، پس متای robots در HTML اولیه نیست؛ همان دستور با هدر می‌رود
+        $response = $page->toResponse($request);
+        $response->headers->set('X-Robots-Tag', 'noindex, follow');
+
+        return $response;
     }
 
     public function multimedia(Request $request): Response
