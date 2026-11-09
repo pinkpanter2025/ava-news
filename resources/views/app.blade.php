@@ -34,9 +34,19 @@
         <link rel="icon" href="/favicon.svg" type="image/svg+xml">
         <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 
-        {{-- فونت وزیرمتن از خود سرور؛ بدون هیچ سرویس بیرونی --}}
-        <link rel="preload" href="/fonts/vazirmatn/Vazirmatn-Variable.woff2" as="font" type="font/woff2" crossorigin>
-        <link rel="stylesheet" href="/fonts/vazirmatn/vazirmatn.css">
+        {{-- فونت وزیرمتن از خود سرور؛ بدون هیچ سرویس بیرونی.
+             نسخه‌ی سبک (۶۳ کیلوبایت به‌جای ۱۱۱): فقط حروف فارسی/عربی، لاتین و علامت‌ها، وزن ۴۰۰ تا ۹۰۰.
+             @font-face داخل صفحه است تا یک درخواست CSS اضافه نشود، و فایل فونت preload می‌شود تا متن زودتر با فونت درست دیده شود (swap). --}}
+        <link rel="preload" href="/fonts/vazirmatn/Vazirmatn-Text.woff2" as="font" type="font/woff2" crossorigin>
+        <style>
+            @font-face {
+                font-family: 'Vazirmatn';
+                src: url('/fonts/vazirmatn/Vazirmatn-Text.woff2') format('woff2');
+                font-weight: 400 900;
+                font-style: normal;
+                font-display: swap;
+            }
+        </style>
 
         @viteReactRefresh
         @vite(['resources/css/app.css', 'resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"])
