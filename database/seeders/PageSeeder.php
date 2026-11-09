@@ -8,7 +8,7 @@ use Illuminate\Database\Seeder;
 /** صفحات ثابت سایت */
 class PageSeeder extends Seeder
 {
-    /** @return list<array{title: array<string, string>, slug: array<string, string>, body: array<string, string>}> */
+    /** @return list<array{title: array<string, string>, slug: array<string, string>, body: array<string, string>, show_contact_form?: bool}> */
     private function pages(): array
     {
         return [
@@ -27,6 +27,8 @@ class PageSeeder extends Seeder
                     'fa' => '<p>برای ارتباط با تحریریه یا ارسال پیشنهاد و انتقاد، از فرم تماس استفاده کنید.</p>',
                     'en' => '<p>To reach the newsroom or send feedback, please use the contact form.</p>',
                 ],
+                // فرم و اطلاعات تماس زیر متن همین صفحه می‌آید
+                'show_contact_form' => true,
             ],
         ];
     }

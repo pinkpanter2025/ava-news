@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property int $id
  * @property bool $is_active
  */
-#[Fillable(['title', 'body', 'slug', 'seo_title', 'seo_description', 'is_active'])]
+#[Fillable(['title', 'body', 'slug', 'seo_title', 'seo_description', 'is_active', 'show_contact_form'])]
 #[ObservedBy(PageObserver::class)]
 class Page extends Model
 {
@@ -45,6 +45,7 @@ class Page extends Model
     {
         return [
             'is_active' => 'boolean',
+            'show_contact_form' => 'boolean',
         ];
     }
 }

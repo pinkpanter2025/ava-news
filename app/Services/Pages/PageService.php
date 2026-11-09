@@ -99,6 +99,7 @@ class PageService
         LocalizedFields::replace($page, 'seo_title', LocalizedFields::clean($data['seo_title'] ?? []));
         LocalizedFields::replace($page, 'seo_description', LocalizedFields::clean($data['seo_description'] ?? []));
         $page->is_active = (bool) ($data['is_active'] ?? true);
+        $page->show_contact_form = (bool) ($data['show_contact_form'] ?? false);
     }
 
     /**
