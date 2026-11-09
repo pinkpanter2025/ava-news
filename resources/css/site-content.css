@@ -346,30 +346,39 @@
 .s-hero__dots {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 0;
     margin-inline-start: auto;
 }
 
-/* ظاهر کوچک با هدف لمسی بزرگ‌تر (لایه‌ی نامرئی) */
+/* خود دکمه ۲۴×۲۴ پیکسل است (حداقل هدف لمسی WCAG 2.2)؛ نقطه‌ی دیدنی کوچک با ::before کشیده می‌شود */
 .s-dot {
     position: relative;
-    width: 10px;
-    height: 10px;
+    width: 24px;
+    height: 24px;
     padding: 0;
     border: 0;
-    border-radius: 999px;
-    background: #ffffff;
-    opacity: 0.55;
+    background: transparent;
     cursor: pointer;
 }
 
-.s-dot::after {
+.s-dot::before {
     content: '';
     position: absolute;
-    inset: -17px -7px;
+    top: 50%;
+    left: 50%;
+    width: 10px;
+    height: 10px;
+    transform: translate(-50%, -50%);
+    border-radius: 999px;
+    background: #ffffff;
+    opacity: 0.55;
 }
 
 .s-dot--on {
+    width: 42px;
+}
+
+.s-dot--on::before {
     width: 28px;
     background: var(--brand-orange);
     opacity: 1;
@@ -721,4 +730,11 @@
     margin: 0;
     font-size: 13px;
     color: var(--ink-muted);
+}
+
+/* ردیف «پربازدیدترین» در صفحه‌ی خبر: حداقل ارتفاع برای هدف لمسی ۲۴ پیکسل حتی با تیتر یک‌خطی */
+.s-ranked__item {
+    display: flex;
+    align-items: center;
+    min-height: 32px;
 }
