@@ -30,7 +30,7 @@ class NewsImageUploadTest extends TestCase
         $this->setUpNews();
     }
 
-    public function test_upload_creates_webp_in_three_sizes_with_random_names(): void
+    public function test_upload_creates_webp_in_four_sizes_plus_original_with_random_names(): void
     {
         $category = $this->makeCategory();
         $editor = $this->makePanelUser('editor');
@@ -50,11 +50,14 @@ class NewsImageUploadTest extends TestCase
         $this->assertSame('image/webp', $media->mime);
         $this->assertSame($editor->id, $media->uploaded_by);
         $this->assertEquals(['fa' => 'نمای شهر', 'en' => 'City view'], $media->getTranslations('alt'));
-        $this->assertEqualsCanonicalizing(['thumb', 'medium', 'large'], array_keys($media->sizes ?? []));
-        $this->assertSame(1600, $media->width);
-        $this->assertSame(800, $media->height);
+        $this->assertEqualsCanonicalizing(['thumb', 'small', 'medium', 'large', 'original'], array_keys($media->sizes ?? []));
+        $this->assertSame(1280, $media->width);
+        $this->assertSame(640, $media->height);
+        // اصل تصویر با اندازه‌ی کامل (بدون کوچک‌کردن) نگه داشته می‌شود
+        $this->assertSame(2400, $media->sizes['original']['width']);
+        Storage::disk('public')->assertExists($media->sizes['original']['path']);
 
-        $widths = ['thumb' => 320, 'medium' => 800, 'large' => 1600];
+        $widths = ['thumb' => 320, 'small' => 640, 'medium' => 960, 'large' => 1280];
         foreach ($widths as $size => $width) {
             $path = $media->pathForSize($size);
             Storage::disk('public')->assertExists($path);
@@ -65,7 +68,7 @@ class NewsImageUploadTest extends TestCase
             $this->assertSame('RIFF', substr(Storage::disk('public')->get($path), 0, 4));
         }
 
-        $this->assertMatchesRegularExpression('#^media/\d{4}/\d{2}/[A-Za-z0-9]{40}\.webp$#', $media->path);
+        $this->assertMatchesRegularExpression('#^media/\d{4}/\d{2}/[A-Za-z0-9]{40}-1280\.webp$#', $media->path);
     }
 
     public function test_small_images_are_not_upscaled(): void
@@ -96,7 +99,7 @@ class NewsImageUploadTest extends TestCase
         $media = app(ImageProcessor::class)->process($path);
         @unlink($path);
 
-        foreach (array_keys(ImageProcessor::SIZES) as $size) {
+        foreach ([...array_keys(ImageProcessor::SIZES), ImageProcessor::ORIGINAL] as $size) {
             $contents = Storage::disk('public')->get($media->pathForSize($size));
             $this->assertStringNotContainsString('SECRET-GPS-LOCATION', (string) $contents);
             $this->assertStringNotContainsString('Exif', (string) $contents);
@@ -234,7 +237,7 @@ class NewsImageUploadTest extends TestCase
         $this->assertSame(Storage::disk('public')->url($media->pathForSize('medium')), $url);
 
         $path = $media->pathForSize('medium');
-        $this->assertMatchesRegularExpression('#^media/\d{4}/\d{2}/[A-Za-z0-9]{40}-medium\.webp$#', $path);
+        $this->assertMatchesRegularExpression('#^media/\d{4}/\d{2}/[A-Za-z0-9]{40}-960\.webp$#', $path);
         $this->assertStringNotContainsString('عکس', $path);
 
         $contents = (string) Storage::disk('public')->get($path);
@@ -242,7 +245,7 @@ class NewsImageUploadTest extends TestCase
         $this->assertSame('WEBP', substr($contents, 8, 4));
         $this->assertStringNotContainsString('SECRET-GPS-LOCATION', $contents);
         $this->assertStringNotContainsString('Exif', $contents);
-        $this->assertSame(800, $media->sizes['medium']['width']);
+        $this->assertSame(960, $media->sizes['medium']['width']);
         // فایل اصلی آپلودی هرگز در news/body (روش قدیمی) ذخیره نمی‌شود
         $this->assertSame([], Storage::disk('public')->allFiles('news'));
     }

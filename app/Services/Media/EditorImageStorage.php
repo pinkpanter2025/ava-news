@@ -35,7 +35,10 @@ class EditorImageStorage
     {
         return Media::query()
             ->where('disk', ImageProcessor::DISK)
-            ->where('sizes->'.self::BODY_SIZE.'->path', $path)
+            ->where(fn ($query) => $query
+                ->where('sizes->'.self::BODY_SIZE.'->path', $path)
+                // خبرهای قدیمی به فایل medium قبل از تبدیل گروهی اشاره می‌کنند
+                ->orWhere('sizes->'.ImageProcessor::LEGACY.'->'.self::BODY_SIZE.'->path', $path))
             ->exists();
     }
 }

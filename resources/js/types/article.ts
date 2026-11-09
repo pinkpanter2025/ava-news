@@ -16,7 +16,13 @@ export type ArticleData = {
     canonical: string;
     short_url: string;
     og_image: string | null;
-    image: { src: string; alt: string; width: number; height: number } | null;
+    image: {
+        src: string;
+        srcset: string;
+        alt: string;
+        width: number;
+        height: number;
+    } | null;
     category: NamedLink | null;
     breadcrumb: NamedLink[];
     author: { name: string; url: string | null } | null;

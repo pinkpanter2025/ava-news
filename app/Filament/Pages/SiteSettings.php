@@ -6,6 +6,7 @@ use App\Console\Commands\PrunePageVisitsCommand;
 use App\Models\User;
 use App\Services\AdminActionException;
 use App\Services\Media\BrandingStorage;
+use App\Services\Media\ImageWatermarker;
 use App\Services\Media\InvalidImageException;
 use App\Services\News\BreakingNewsService;
 use App\Services\Newsletter\DailyDigest;
@@ -60,7 +61,7 @@ class SiteSettings extends Page
     private const PLAIN = ['contact_email', 'contact_phone'];
 
     /** کلیدهای فایل (مسیر روی دیسک public) */
-    private const FILES = ['logo_light', 'logo_dark', 'favicon'];
+    private const FILES = ['logo_light', 'logo_dark', 'favicon', ImageWatermarker::IMAGE_KEY];
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCog6Tooth;
 
@@ -105,6 +106,10 @@ class SiteSettings extends Page
         $state['visit_retention_days'] = $settings->get('visit_retention_days', PrunePageVisitsCommand::DEFAULT_DAYS);
         $state['newsletter_digest_hour'] = $settings->get(DailyDigest::HOUR_KEY, DailyDigest::DEFAULT_HOUR);
         $state['rss_title_similarity'] = $settings->get('rss_title_similarity', RssFeedFetcher::DEFAULT_SIMILARITY);
+        $state[ImageWatermarker::ENABLED_KEY] = (bool) $settings->get(ImageWatermarker::ENABLED_KEY, false);
+        $state[ImageWatermarker::POSITION_KEY] = $settings->get(ImageWatermarker::POSITION_KEY, ImageWatermarker::DEFAULT_POSITION);
+        $state[ImageWatermarker::OPACITY_KEY] = $settings->get(ImageWatermarker::OPACITY_KEY, ImageWatermarker::DEFAULT_OPACITY);
+        $state[ImageWatermarker::SCALE_KEY] = $settings->get(ImageWatermarker::SCALE_KEY, ImageWatermarker::DEFAULT_SCALE);
 
         $this->form->fill($state);
     }
@@ -135,6 +140,16 @@ class SiteSettings extends Page
                     ]),
                     Tab::make('شبکه‌های اجتماعی')->schema([
                         $this->socialLinksField(),
+                    ]),
+                    Tab::make('تصاویر و واترمارک')->schema([
+                        Toggle::make(ImageWatermarker::ENABLED_KEY)
+                            ->label('واترمارک لوگو روی تصاویر')
+                            ->helperText('فقط روی نسخه‌های جدیدِ تصویر (۶۴۰ پیکسل به بالا) گذاشته می‌شود، نه روی اصل تصویر. تصاویر قبلی را با دستور ava:regenerate-images دوباره بسازید.')
+                            ->live(),
+                        Select::make(ImageWatermarker::POSITION_KEY)->label('جایگاه')->options(ImageWatermarker::POSITIONS)->required()->native(false),
+                        TextInput::make(ImageWatermarker::OPACITY_KEY)->label('شفافیت (درصد)')->helperText('۱۰۰ یعنی کاملاً پررنگ.')->required()->numeric()->integer()->minValue(5)->maxValue(100),
+                        TextInput::make(ImageWatermarker::SCALE_KEY)->label('اندازه‌ی لوگو (درصد عرض تصویر)')->required()->numeric()->integer()->minValue(5)->maxValue(60),
+                        $this->fileField(ImageWatermarker::IMAGE_KEY, 'لوگوی واترمارک (اختیاری)', 'اگر خالی بماند «لوگوی روشن» استفاده می‌شود؛ لوگوی SVG برای واترمارک پشتیبانی نمی‌شود، پس برای SVG یک PNG شفاف اینجا بگذارید', allowSvg: false),
                     ]),
                     Tab::make('محتوا')->schema([
                         TextInput::make('slider_count')
@@ -210,6 +225,10 @@ class SiteSettings extends Page
         $this->put($settings, 'visit_retention_days', (int) $state['visit_retention_days'], $changed);
         $this->put($settings, DailyDigest::HOUR_KEY, (int) $state['newsletter_digest_hour'], $changed);
         $this->put($settings, 'rss_title_similarity', (int) $state['rss_title_similarity'], $changed);
+        $this->put($settings, ImageWatermarker::ENABLED_KEY, (bool) ($state[ImageWatermarker::ENABLED_KEY] ?? false), $changed);
+        $this->put($settings, ImageWatermarker::POSITION_KEY, array_key_exists((string) ($state[ImageWatermarker::POSITION_KEY] ?? ''), ImageWatermarker::POSITIONS) ? $state[ImageWatermarker::POSITION_KEY] : ImageWatermarker::DEFAULT_POSITION, $changed);
+        $this->put($settings, ImageWatermarker::OPACITY_KEY, (int) $state[ImageWatermarker::OPACITY_KEY], $changed);
+        $this->put($settings, ImageWatermarker::SCALE_KEY, (int) $state[ImageWatermarker::SCALE_KEY], $changed);
 
         // مقدار تنظیم‌ها در لاگ نمی‌آید؛ فقط نام کلیدهای تغییرکرده
         activity('settings')
@@ -267,14 +286,14 @@ class SiteSettings extends Page
         $changed[] = $key;
     }
 
-    private function fileField(string $name, string $label, string $help): FileUpload
+    private function fileField(string $name, string $label, string $help, bool $allowSvg = true): FileUpload
     {
         return FileUpload::make($name)
             ->label($label)
-            ->helperText($help.'. JPG، PNG، WebP تا ۵ مگابایت یا SVG تا ۲۰۰ کیلوبایت (SVG پاک‌سازی می‌شود).')
+            ->helperText($help.($allowSvg ? '. JPG، PNG، WebP تا ۵ مگابایت یا SVG تا ۲۰۰ کیلوبایت (SVG پاک‌سازی می‌شود).' : '. PNG شفاف، WebP یا JPG تا ۵ مگابایت.'))
             ->disk(BrandingStorage::DISK)
             ->visibility('public')
-            ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp', 'image/svg+xml'])
+            ->acceptedFileTypes($allowSvg ? ['image/jpeg', 'image/png', 'image/webp', 'image/svg+xml'] : ['image/jpeg', 'image/png', 'image/webp'])
             ->maxSize(5120)
             // مسیر از مرورگر می‌آید؛ فقط فایلی که خودمان ساخته‌ایم پذیرفته می‌شود
             ->preventFilePathTampering(true, fn (string $file): bool => app(BrandingStorage::class)->isKnownPath($file))

@@ -42,6 +42,8 @@ export function SiteLogo({ onDark = false }: { onDark?: boolean }) {
                         <img
                             src={light}
                             alt={name}
+                            width={settings.logo_light_size?.width}
+                            height={settings.logo_light_size?.height}
                             className={`s-logo__img ${dark !== '' ? 's-logo__img--paired' : ''}`}
                         />
                     ) : null}
@@ -49,6 +51,8 @@ export function SiteLogo({ onDark = false }: { onDark?: boolean }) {
                         <img
                             src={dark}
                             alt={name}
+                            width={settings.logo_dark_size?.width}
+                            height={settings.logo_dark_size?.height}
                             className={`s-logo__img s-logo__img--dark ${light === '' ? 's-logo__img--only' : ''}`}
                         />
                     ) : null}

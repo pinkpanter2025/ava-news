@@ -24,7 +24,7 @@ use Spatie\Translatable\HasTranslations;
  * @property string $disk
  * @property string $mime
  * @property int|null $uploaded_by
- * @property array<string, array{path: string, width: int, height: int}>|null $sizes
+ * @property array<string, mixed>|null $sizes نسخه‌ها (thumb, small, medium, large) + original + legacy؛ هر مورد {path, width, height}
  */
 #[Fillable(['path', 'disk', 'mime', 'size', 'width', 'height', 'alt', 'sizes', 'uploaded_by'])]
 // شناسه آپلودکننده داخلی است و در خروجی JSON عمومی نمی‌آید
@@ -62,6 +62,24 @@ class Media extends Model
     public function pathForSize(string $size): string
     {
         return $this->sizes[$size]['path'] ?? $this->path;
+    }
+
+    /**
+     * مقدار srcset همه‌ی نسخه‌های WebP (به ترتیب عرض)؛ اصل و نسخه‌های قدیمی نمی‌آیند.
+     * عرض هر نسخه از خود sizes خوانده می‌شود، پس رسانه‌ی قدیمی (۳۲۰/۸۰۰/۱۶۰۰) و جدید (۳۲۰/۶۴۰/۹۶۰/۱۲۸۰) هر دو درست کار می‌کنند.
+     */
+    public function srcset(): string
+    {
+        $byWidth = [];
+        foreach ((array) $this->sizes as $key => $version) {
+            if (in_array($key, ['original', 'legacy'], true) || ! isset($version['path'], $version['width'])) {
+                continue;
+            }
+            $byWidth[(int) $version['width']] = Storage::disk($this->disk)->url($version['path']).' '.(int) $version['width'].'w';
+        }
+        ksort($byWidth);
+
+        return implode(', ', $byWidth);
     }
 
     /** آدرس عمومی نسخه‌ای با اندازه مشخص */

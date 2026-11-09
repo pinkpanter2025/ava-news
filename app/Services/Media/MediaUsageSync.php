@@ -25,7 +25,7 @@ class MediaUsageSync
     private const PUBLIC_PREFIX = '/storage/';
 
     /** اندازه‌های ذخیره‌شده در sizes که ممکن است در متن به‌کار رفته باشند */
-    private const SIZE_NAMES = ['thumb', 'medium', 'large'];
+    private const SIZE_NAMES = ['thumb', 'small', 'medium', 'large'];
 
     /**
      * جدول استفاده یک خبر را با وضعیت فعلی خبر یکسان می‌کند (ایدمپوتنت).
@@ -105,6 +105,8 @@ class MediaUsageSync
 
                 foreach (self::SIZE_NAMES as $size) {
                     $query->orWhereIn("sizes->{$size}->path", $paths);
+                    // خبرهای قدیمی به فایل‌های پیش از تبدیل گروهی تصاویر اشاره می‌کنند
+                    $query->orWhereIn('sizes->'.ImageProcessor::LEGACY."->{$size}->path", $paths);
                 }
             })
             ->pluck('id');

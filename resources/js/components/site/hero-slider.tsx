@@ -76,7 +76,7 @@ export function HeroSlider({ slides }: { slides: NewsCard[] }) {
                         news={slide}
                         ratio="16 / 9"
                         size="large"
-                        eager={position === 0}
+                        priority={position === 0}
                     />
                     <div className="s-hero__caption">
                         {slide.breaking ? (

@@ -30,6 +30,9 @@ export type PublicSettings = {
     /** آدرس عمومی لوگو و favicon؛ رشته‌ی خالی یعنی تنظیم نشده */
     logo_light?: string;
     logo_dark?: string;
+    /** ابعاد لوگو برای width/height تصویر؛ null یعنی نامعلوم */
+    logo_light_size?: { width: number; height: number } | null;
+    logo_dark_size?: { width: number; height: number } | null;
     favicon?: string;
 };
 
@@ -84,6 +87,7 @@ export type NewsCard = {
     breaking: boolean;
     image: {
         src: string;
+        srcset: string;
         thumb: string;
         large: string;
         alt: string;

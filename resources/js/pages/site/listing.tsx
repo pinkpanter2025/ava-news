@@ -119,7 +119,7 @@ export default function Listing({
                                     <NewsImage
                                         news={featured}
                                         size="large"
-                                        eager
+                                        priority
                                     />
                                     <span className="s-featured__title">
                                         {featured.title}

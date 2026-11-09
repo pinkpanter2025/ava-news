@@ -14,7 +14,10 @@ use Illuminate\Support\Str;
  * - رمزگشایی و رمزنگاری دوباره، هر محتوای غیرتصویری یا کد پنهان در فایل را دور می‌ریزد؛
  * - EXIF و هر metadata دیگر (مثل موقعیت جغرافیایی) خودبه‌خود حذف می‌شود؛
  * - خروجی همیشه WebP است و نام فایل تصادفی است (نام اصلی کاربر هرگز استفاده نمی‌شود).
- * فایل اصلی آپلودی نگه داشته نمی‌شود؛ فقط نسخه‌های WebP در storage/public می‌مانند و هرگز پاک نمی‌شوند.
+ * «اصل تصویر» نگه داشته می‌شود، ولی نه فایل خام آپلودی (که ممکن است GPS در EXIF یا محتوای پنهان داشته باشد):
+ * همان پیکسل‌های اصلی با کیفیت بالا و در اندازه‌ی کامل دوباره‌رمزنگاری و با پسوند -original.webp ذخیره می‌شود.
+ * نسخه‌ها (۳۲۰، ۶۴۰، ۹۶۰، ۱۲۸۰) از روی همان ساخته می‌شوند و واترمارک فقط روی آن‌هاست؛ اصل همیشه بدون واترمارک است.
+ * هیچ فایلی هرگز پاک نمی‌شود.
  */
 class ImageProcessor
 {
@@ -24,17 +27,33 @@ class ImageProcessor
     /** نوع‌های مجاز بر اساس محتوای واقعی فایل، نه پسوند */
     public const ALLOWED_MIMES = ['image/jpeg', 'image/png', 'image/webp'];
 
-    /** عرض هر اندازه (پیکسل)؛ تصویر کوچک‌تر بزرگ نمی‌شود */
-    public const SIZES = ['thumb' => 320, 'medium' => 800, 'large' => 1600];
+    /**
+     * عرض هر اندازه (پیکسل)؛ تصویر کوچک‌تر بزرگ نمی‌شود.
+     * کلیدهای thumb/medium/large چون در همه‌ی کد قدیمی استفاده شده‌اند ماندند؛ small برای srcset اضافه شد.
+     */
+    public const SIZES = ['thumb' => 320, 'small' => 640, 'medium' => 960, 'large' => 1280];
+
+    /** کلید اصل تصویر در ستون sizes (در srcset نمی‌آید) */
+    public const ORIGINAL = 'original';
+
+    /** کلید نسخه‌های قدیمی (پیش از تبدیل گروهی) که فایلشان هنوز در متن خبرهای قدیمی استفاده می‌شود */
+    public const LEGACY = 'legacy';
+
+    /** سقف ضلع تصویر در فرمت WebP */
+    private const WEBP_MAX_SIDE = 16383;
 
     /** دیسک عمومی ذخیره تصاویر */
     public const DISK = 'public';
 
-    /** کیفیت WebP */
+    /** کیفیت WebP نسخه‌ها و اصل */
     private const QUALITY = 82;
+
+    private const ORIGINAL_QUALITY = 92;
 
     /** سقف تعداد پیکسل؛ GD تصویر را کامل در حافظه باز می‌کند و تصویر خیلی بزرگ حافظه سرور را پر می‌کند */
     private const MAX_PIXELS = 16_000_000;
+
+    public function __construct(private readonly ImageWatermarker $watermarker) {}
 
     /**
      * @param  string  $sourcePath  مسیر فایل موقت روی دیسک
@@ -51,21 +70,9 @@ class ImageProcessor
 
         $directory = 'media/'.now()->format('Y/m');
         $baseName = Str::random(40);
-        $sizes = [];
 
-        foreach (self::SIZES as $sizeName => $targetWidth) {
-            $resized = $this->resizeToWidth($image, $targetWidth);
-            $path = $directory.'/'.$baseName.($sizeName === 'large' ? '' : '-'.$sizeName).'.webp';
-
-            Storage::disk(self::DISK)->put($path, $this->encodeWebp($resized), 'public');
-
-            $sizes[$sizeName] = [
-                'path' => $path,
-                'width' => imagesx($resized),
-                'height' => imagesy($resized),
-            ];
-        }
-
+        $sizes = $this->buildVersions($image, $directory, $baseName);
+        $sizes[self::ORIGINAL] = $this->storeOriginal($image, $directory, $baseName);
         $main = $sizes['large'];
 
         return Media::create([
@@ -78,6 +85,91 @@ class ImageProcessor
             'sizes' => $sizes,
             'uploaded_by' => $uploadedBy,
         ]);
+    }
+
+    /**
+     * ساخت دوباره‌ی نسخه‌های یک رسانه‌ی موجود (دستور ava:regenerate-images).
+     *
+     * منبع: اصل تصویر؛ برای رسانه‌ی قدیمی که اصل ندارد بزرگ‌ترین نسخه‌ی موجود (large قدیمی، ۱۶۰۰ پیکسل) «اصل» می‌شود.
+     * چرا فایل قدیمی بازنویسی نمی‌شود: نام نسخه‌های جدید بر اساس عرض است (-640.webp)؛ فایل‌های قدیمی (-medium، -thumb و بدون پسوند)
+     * سر جایشان می‌مانند چون متن خبرهای قدیمی به آن‌ها اشاره می‌کند، و در sizes.legacy ثبت می‌شوند.
+     */
+    public function regenerate(Media $media): bool
+    {
+        $sizes = $media->sizes ?? [];
+        $sourcePath = $sizes[self::ORIGINAL]['path'] ?? $sizes['large']['path'] ?? $media->path;
+        $contents = Storage::disk($media->disk)->exists($sourcePath) ? Storage::disk($media->disk)->get($sourcePath) : false;
+        $image = is_string($contents) ? @imagecreatefromstring($contents) : false;
+        if (! $image instanceof GdImage) {
+            return false;
+        }
+        imagepalettetotruecolor($image);
+        imagealphablending($image, false);
+        imagesavealpha($image, true);
+
+        $baseName = (string) preg_replace('/(-\d+|-original|-thumb|-medium)?\.webp$/', '', $media->path);
+        $versions = $this->buildVersions($image, dirname($baseName), basename($baseName));
+
+        if (! isset($sizes[self::ORIGINAL])) {
+            // فایل قدیمی large بدون هیچ تغییری «اصل» می‌شود و نسخه‌های قدیمی برای متن خبرهای قدیمی ثبت می‌مانند
+            $versions[self::ORIGINAL] = $sizes['large'] ?? ['path' => $media->path, 'width' => (int) $media->width, 'height' => (int) $media->height];
+            $versions[self::LEGACY] = array_intersect_key($sizes, array_flip(['thumb', 'medium', 'large']));
+        } else {
+            $versions[self::ORIGINAL] = $sizes[self::ORIGINAL];
+            if (isset($sizes[self::LEGACY])) {
+                $versions[self::LEGACY] = $sizes[self::LEGACY];
+            }
+        }
+
+        // path/width/height عمداً دست‌نخورده می‌مانند: لوگو، آواتار و تصویر تبلیغ با همین path به رسانه اشاره می‌کنند
+        $media->forceFill(['sizes' => $versions])->save();
+
+        return true;
+    }
+
+    /**
+     * نسخه‌های WebP با واترمارک (در صورت روشن بودن).
+     * اگر تصویر از چند اندازه‌ی هدف کوچک‌تر باشد، همان عرض واقعی یک بار نوشته می‌شود و بین کلیدها مشترک است.
+     *
+     * @return array<string, array{path: string, width: int, height: int}>
+     */
+    private function buildVersions(GdImage $image, string $directory, string $baseName): array
+    {
+        $sizes = [];
+        $byWidth = [];
+
+        foreach (self::SIZES as $sizeName => $targetWidth) {
+            $resized = $this->resizeToWidth($image, $targetWidth);
+            $width = imagesx($resized);
+
+            if (! isset($byWidth[$width])) {
+                $path = $directory.'/'.$baseName.'-'.$width.'.webp';
+                Storage::disk(self::DISK)->put($path, $this->encodeWebp($this->watermarker->apply($resized), self::QUALITY), 'public');
+                $byWidth[$width] = ['path' => $path, 'width' => $width, 'height' => imagesy($resized)];
+            }
+
+            $sizes[$sizeName] = $byWidth[$width];
+        }
+
+        return $sizes;
+    }
+
+    /**
+     * @return array{path: string, width: int, height: int}
+     */
+    private function storeOriginal(GdImage $image, string $directory, string $baseName): array
+    {
+        $width = imagesx($image);
+        $height = imagesy($image);
+        // WebP ضلع بیش از ۱۶۳۸۳ را نمی‌پذیرد (تصویر بسیار باریک و بلند)؛ فقط همان‌وقت کوچک می‌شود
+        if (max($width, $height) > self::WEBP_MAX_SIDE) {
+            $image = imagescale($image, $width >= $height ? self::WEBP_MAX_SIDE : (int) floor($width * self::WEBP_MAX_SIDE / $height), $width >= $height ? (int) floor($height * self::WEBP_MAX_SIDE / $width) : self::WEBP_MAX_SIDE) ?: $image;
+        }
+
+        $path = $directory.'/'.$baseName.'-original.webp';
+        Storage::disk(self::DISK)->put($path, $this->encodeWebp($image, self::ORIGINAL_QUALITY), 'public');
+
+        return ['path' => $path, 'width' => imagesx($image), 'height' => imagesy($image)];
     }
 
     /**
@@ -180,11 +272,11 @@ class ImageProcessor
         return $resized;
     }
 
-    private function encodeWebp(GdImage $image): string
+    private function encodeWebp(GdImage $image, int $quality): string
     {
         // imagewebp بدون مسیر مستقیم خروجی می‌دهد؛ برای گرفتن بایت‌ها از بافر خروجی استفاده می‌شود
         ob_start();
-        imagewebp($image, null, self::QUALITY);
+        imagewebp($image, null, $quality);
 
         return (string) ob_get_clean();
     }

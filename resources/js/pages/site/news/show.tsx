@@ -229,9 +229,13 @@ export default function NewsShow({
                         <figure className="s-article__figure">
                             <img
                                 src={article.image.src}
+                                srcSet={article.image.srcset || undefined}
+                                sizes="(max-width: 900px) 100vw, 800px"
                                 alt={article.image.alt}
                                 width={article.image.width}
                                 height={article.image.height}
+                                loading="eager"
+                                fetchPriority="high"
                                 decoding="async"
                             />
                         </figure>

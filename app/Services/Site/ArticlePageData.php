@@ -15,6 +15,7 @@ use App\Models\Tag;
 use App\Models\User;
 use App\Services\Cache\SiteCache;
 use App\Services\FeatureService;
+use App\Services\Media\BodyImageEnhancer;
 use App\Support\PersianFormat;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -111,7 +112,7 @@ class ArticlePageData
                 'title' => $this->text($news, 'title', $locale),
                 'lead' => $this->text($news, 'lead', $locale),
                 // متن در ذخیره با لیست سفید پاک‌سازی شده است (ContentSanitizer)
-                'body' => $this->text($news, 'body', $locale),
+                'body' => app(BodyImageEnhancer::class)->enhance($this->text($news, 'body', $locale)),
                 'type' => $news->type->value,
                 'breaking' => $news->is_breaking && $news->breaking_until !== null && $news->breaking_until->isFuture(),
                 'path' => $prefix.$news->publicPath($locale),
@@ -122,8 +123,9 @@ class ArticlePageData
                 'og_image' => $media === null ? null : url($media->urlForSize('large')),
                 'image' => $media === null ? null : [
                     'src' => $media->urlForSize('large'),
+                    'srcset' => $media->srcset(),
                     'alt' => $this->alt($media->getRawOriginal('alt'), $locale) ?: $this->text($news, 'title', $locale),
-                    'width' => (int) ($media->sizes['large']['width'] ?? $media->width ?? 1600),
+                    'width' => (int) ($media->sizes['large']['width'] ?? $media->width ?? 1280),
                     'height' => (int) ($media->sizes['large']['height'] ?? $media->height ?? 900),
                 ],
                 'category' => $category === null ? null : $this->categoryLink($category, $locale),

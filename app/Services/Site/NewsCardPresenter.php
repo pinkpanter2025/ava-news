@@ -141,7 +141,7 @@ class NewsCardPresenter
     }
 
     /**
-     * @return array{src: string, thumb: string, large: string, alt: string, width: int, height: int}
+     * @return array{src: string, srcset: string, thumb: string, large: string, alt: string, width: int, height: int}
      */
     private function image(Media $media, News $news, string $locale): array
     {
@@ -150,6 +150,8 @@ class NewsCardPresenter
 
         return [
             'src' => $media->urlForSize('medium'),
+            // مرورگر از میان نسخه‌های WebP مناسب‌ترین را برای عرض و تراکم صفحه برمی‌دارد
+            'srcset' => $media->srcset(),
             'thumb' => $media->urlForSize('thumb'),
             'large' => $media->urlForSize('large'),
             // اگر متن جایگزین ثبت نشده باشد، تیتر خبر جای آن می‌نشیند (دسترس‌پذیری)
