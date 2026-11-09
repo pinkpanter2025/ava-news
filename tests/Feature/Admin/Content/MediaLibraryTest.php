@@ -69,7 +69,7 @@ class MediaLibraryTest extends TestCase
         foreach (Media::query()->get() as $media) {
             $this->assertSame($reporter->id, $media->uploaded_by);
             $this->assertSame('image/webp', $media->mime);
-            $this->assertEqualsCanonicalizing(['thumb', 'medium', 'large'], array_keys($media->sizes ?? []));
+            $this->assertEqualsCanonicalizing(['thumb', 'small', 'medium', 'large', 'original'], array_keys($media->sizes ?? []));
             foreach (['thumb', 'medium', 'large'] as $size) {
                 Storage::disk('public')->assertExists($media->pathForSize($size));
                 $this->assertStringNotContainsString('عکس', $media->pathForSize($size));
