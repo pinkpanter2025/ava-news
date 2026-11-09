@@ -19,6 +19,7 @@ class ScheduleTest extends TestCase
         'ava:send-daily-digest' => '0 * * * *',
         'backup:run' => '0 3 * * *',
         'ava:prune-page-visits' => '30 3 * * *',
+        'ava:prune-drafts' => '45 3 * * *',
     ];
 
     /** @return array<string, Event> */
