@@ -38,24 +38,31 @@ class CategoryBlockStylesTest extends TestCase
         }
     }
 
-    public function test_auto_styles_never_repeat_back_to_back_and_explicit_choice_is_kept(): void
+    public function test_auto_styles_alternate_between_exactly_two_styles_in_order(): void
+    {
+        $styles = (new CategoryBlockStyles)->assign(array_fill(0, 6, null));
+
+        // سیاست (۱)، اقتصاد (۲)، بین‌الملل (۱) و به همین ترتیب
+        $this->assertSame([
+            CategoryHomeStyle::FeaturedList, CategoryHomeStyle::RowCards,
+            CategoryHomeStyle::FeaturedList, CategoryHomeStyle::RowCards,
+            CategoryHomeStyle::FeaturedList, CategoryHomeStyle::RowCards,
+        ], $styles);
+    }
+
+    public function test_manager_choice_wins_and_auto_block_never_matches_its_neighbours(): void
     {
         $assigner = new CategoryBlockStyles;
+        $explicit = [null, CategoryHomeStyle::Mosaic, null, CategoryHomeStyle::FeaturedList, null];
 
-        foreach ([3, 5, 8, 12] as $count) {
-            $styles = $assigner->assign(array_fill(0, $count, null));
-            $this->assertCount($count, $styles);
-            foreach (range(1, $count - 1) as $i) {
-                $this->assertNotSame($styles[$i - 1], $styles[$i], "بلوک {$i} هم‌شکل قبلی است");
-            }
-        }
-
-        // انتخاب مدیر دست‌نخورده می‌ماند و بلوک خودکار کنارش هم‌شکل نمی‌شود (قبل و بعد)
-        $explicit = [null, CategoryHomeStyle::HeroCards, null, CategoryHomeStyle::RowCards, null];
         $styles = $assigner->assign($explicit);
-        $this->assertSame(CategoryHomeStyle::HeroCards, $styles[1]);
-        $this->assertSame(CategoryHomeStyle::RowCards, $styles[3]);
+
+        $this->assertSame(CategoryHomeStyle::Mosaic, $styles[1]);
+        $this->assertSame(CategoryHomeStyle::FeaturedList, $styles[3]);
+        // بلوک ۲ نوبتش سبک ۱ است ولی بلوک بعدی دستی همان سبک است؛ پس سبک دیگر می‌گیرد
+        $this->assertSame(CategoryHomeStyle::RowCards, $styles[2]);
         foreach ([0, 2, 4] as $i) {
+            $this->assertContains($styles[$i], CategoryBlockStyles::AUTO_CYCLE);
             $this->assertNotSame($styles[$i], $styles[$i - 1] ?? null);
             $this->assertNotSame($styles[$i], $styles[$i + 1] ?? null);
         }

@@ -7,18 +7,22 @@ use App\Enums\CategoryHomeStyle;
 /**
  * انتخاب سبک نمایش بلوک دسته‌ها در صفحه اصلی.
  *
- * سبک انتخابی مدیر همان می‌ماند. برای دسته‌های «خودکار» سبک‌ها به ترتیب می‌چرخند، به‌شرطی که بلوک خودکار
- * هم‌شکل بلوک قبلی یا بلوک بعدی (اگر مدیر برایش سبک گذاشته) نشود؛ پس دو بلوک پشت‌سرهم یک‌شکل نیستند.
+ * سبک انتخابی مدیر همان می‌ماند و اولویت دارد. بلوک‌های «خودکار» یکی در میان فقط دو سبک دارند:
+ * سبک ۱ («سیاست»: خبر شاخص + فهرست) و سبک ۲ («اقتصاد»: چهار کارت در یک ردیف) به ترتیب جایگاه بلوک
+ * (سیاست ۱، اقتصاد ۲، بین‌الملل ۱ و …). اگر بلوک کناری را مدیر دستی همان سبک کرده باشد، برای جلوگیری از دو بلوک
+ * هم‌شکل پشت‌سرهم، سبک دیگر به بلوک خودکار می‌رسد.
  */
 class CategoryBlockStyles
 {
+    /** دو سبک چرخش خودکار؛ برای عوض کردن ظاهر خودکار فقط همین دو مورد تغییر کند */
+    public const AUTO_CYCLE = [CategoryHomeStyle::FeaturedList, CategoryHomeStyle::RowCards];
+
     /**
      * @param  list<CategoryHomeStyle|null>  $explicit  سبک انتخاب‌شده‌ی هر بلوک (null = خودکار) به ترتیب نمایش
      * @return list<CategoryHomeStyle>
      */
     public function assign(array $explicit): array
     {
-        $cases = CategoryHomeStyle::cases();
         $result = [];
 
         foreach ($explicit as $index => $style) {
@@ -28,15 +32,10 @@ class CategoryBlockStyles
                 continue;
             }
 
-            $avoid = [$result[$index - 1] ?? null, $explicit[$index + 1] ?? null];
-            // شروع چرخش از جایگاه بلوک؛ اولین سبکی که با همسایه‌ها فرق دارد
-            $pick = $cases[$index % count($cases)];
-            foreach (array_keys($cases) as $offset) {
-                $candidate = $cases[($index + $offset) % count($cases)];
-                if (! in_array($candidate, $avoid, true)) {
-                    $pick = $candidate;
-                    break;
-                }
+            $pick = self::AUTO_CYCLE[$index % count(self::AUTO_CYCLE)];
+            $neighbours = [$result[$index - 1] ?? null, $explicit[$index + 1] ?? null];
+            if (in_array($pick, $neighbours, true)) {
+                $pick = self::AUTO_CYCLE[($index + 1) % count(self::AUTO_CYCLE)];
             }
 
             $result[$index] = $pick;
