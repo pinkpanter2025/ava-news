@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Site;
 
 use App\Http\Controllers\Controller;
+use App\Services\Seo\SeoContext;
+use App\Services\Seo\StructuredData;
 use App\Services\Site\ListingPageData;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -11,7 +13,7 @@ use Inertia\Response;
 /** صفحه‌های فهرستی: دسته، برچسب، نویسنده، جستجو و آرشیو (همه یک کامپوننت React) */
 class ListingController extends Controller
 {
-    public function __construct(private readonly ListingPageData $listings) {}
+    public function __construct(private readonly ListingPageData $listings, private readonly SeoContext $seo, private readonly StructuredData $structured) {}
 
     public function category(Request $request, string $slug): Response
     {
@@ -55,8 +57,30 @@ class ListingController extends Controller
     private function render(?array $data): Response
     {
         abort_if($data === null, 404);
+        $this->addBreadcrumb($data);
 
         return Inertia::render('site/listing', $data);
+    }
+
+    /**
+     * مسیر صفحه برای دسته، برچسب و نویسنده: خانه ‹ (والد) ‹ خود صفحه.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function addBreadcrumb(array $data): void
+    {
+        if (! in_array($data['kind'] ?? null, ['category', 'tag', 'author'], true)) {
+            return;
+        }
+
+        $locale = $this->locale();
+        $crumbs = [['name' => $locale === 'en' ? 'Home' : 'خانه', 'url' => $locale === 'en' ? '/en' : '/']];
+        if (is_array($data['parent'] ?? null)) {
+            $crumbs[] = ['name' => (string) $data['parent']['name'], 'url' => (string) $data['parent']['url']];
+        }
+        $crumbs[] = ['name' => (string) $data['heading'], 'url' => null];
+
+        $this->seo->addJsonLd(...$this->structured->breadcrumb($crumbs));
     }
 
     private function page(Request $request): int

@@ -40,6 +40,8 @@
 
         @viteReactRefresh
         @vite(['resources/css/app.css', 'resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"])
+        {{-- داده‌ی ساختاریافته (JSON-LD) سمت سرور چاپ می‌شود تا ربات‌ها بدون اجرای جاوااسکریپت هم ببینند --}}
+        {!! app(\App\Services\Seo\SeoContext::class)->jsonLdScripts() !!}
         <x-inertia::head>
             <title>{{ config('app.name', 'Laravel') }}</title>
         </x-inertia::head>

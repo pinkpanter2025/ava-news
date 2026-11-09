@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Site;
 
 use App\Http\Controllers\Controller;
 use App\Services\Captcha\CaptchaService;
+use App\Services\Seo\SeoContext;
+use App\Services\Seo\StructuredData;
 use App\Services\Site\ArticlePageData;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -13,7 +15,7 @@ use Inertia\Response;
 /** صفحه‌ی تکی خبر: /news/{id}/{slug} و لینک کوتاه /n/{id} */
 class NewsController extends Controller
 {
-    public function __construct(private readonly ArticlePageData $pages) {}
+    public function __construct(private readonly ArticlePageData $pages, private readonly SeoContext $seo, private readonly StructuredData $structured) {}
 
     public function show(Request $request, int $id, string $slug): Response|RedirectResponse
     {
@@ -27,7 +29,14 @@ class NewsController extends Controller
         }
 
         // کپچا فقط برای مهمان لازم است؛ سمت مرورگر هم با همین پرچم نمایش داده می‌شود
-        return Inertia::render('site/news/show', $this->pages->forNews($news, $locale, $request) + [
+        $props = $this->pages->forNews($news, $locale, $request);
+        $article = $props['article'];
+        $this->seo->addJsonLd(
+            ...$this->structured->article($news, $article, $locale),
+            ...$this->structured->breadcrumb(array_values([...$article['breadcrumb'], ['name' => $article['title'], 'url' => $article['canonical']]])),
+        );
+
+        return Inertia::render('site/news/show', $props + [
             'captcha' => $request->user() === null && app(CaptchaService::class)->isEnabled(),
         ]);
     }

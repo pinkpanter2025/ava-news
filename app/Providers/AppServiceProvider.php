@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Policies\ActivityPolicy;
 use App\Services\FeatureService;
 use App\Services\News\RevisionRecorder;
+use App\Services\Seo\SeoContext;
 use App\Services\SettingService;
 use App\Support\AdminPanelPath;
 use Carbon\CarbonImmutable;
@@ -34,6 +35,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(SettingService::class);
         // singleton: observer خبر و صفحه ویرایش باید یک recorder مشترک ببینند تا نسخه ذخیره با برچسب‌ها تکمیل شود
         $this->app->singleton(RevisionRecorder::class);
+        // scoped: داده‌ی سئوی هر درخواست جدا باشد و بین درخواست‌ها نشت نکند
+        $this->app->scoped(SeoContext::class);
     }
 
     /**

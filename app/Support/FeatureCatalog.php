@@ -20,6 +20,8 @@ final class FeatureCatalog
 
     public const AUTOMATION = 'automation';
 
+    public const SEO = 'seo';
+
     /** @var array<string, string> عنوان فارسی گروه‌ها به ترتیب نمایش */
     public const GROUPS = [
         self::HEADER => 'هدر',
@@ -27,6 +29,7 @@ final class FeatureCatalog
         self::ARTICLE => 'صفحه خبر',
         self::MEMBERS => 'اعضا',
         self::AUTOMATION => 'خودکارسازی',
+        self::SEO => 'سئو و سرعت',
         self::GENERAL => 'عمومی',
     ];
 
@@ -66,6 +69,11 @@ final class FeatureCatalog
         'price_table_economy' => [self::GENERAL, 'جدول قیمت‌ها در صفحه‌ی اقتصاد'],
         'social_links' => [self::GENERAL, 'لینک شبکه‌های اجتماعی سایت'],
         'ads' => [self::GENERAL, 'نمایش تبلیغات'],
+
+        'structured_data' => [self::SEO, 'داده ساختاریافته برای گوگل (خبر، مسیر صفحه، سازمان، ویدیو)'],
+        'sitemap' => [self::SEO, 'نقشه سایت، نقشه Google News و robots.txt'],
+        'site_rss' => [self::SEO, 'فید RSS خود سایت (کل و هر دسته)'],
+        'page_cache' => [self::SEO, 'کش کامل صفحه برای بازدیدکننده‌ی مهمان (با پاک شدن خودکار هنگام انتشار)'],
     ];
 
     public static function groupOf(string $key): string

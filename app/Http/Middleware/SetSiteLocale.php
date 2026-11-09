@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\Seo\SeoContext;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -19,6 +20,8 @@ class SetSiteLocale
     public function handle(Request $request, Closure $next, string $locale = 'fa'): Response
     {
         app()->setLocale(in_array($locale, self::LOCALES, true) ? $locale : 'fa');
+        // شروع هر درخواست سایت با داده‌ی سئوی خالی (در تست و Octane چند درخواست یک شیء را به اشتراک می‌گذارند)
+        app(SeoContext::class)->reset();
 
         return $next($request);
     }

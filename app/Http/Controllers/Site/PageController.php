@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Site;
 use App\Http\Controllers\Controller;
 use App\Models\Page;
 use App\Services\Cache\SiteCache;
+use App\Services\Seo\SeoContext;
+use App\Services\Seo\StructuredData;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -13,7 +15,7 @@ class PageController extends Controller
 {
     private const TTL = 600;
 
-    public function show(SiteCache $cache, string $slug): Response
+    public function show(SiteCache $cache, SeoContext $seo, StructuredData $structured, string $slug): Response
     {
         $locale = app()->getLocale() === 'en' ? 'en' : 'fa';
 
@@ -40,6 +42,10 @@ class PageController extends Controller
         });
 
         abort_if($page === false, 404);
+        $seo->addJsonLd(...$structured->breadcrumb([
+            ['name' => $locale === 'en' ? 'Home' : 'خانه', 'url' => $locale === 'en' ? '/en' : '/'],
+            ['name' => $page['title'], 'url' => $page['canonical']],
+        ]));
 
         return Inertia::render('site/page', $page);
     }

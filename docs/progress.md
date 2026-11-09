@@ -1,5 +1,9 @@
 # پیشرفت کار
 
+## فاز ۶: سئو و سرعت
+
+- ۱ داده ساختاریافته (JSON-LD): انجام شد (NewsArticle، BreadcrumbList، Organization و WebSite با SearchAction، VideoObject؛ هر دو زبان؛ ویژگی «داده ساختاریافته»؛ سرویس‌ها: Seo/StructuredData، SeoContext، SiteIdentity)
+
 ## بستن فاز ۵: زیرقدم‌های ۱۰ تا ۱۲
 
 - ۱۰ منبع قیمت نوبیتکس: انجام شد (تتر، بیت‌کوین، اتریوم روشن؛ ده ارز قابل انتخاب از دکمه‌ی «منبع نوبیتکس» در «منابع قیمت»)

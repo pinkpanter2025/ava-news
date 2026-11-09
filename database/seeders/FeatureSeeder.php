@@ -39,6 +39,10 @@ class FeatureSeeder extends Seeder
         'auto_rss' => 'دریافت خودکار RSS',
         'ai_pipeline' => 'خط تولید هوش مصنوعی',
         'daily_digest' => 'خلاصه‌ی روزانه‌ی خبرنامه',
+        'structured_data' => 'داده ساختاریافته (JSON-LD)',
+        'sitemap' => 'نقشه سایت و robots.txt',
+        'site_rss' => 'فید RSS سایت',
+        'page_cache' => 'کش کامل صفحه برای مهمان‌ها',
     ];
 
     public function run(): void
