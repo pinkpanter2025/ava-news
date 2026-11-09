@@ -14,6 +14,7 @@ use App\Services\News\PendingNewsCounter;
 use App\Support\PersianFormat;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkActionGroup;
 use Filament\Facades\Filament;
 use Filament\Resources\Resource;
@@ -80,31 +81,23 @@ class PendingNewsResource extends Resource
     {
         return NewsTable::applyCommon($table)
             ->defaultSort('created_at', 'asc')
-            ->columns([
-                ...array_slice(NewsTable::columns(), 0, 2),
-                // برچسب‌های هشدار صف: خبر بدون تصویر اصلی و خبر تولیدشده خودکار
-                TextColumn::make('flags')
-                    ->label('برچسب')
-                    ->badge()
-                    ->state(fn (News $record): array => array_values(array_filter([
-                        $record->featured_media_id === null ? 'نیاز به آپلود' : null,
-                        $record->is_auto_generated ? 'خودکار' : null,
-                    ])))
-                    ->color(fn (string $state): string => $state === 'نیاز به آپلود' ? 'danger' : 'info'),
-                ...array_slice(NewsTable::columns(), 2),
-            ])
+            ->columns(self::columns())
             ->filters(array_values(array_filter(
                 NewsTable::filters(),
                 fn ($filter): bool => ! in_array($filter->getName(), ['status', 'trashed'], true),
             )))
             ->recordActions([
-                NewsWorkflowActions::publish()->label('تأیید و انتشار')->modalHeading('تأیید و انتشار خبر؟'),
-                Action::make('edit')
-                    ->label('ویرایش')
-                    ->icon(Heroicon::OutlinedPencilSquare)
-                    ->url(fn (News $record): string => NewsResource::getUrl('edit', ['record' => $record]))
-                    ->visible(fn (News $record): bool => self::canEditRecord($record)),
-                NewsWorkflowActions::reject(),
+                // فقط آیکون سبز (با راهنمای شناور) تا ستون عملیات باریک بماند
+                NewsWorkflowActions::publish()->label('تأیید و انتشار')->modalHeading('تأیید و انتشار خبر؟')->iconButton()->tooltip('تأیید و انتشار'),
+                // ویرایش و رد در منوی کوچک تا ستون عملیات پهن نشود و جدول اسکرول افقی نگیرد
+                ActionGroup::make([
+                    Action::make('edit')
+                        ->label('ویرایش')
+                        ->icon(Heroicon::OutlinedPencilSquare)
+                        ->url(fn (News $record): string => NewsResource::getUrl('edit', ['record' => $record]))
+                        ->visible(fn (News $record): bool => self::canEditRecord($record)),
+                    NewsWorkflowActions::reject(),
+                ]),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
@@ -112,6 +105,45 @@ class PendingNewsResource extends Resource
                     NewsWorkflowActions::bulkReject(),
                 ]),
             ]);
+    }
+
+    /**
+     * ستون‌های فشرده‌ی صف: تصویر کوچک، تیتر (با شکستن خط و دسته زیرش)، برچسب‌ها، زمان.
+     * بقیه (نویسنده، فوری، بازدید، دلیل رد، دسته جدا) با «انتخاب ستون» قابل نمایش‌اند و پیش‌فرض پنهان‌اند.
+     *
+     * @return list<mixed>
+     */
+    private static function columns(): array
+    {
+        $hiddenByDefault = ['author.name', 'status', 'is_breaking', 'views_count', 'reject_reason', 'category'];
+        $columns = [];
+
+        foreach (NewsTable::columns() as $column) {
+            $name = $column->getName();
+
+            if ($name === 'title') {
+                // دسته زیر تیتر می‌آید؛ پس ستون دسته جدا لازم نیست مگر کاربر بخواهد
+                $column->limit(90)->description(fn (News $record): string => trim(($record->category?->getTranslation('name', 'fa') ?? '').($record->is_auto_generated ? ' · تولید خودکار' : ''), ' ·'));
+            }
+            if (in_array($name, $hiddenByDefault, true)) {
+                $column->toggleable(isToggledHiddenByDefault: true);
+            }
+            $columns[] = $column;
+
+            // برچسب‌های هشدار صف: خبر بدون تصویر اصلی و خبر تولیدشده خودکار، درست کنار تیتر
+            if ($name === 'title') {
+                $columns[] = TextColumn::make('flags')
+                    ->label('برچسب')
+                    ->badge()
+                    ->state(fn (News $record): array => array_values(array_filter([
+                        $record->featured_media_id === null ? 'نیاز به آپلود' : null,
+                        $record->is_auto_generated ? 'خودکار' : null,
+                    ])))
+                    ->color(fn (string $state): string => $state === 'نیاز به آپلود' ? 'danger' : 'info');
+            }
+        }
+
+        return $columns;
     }
 
     public static function getPages(): array

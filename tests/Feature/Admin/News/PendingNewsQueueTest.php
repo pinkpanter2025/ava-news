@@ -40,6 +40,28 @@ class PendingNewsQueueTest extends TestCase
             ->assertCanNotSeeTableRecords([$draft, $published]);
     }
 
+    public function test_queue_is_compact_with_toggleable_extra_columns(): void
+    {
+        $this->makeNews($this->makePanelUser('reporter'), NewsStatus::Pending);
+        $this->actingAs($this->makePanelUser('editor'), 'admin');
+
+        $table = Livewire::test(ListPendingNews::class)->instance()->getTable();
+        $visible = [];
+        $hidden = [];
+        foreach ($table->getColumns() as $column) {
+            $column->isToggledHiddenByDefault() ? $hidden[] = $column->getName() : $visible[] = $column->getName();
+        }
+
+        // پیش‌فرض: تصویر، تیتر (با دسته زیرش)، برچسب‌ها، زمان؛ بقیه با «انتخاب ستون»
+        $this->assertSame(['thumb', 'title', 'flags', 'published_at'], $visible);
+        $this->assertEqualsCanonicalizing(['category', 'author.name', 'status', 'is_breaking', 'views_count', 'reject_reason'], $hidden);
+        foreach ($table->getColumns() as $column) {
+            if ($column->isToggledHiddenByDefault()) {
+                $this->assertTrue($column->isToggleable(), $column->getName());
+            }
+        }
+    }
+
     public function test_queue_is_forbidden_for_reporters(): void
     {
         $reporter = $this->makePanelUser('reporter');
