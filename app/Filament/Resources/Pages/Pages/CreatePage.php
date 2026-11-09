@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Pages\Pages;
 
+use App\Filament\Concerns\OffersDraftRecovery;
 use App\Filament\Resources\Pages\PageResource;
 use App\Models\Page;
 use App\Services\AdminActionException;
@@ -13,7 +14,25 @@ use Illuminate\Database\Eloquent\Model;
 /** ساخت صفحه ثابت؛ نامک یکتا و متن اجباری فارسی در PageService اجبار می‌شود */
 class CreatePage extends CreateRecord
 {
+    use OffersDraftRecovery;
+
     protected static string $resource = PageResource::class;
+
+    public function mount(): void
+    {
+        parent::mount();
+        $this->offerDraftRecovery();
+    }
+
+    protected function draftKey(): string
+    {
+        return 'page:new';
+    }
+
+    protected function afterCreate(): void
+    {
+        $this->clearDraft();
+    }
 
     /**
      * @param  array<string, mixed>  $data

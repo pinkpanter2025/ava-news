@@ -156,6 +156,8 @@ class StaffUserResource extends Resource
                         }
                     }),
                 self::passwordAction(),
+                self::revokeSessionsAction(),
+                self::unlockLoginAction(),
                 self::toggleActiveAction(),
                 self::deleteAction(),
             ])
@@ -211,10 +213,50 @@ class StaffUserResource extends Resource
             });
     }
 
+    /** بستن همه‌ی نشست‌های باز کاربر (مثلاً گم شدن دستگاه) */
+    public static function revokeSessionsAction(): Action
+    {
+        return Action::make('revokeSessions')
+            ->label('باطل کردن نشست‌ها')
+            ->icon(Heroicon::OutlinedArrowRightStartOnRectangle)
+            ->color('warning')
+            ->requiresConfirmation()
+            ->modalDescription('همه‌ی نشست‌های باز این کاربر در پنل بسته می‌شود و باید دوباره وارد شود.')
+            ->action(function (User $record, Action $action): void {
+                try {
+                    app(UserService::class)->revokeSessions($record, self::actor());
+                    Notification::make()->success()->title('نشست‌های کاربر باطل شد')->send();
+                } catch (AdminActionException $exception) {
+                    Notification::make()->danger()->title('انجام نشد')->body($exception->getMessage())->send();
+                    $action->halt();
+                }
+            });
+    }
+
+    /** برداشتن قفل موقت ورود (بعد از تلاش‌های ناموفق)؛ فقط وقتی قفل است دیده می‌شود */
+    public static function unlockLoginAction(): Action
+    {
+        return Action::make('unlockLogin')
+            ->label('برداشتن قفل ورود')
+            ->icon(Heroicon::OutlinedLockOpen)
+            ->color('success')
+            ->visible(fn (User $record): bool => app(UserService::class)->isLoginLocked($record))
+            ->requiresConfirmation()
+            ->action(function (User $record, Action $action): void {
+                try {
+                    app(UserService::class)->unlockLogin($record, self::actor());
+                    Notification::make()->success()->title('قفل ورود برداشته شد')->send();
+                } catch (AdminActionException $exception) {
+                    Notification::make()->danger()->title('انجام نشد')->body($exception->getMessage())->send();
+                    $action->halt();
+                }
+            });
+    }
+
     public static function toggleActiveAction(): Action
     {
         return Action::make('toggleActive')
-            ->label(fn (User $record): string => $record->is_active ? 'غیرفعال کردن' : 'فعال کردن')
+            ->label(fn (User $record): string => $record->is_active ? 'قفل حساب (غیرفعال کردن)' : 'باز کردن حساب (فعال کردن)')
             ->icon(Heroicon::OutlinedNoSymbol)
             ->color('warning')
             ->requiresConfirmation()

@@ -163,12 +163,12 @@ class AdminLoginCaptchaTest extends TestCase
             $this->submit($editor, 'xxxxx')->assertHasErrors(['data.captcha']);
         }
 
-        // تلاش ششم حتی با کپچا و رمز درست رد می‌شود
-        $sixth = $this->submit($editor, $this->captcha()->generate())->assertNotified();
+        // تلاش ششم حتی با کپچا و رمز درست رد می‌شود (کپچای غلط هم تلاش ناموفق است و قفل می‌کند)
+        $sixth = $this->submit($editor, $this->captcha()->generate())->assertHasErrors(['data.login']);
         $this->assertNull($sixth->get('userUndertakingMultiFactorAuthentication'));
         $this->assertGuest('admin');
 
-        $this->travel(61)->seconds();
+        $this->travel(16)->minutes();
         $this->assertNotNull($this->submit($editor, $this->captcha()->generate())->get('userUndertakingMultiFactorAuthentication'));
     }
 

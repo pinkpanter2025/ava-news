@@ -4,18 +4,21 @@ namespace App\Filament\Pages\Auth;
 
 use App\Models\Media;
 use App\Models\User;
+use App\Services\Auth\AdminSessions;
 use App\Services\Media\ImageProcessor;
 use App\Services\Media\InvalidImageException;
 use App\Services\Users\UserService;
+use App\Support\PersianFormat;
+use App\Support\Security\StaffPasswordPolicy;
 use Filament\Auth\Pages\EditProfile;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Component;
+use Filament\Schemas\Components\Text;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use SensitiveParameter;
@@ -32,6 +35,7 @@ class MyProfile extends EditProfile
     public function form(Schema $schema): Schema
     {
         return $schema->components([
+            $this->getLastLoginComponent(),
             $this->getNameFormComponent(),
             $this->getUsernameFormComponent(),
             $this->getAvatarFormComponent(),
@@ -40,6 +44,20 @@ class MyProfile extends EditProfile
             $this->getPasswordConfirmationFormComponent(),
             $this->getCurrentPasswordFormComponent(),
         ]);
+    }
+
+    /** «آخرین ورود» پیش از ورود فعلی با زمان و IP؛ اگر کاربر آن را نمی‌شناسد باید رمز را عوض کند */
+    protected function getLastLoginComponent(): Component
+    {
+        return Text::make(function (): string {
+            $user = Filament::auth()->user();
+            if (! $user instanceof User || $user->previous_login_at === null) {
+                return 'آخرین ورود قبلی: ثبت نشده (این اولین ورود ثبت‌شده است).';
+            }
+
+            return 'آخرین ورود قبلی: '.PersianFormat::dateTime($user->previous_login_at).' از IP '.($user->previous_login_ip ?? 'نامعلوم')
+                .'. اگر این ورود کار شما نبوده، همین حالا رمز را عوض کنید؛ همه‌ی نشست‌های دیگر بسته می‌شوند.';
+        });
     }
 
     protected function getUsernameFormComponent(): Component
@@ -96,11 +114,11 @@ class MyProfile extends EditProfile
     {
         return TextInput::make('password')
             ->label('رمز تازه')
-            ->helperText('حداقل '.UserService::MIN_PASSWORD_LENGTH.' نویسه؛ خالی بگذارید تا رمز عوض نشود.')
+            ->helperText('حداقل '.UserService::MIN_PASSWORD_LENGTH.' نویسه، ترکیبی از حرف و عدد و غیرقابل حدس؛ خالی بگذارید تا رمز عوض نشود. با تغییر رمز، همه‌ی نشست‌های دیگر شما بسته می‌شوند.')
             ->validationAttribute('رمز تازه')
             ->password()
             ->revealable()
-            ->rule(Password::min(UserService::MIN_PASSWORD_LENGTH))
+            ->rules(StaffPasswordPolicy::rules())
             ->maxLength(200)
             ->showAllValidationMessages()
             ->autocomplete('new-password')
@@ -141,6 +159,11 @@ class MyProfile extends EditProfile
             $record->must_change_password = false;
         }
         $record->save();
+
+        if ($passwordChanged) {
+            // همه‌ی نشست‌های دیگر این کاربر بسته می‌شوند؛ نشست همین مرورگر می‌ماند
+            app(AdminSessions::class)->revoke($record, keepCurrent: true);
+        }
 
         activity('users')
             ->performedOn($record)

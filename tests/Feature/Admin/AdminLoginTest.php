@@ -89,8 +89,8 @@ class AdminLoginTest extends TestCase
             );
         }
 
-        // حساب غیرفعال در دقیقه بعد (محدودیت ۵ تلاش در دقیقه برای هر IP است)
-        $this->travel(61)->seconds();
+        // حساب غیرفعال بعد از پایان قفل موقت IP (۵ تلاش ناموفق ← ۱۵ دقیقه)
+        $this->travel(16)->minutes();
         $this->assertSame(
             [__('filament-panels::auth/pages/login.messages.failed')],
             $this->submitPassword($inactive)->errors()->get('data.login'),
@@ -134,9 +134,11 @@ class AdminLoginTest extends TestCase
             $this->submitPassword($editor, 'wrong-password')->assertHasErrors(['data.login']);
         }
 
-        $this->submitPassword($editor)->assertNotified();
+        // تلاش ششم به قفل موقت می‌خورد (رمز حتی بررسی نمی‌شود)
+        $this->submitPassword($editor)->assertHasErrors(['data.login']);
         $this->assertGuest('admin');
         $this->assertSame(5, Activity::query()->where('event', 'login_failed')->count());
+        $this->assertSame(1, Activity::query()->where('event', 'login_locked')->count());
     }
 
     public function test_wrong_totp_code_is_rejected_and_logged(): void
@@ -178,13 +180,16 @@ class AdminLoginTest extends TestCase
             $this->submitPassword($editor, 'wrong-password')->assertHasErrors(['data.login']);
         }
 
-        // تلاش ششم حتی با رمز درست رد می‌شود (به مرحله کد دومرحله‌ای هم نمی‌رسد)
-        $sixth = $this->submitPassword($editor)->assertNotified();
+        // تلاش ششم حتی با رمز درست رد می‌شود (به مرحله کد دومرحله‌ای هم نمی‌رسد): قفل موقت ۱۵ دقیقه
+        $sixth = $this->submitPassword($editor)->assertHasErrors(['data.login']);
         $this->assertNull($sixth->get('userUndertakingMultiFactorAuthentication'));
+        $this->assertStringContainsString('بسته است', (string) $sixth->errors()->first('data.login'));
         $this->assertGuest('admin');
 
-        // بعد از یک دقیقه دوباره مجاز است
+        // یک دقیقه بعد هنوز قفل است؛ بعد از ۱۵ دقیقه دوباره مجاز
         $this->travel(61)->seconds();
+        $this->assertNull($this->submitPassword($editor)->get('userUndertakingMultiFactorAuthentication'));
+        $this->travel(15)->minutes();
         $this->assertNotNull($this->submitPassword($editor)->get('userUndertakingMultiFactorAuthentication'));
     }
 

@@ -4,7 +4,10 @@ namespace App\Services\Users;
 
 use App\Models\User;
 use App\Services\AdminActionException;
+use App\Services\Auth\AdminSessions;
+use App\Services\Auth\LoginLockout;
 use App\Support\RoleLabels;
+use App\Support\Security\StaffPasswordPolicy;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -139,10 +142,49 @@ class UserService
         if ($user->is_active !== $active) {
             $user->is_active = $active;
             $user->save();
+            if (! $active) {
+                // قفل حساب: نشست‌های باز همین حالا بسته می‌شوند، نه در ورود بعدی
+                app(AdminSessions::class)->revoke($user);
+            }
             $this->log($user, $actor, $active ? 'activated' : 'deactivated', $active ? 'فعال‌سازی کاربر' : 'غیرفعال‌سازی کاربر');
         }
 
         return $user;
+    }
+
+    /**
+     * بستن همه‌ی نشست‌های پنل یک کاربر (مثلاً گم شدن لپ‌تاپ یا خروج کارمند)؛ کاربر باید دوباره وارد شود.
+     *
+     * @throws AdminActionException
+     */
+    public function revokeSessions(User $user, User $actor): void
+    {
+        $this->authorize($actor, 'update', $user);
+        app(AdminSessions::class)->revoke($user, keepCurrent: $user->is($actor));
+        $this->log($user, $actor, 'sessions_revoked', 'باطل کردن نشست‌های کاربر');
+    }
+
+    /**
+     * برداشتن قفل موقت ورود (بعد از تلاش‌های ناموفق) برای ایمیل و نام کاربری این کاربر.
+     *
+     * @throws AdminActionException
+     */
+    public function unlockLogin(User $user, User $actor): void
+    {
+        $this->authorize($actor, 'update', $user);
+        $lockout = app(LoginLockout::class);
+        foreach (array_filter([$user->email, $user->username]) as $login) {
+            $lockout->unlockAccount((string) $login);
+        }
+        $this->log($user, $actor, 'login_unlocked', 'برداشتن قفل ورود کاربر');
+    }
+
+    /** آیا ورود این کاربر الان به‌خاطر تلاش‌های ناموفق قفل است؟ */
+    public function isLoginLocked(User $user): bool
+    {
+        $lockout = app(LoginLockout::class);
+
+        return collect([$user->email, $user->username])->filter()->contains(fn (string $login): bool => $lockout->isAccountLocked($login));
     }
 
     /**
@@ -158,6 +200,8 @@ class UserService
 
         $user->password = $password;
         $user->forceFill(['must_change_password' => ! $user->is($actor)])->save();
+        // رمز تازه یعنی هیچ نشست قدیمی این کاربر نباید باز بماند (برای خود مدیر، نشست همین مرورگر می‌ماند)
+        app(AdminSessions::class)->revoke($user, keepCurrent: $user->is($actor));
 
         $this->log($user, $actor, 'password_set', 'تعیین رمز موقت برای کاربر');
 
@@ -222,10 +266,10 @@ class UserService
     /** @throws AdminActionException */
     public function assertPasswordRules(string $password): void
     {
-        $validator = Validator::make(['password' => $password], ['password' => ['required', 'string', Password::min(self::MIN_PASSWORD_LENGTH), 'max:200']]);
+        $validator = Validator::make(['password' => $password], ['password' => ['required', 'string', ...StaffPasswordPolicy::rules(), 'max:200']]);
 
         if ($validator->fails()) {
-            throw new AdminActionException('رمز باید حداقل '.self::MIN_PASSWORD_LENGTH.' نویسه باشد.');
+            throw new AdminActionException(StaffPasswordPolicy::MESSAGE);
         }
     }
 

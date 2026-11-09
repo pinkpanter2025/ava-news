@@ -21,8 +21,7 @@ return [
     // امنیت ورود با کپچا، قفل حساب، رمز قوی و خروج خودکار تأمین می‌شود.
     'two_factor_required' => (bool) env('ADMIN_2FA_REQUIRED', false),
 
-    // خروج خودکار پس از این مدت بی‌فعالیتی در پنل (دقیقه)
-    'idle_timeout_minutes' => 30,
+    // خروج خودکار پنل از «تنظیمات سایت ← امنیت ورود» خوانده می‌شود (App\Services\Auth\AdminSecurity، پیش‌فرض ۶۰ دقیقه)
 
     // نقش‌هایی که اجازه ورود به پنل را دارند (member عمداً نیست)
     'staff_roles' => ['reporter', 'editor', 'chief_editor', 'super_admin'],

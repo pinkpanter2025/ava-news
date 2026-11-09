@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Pages\Pages;
 
 use App\Filament\Concerns\GuardsConcurrentEdits;
+use App\Filament\Concerns\OffersDraftRecovery;
 use App\Filament\Resources\Pages\PageResource;
 use App\Models\Page;
 use App\Services\AdminActionException;
@@ -17,6 +18,7 @@ use Illuminate\Database\Eloquent\Model;
 class EditPage extends EditRecord
 {
     use GuardsConcurrentEdits;
+    use OffersDraftRecovery;
 
     protected static string $resource = PageResource::class;
 
@@ -24,11 +26,18 @@ class EditPage extends EditRecord
     {
         parent::mount($record);
         $this->initConcurrentEditGuard();
+        $this->offerDraftRecovery();
+    }
+
+    protected function draftKey(): string
+    {
+        return 'page:'.$this->getRecord()->getKey();
     }
 
     protected function afterSave(): void
     {
         $this->refreshConcurrentEditGuard();
+        $this->clearDraft();
     }
 
     protected function getHeaderActions(): array

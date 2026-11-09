@@ -5,6 +5,7 @@ namespace App\Filament\Pages;
 use App\Console\Commands\PrunePageVisitsCommand;
 use App\Models\User;
 use App\Services\AdminActionException;
+use App\Services\Auth\AdminSecurity;
 use App\Services\Media\BrandingStorage;
 use App\Services\Media\ImageWatermarker;
 use App\Services\Media\InvalidImageException;
@@ -108,6 +109,10 @@ class SiteSettings extends Page
         $state['newsletter_digest_hour'] = $settings->get(DailyDigest::HOUR_KEY, DailyDigest::DEFAULT_HOUR);
         $state['rss_title_similarity'] = $settings->get('rss_title_similarity', RssFeedFetcher::DEFAULT_SIMILARITY);
         $state[EffectivePrice::STALE_KEY] = $settings->get(EffectivePrice::STALE_KEY, EffectivePrice::DEFAULT_STALE_MINUTES);
+        $security = app(AdminSecurity::class);
+        $state[AdminSecurity::IDLE_KEY] = $security->idleMinutes();
+        $state[AdminSecurity::ATTEMPTS_KEY] = $security->maxAttempts();
+        $state[AdminSecurity::LOCK_KEY] = $security->lockMinutes();
         $state[ImageWatermarker::ENABLED_KEY] = (bool) $settings->get(ImageWatermarker::ENABLED_KEY, false);
         $state[ImageWatermarker::POSITION_KEY] = $settings->get(ImageWatermarker::POSITION_KEY, ImageWatermarker::DEFAULT_POSITION);
         $state[ImageWatermarker::OPACITY_KEY] = $settings->get(ImageWatermarker::OPACITY_KEY, ImageWatermarker::DEFAULT_OPACITY);
@@ -152,6 +157,20 @@ class SiteSettings extends Page
                         TextInput::make(ImageWatermarker::OPACITY_KEY)->label('شفافیت (درصد)')->helperText('۱۰۰ یعنی کاملاً پررنگ.')->required()->numeric()->integer()->minValue(5)->maxValue(100),
                         TextInput::make(ImageWatermarker::SCALE_KEY)->label('اندازه‌ی لوگو (درصد عرض تصویر)')->required()->numeric()->integer()->minValue(5)->maxValue(60),
                         $this->fileField(ImageWatermarker::IMAGE_KEY, 'لوگوی واترمارک (اختیاری)', 'اگر خالی بماند «لوگوی روشن» استفاده می‌شود؛ لوگوی SVG برای واترمارک پشتیبانی نمی‌شود، پس برای SVG یک PNG شفاف اینجا بگذارید', allowSvg: false),
+                    ]),
+                    Tab::make('امنیت ورود')->schema([
+                        TextInput::make(AdminSecurity::IDLE_KEY)
+                            ->label('خروج خودکار پنل بعد از بی‌کاری (دقیقه)')
+                            ->helperText('تایپ، کلیک، حرکت موس و اسکرول فعالیت حساب می‌شود؛ کاربر فعال هرگز خارج نمی‌شود. ۲ دقیقه پیش از خروج هشدار داده می‌شود.')
+                            ->required()->numeric()->integer()->minValue(AdminSecurity::IDLE_RANGE[0])->maxValue(AdminSecurity::IDLE_RANGE[1]),
+                        TextInput::make(AdminSecurity::ATTEMPTS_KEY)
+                            ->label('تعداد تلاش ناموفق تا قفل موقت')
+                            ->helperText('برای هر حساب و هر IP جدا شمرده می‌شود.')
+                            ->required()->numeric()->integer()->minValue(AdminSecurity::ATTEMPTS_RANGE[0])->maxValue(AdminSecurity::ATTEMPTS_RANGE[1]),
+                        TextInput::make(AdminSecurity::LOCK_KEY)
+                            ->label('مدت قفل موقت (دقیقه)')
+                            ->helperText('هر قفل بعدی در ۲۴ ساعت دو برابر قبلی است (مثلاً ۱۵، ۳۰، ۶۰).')
+                            ->required()->numeric()->integer()->minValue(AdminSecurity::LOCK_RANGE[0])->maxValue(AdminSecurity::LOCK_RANGE[1]),
                     ]),
                     Tab::make('محتوا')->schema([
                         TextInput::make('slider_count')
@@ -232,6 +251,9 @@ class SiteSettings extends Page
         $this->put($settings, DailyDigest::HOUR_KEY, (int) $state['newsletter_digest_hour'], $changed);
         $this->put($settings, 'rss_title_similarity', (int) $state['rss_title_similarity'], $changed);
         $this->put($settings, EffectivePrice::STALE_KEY, (int) $state[EffectivePrice::STALE_KEY], $changed);
+        foreach ([AdminSecurity::IDLE_KEY, AdminSecurity::ATTEMPTS_KEY, AdminSecurity::LOCK_KEY] as $key) {
+            $this->put($settings, $key, (int) $state[$key], $changed);
+        }
         $this->put($settings, ImageWatermarker::ENABLED_KEY, (bool) ($state[ImageWatermarker::ENABLED_KEY] ?? false), $changed);
         $this->put($settings, ImageWatermarker::POSITION_KEY, array_key_exists((string) ($state[ImageWatermarker::POSITION_KEY] ?? ''), ImageWatermarker::POSITIONS) ? $state[ImageWatermarker::POSITION_KEY] : ImageWatermarker::DEFAULT_POSITION, $changed);
         $this->put($settings, ImageWatermarker::OPACITY_KEY, (int) $state[ImageWatermarker::OPACITY_KEY], $changed);

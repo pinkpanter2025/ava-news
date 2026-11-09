@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\News\Pages;
 
+use App\Filament\Concerns\OffersDraftRecovery;
 use App\Filament\Resources\News\NewsResource;
 use App\Models\News;
 use App\Models\User;
@@ -13,7 +14,20 @@ use Illuminate\Database\Eloquent\Model;
 
 class CreateNews extends CreateRecord
 {
+    use OffersDraftRecovery;
+
     protected static string $resource = NewsResource::class;
+
+    public function mount(): void
+    {
+        parent::mount();
+        $this->offerDraftRecovery();
+    }
+
+    protected function draftKey(): string
+    {
+        return 'news:new';
+    }
 
     /**
      * ساخت خبر از مسیر مرکزی NewsFormData تا قواعد سمت سرور (نامک، نویسنده، وضعیت پیش‌نویس، فوری) اجرا شود.
@@ -36,5 +50,6 @@ class CreateNews extends CreateRecord
 
         app(RevisionRecorder::class)->syncTags($news);
         app(SiteCache::class)->forgetNews((int) $news->getKey());
+        $this->clearDraft();
     }
 }

@@ -38,3 +38,6 @@ Schedule::command('backup:run')->dailyAt('03:00')->withoutOverlapping();
 Schedule::command('ava:send-daily-digest')->hourly()->withoutOverlapping();
 // پاک‌سازی بازدیدهای خام قدیمی ۰۳:۳۰ (فقط page_visits، نه آمار روزانه؛ مدت از تنظیمات سایت)
 Schedule::command('ava:prune-page-visits')->dailyAt('03:30')->withoutOverlapping();
+
+// پیش‌نویس‌های خودکار رهاشده‌ی قدیمی‌تر از ۳۰ روز
+Schedule::command('ava:prune-drafts')->dailyAt('03:45')->withoutOverlapping();

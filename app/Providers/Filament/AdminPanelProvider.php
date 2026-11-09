@@ -8,13 +8,18 @@ use App\Filament\Pages\Auth\MyProfile;
 use App\Filament\Resources\News\NewsResource;
 use App\Filament\Resources\PendingNews\PendingNewsResource;
 use App\Http\Controllers\Admin\CaptchaImageController;
+use App\Http\Controllers\Admin\FormDraftController;
+use App\Http\Controllers\Admin\SessionKeepAliveController;
 use App\Http\Middleware\Admin\AuthenticateAdmin;
+use App\Http\Middleware\Admin\EnforceSessionEpoch;
 use App\Http\Middleware\Admin\EnsureAdminTwoFactorIsEnabled;
 use App\Http\Middleware\Admin\ForcePasswordChange;
 use App\Http\Middleware\Admin\LogoutIdleAdmin;
 use App\Http\Middleware\Admin\NoIndexAdmin;
 use App\Http\Middleware\Admin\SetAdminLocale;
 use App\Models\User;
+use App\Services\Auth\AdminSecurity;
+use App\Services\Auth\AdminSessions;
 use App\Support\Admin\DashboardLinks;
 use App\Support\AdminPanelPath;
 use Filament\Auth\MultiFactor\App\AppAuthentication;
@@ -106,8 +111,21 @@ class AdminPanelProvider extends PanelProvider
 
         // ورود تازه به پنل، شمارنده بی‌فعالیتی را از نو شروع کند (نه از مقدار قدیمی همان session)
         Event::listen(LoginEvent::class, function (LoginEvent $event): void {
-            if ($event->guard === config('admin.guard')) {
-                LogoutIdleAdmin::markActive();
+            if ($event->guard !== config('admin.guard')) {
+                return;
+            }
+
+            LogoutIdleAdmin::markActive();
+            if ($event->user instanceof User) {
+                // نشست تازه با شماره‌ی فعلی کاربر؛ تغییر رمز یا «باطل کردن نشست‌ها» بعدی آن را خارج می‌کند
+                app(AdminSessions::class)->remember($event->user);
+                // ورود قبلی برای «آخرین ورود» در پروفایل نگه داشته می‌شود (بی‌صدا: لاگ ورود جدا ثبت می‌شود)
+                $event->user->forceFill([
+                    'previous_login_at' => $event->user->last_login_at,
+                    'previous_login_ip' => $event->user->last_login_ip,
+                    'last_login_at' => now(),
+                    'last_login_ip' => request()->ip(),
+                ])->saveQuietly();
             }
         });
     }
@@ -142,6 +160,14 @@ class AdminPanelProvider extends PanelProvider
                     ->middleware('throttle:'.self::CAPTCHA_RATE_LIMITER)
                     ->name('captcha');
             })
+            // درخواست‌های سبک اسکریپت نشست: زنده نگه داشتن کاربر فعال، توکن تازه بعد از ورود دوباره، پیش‌نویس خودکار
+            ->authenticatedRoutes(function (): void {
+                Route::post('session/keepalive', [SessionKeepAliveController::class, 'keepAlive'])->middleware('throttle:30,1')->name('session.keepalive');
+                Route::get('session/token', [SessionKeepAliveController::class, 'token'])->middleware('throttle:30,1')->name('session.token');
+                Route::post('drafts', [FormDraftController::class, 'store'])->middleware('throttle:20,1')->name('drafts.store');
+            })
+            // اسکریپت خروج خودکار هوشمند، هشدار پیش از خروج، ورود دوباره بدون از دست رفتن فرم و ذخیره‌ی خودکار پیش‌نویس
+            ->renderHook(PanelsRenderHook::BODY_END, fn (): string => self::sessionGuard())
             ->colors([
                 'primary' => Color::hex(self::PRIMARY_COLOR),
             ])
@@ -182,9 +208,36 @@ class AdminPanelProvider extends PanelProvider
             ->middleware([SetAdminLocale::class, NoIndexAdmin::class], isPersistent: true)
             ->authMiddleware([
                 AuthenticateAdmin::class,
+                EnforceSessionEpoch::class,
                 LogoutIdleAdmin::class,
                 ForcePasswordChange::class,
             ], isPersistent: true);
+    }
+
+    /** تنظیمات اسکریپت نشست پنل فقط برای کاربر واردشده (صفحه‌ی ورود آن را ندارد) */
+    private static function sessionGuard(): string
+    {
+        $user = Filament::auth()->user();
+        if (! $user instanceof User) {
+            return '';
+        }
+
+        $panel = Filament::getCurrentOrDefaultPanel();
+
+        return view('filament.admin.session-guard', [
+            'config' => [
+                'idleSeconds' => app(AdminSecurity::class)->idleMinutes() * 60,
+                'warningSeconds' => AdminSecurity::WARNING_SECONDS,
+                'keepaliveSeconds' => AdminSecurity::KEEPALIVE_SECONDS,
+                'keepaliveUrl' => route('filament.admin.session.keepalive'),
+                'tokenUrl' => route('filament.admin.session.token'),
+                'draftUrl' => route('filament.admin.drafts.store'),
+                'loginUrl' => $panel->getLoginUrl(),
+                'user' => (int) $user->getKey(),
+                'draftSeconds' => 30,
+            ],
+            'version' => (string) @filemtime(public_path('js/admin/session-guard.js')),
+        ])->render();
     }
 
     private static function isTwoFactorRequired(): bool

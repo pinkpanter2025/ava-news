@@ -45,9 +45,15 @@ use Spatie\Permission\Traits\HasRoles;
  * @property string|null $remember_token
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
+ * @property int $session_epoch با تغییر رمز یا باطل کردن نشست‌ها زیاد می‌شود؛ نشست پنل با عدد کهنه‌تر خارج می‌شود
+ * @property Carbon|null $last_login_at
+ * @property string|null $last_login_ip
+ * @property Carbon|null $previous_login_at ورود پیش از ورود فعلی (برای «آخرین ورود» در پروفایل)
+ * @property string|null $previous_login_ip
  */
 #[Fillable(['name', 'username', 'email', 'password', 'avatar', 'is_active'])]
-#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
+// IP ورودها و شماره‌ی نشست داخلی‌اند و هرگز در JSON (از جمله props سایت عمومی) نمی‌آیند
+#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'session_epoch', 'last_login_ip', 'previous_login_ip', 'last_login_at', 'previous_login_at'])]
 class User extends Authenticatable implements FilamentUser, HasAppAuthentication, HasAppAuthenticationRecovery, HasAvatar, MustVerifyEmail, PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
@@ -130,6 +136,9 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
             'is_active' => 'boolean', // کاربر غیرفعال اجازه ورود ندارد
             'is_system' => 'boolean',
             'must_change_password' => 'boolean',
+            'session_epoch' => 'integer',
+            'last_login_at' => 'datetime',
+            'previous_login_at' => 'datetime',
         ];
     }
 

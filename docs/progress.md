@@ -5,6 +5,7 @@
 - تصمیم: ۲FA پنل لازم نیست (ثبت در project-context؛ پیش‌فرض config و .env.example خاموش)
 - ۱ بازبینی OWASP: انجام شد (یافته‌ها در docs/security-review-phase7.md؛ به‌روزرسانی Symfony برای ۱۳ هشدار composer audit؛ کپچای ورود عضو، فراموشی رمز (+سقف ۵ در ۱۵ دقیقه) و خبرنامه با RequireFormCaptcha؛ تست ماتریس دسترسی ۳۲ صفحه × ۴ نقش)
 - ۲ رفع یافته‌های قبلی: انجام شد (SecurityHeaders با CSP nonce سایت و CSP پنل، HSTS production؛ تبلیغ کدی به /ad-frame؛ کوکی Secure در production؛ TrustProxies از TRUSTED_PROXIES؛ ai-service: ClientIp + ALLOWED_IPS؛ قفل همزمانی ویرایش خبر و صفحه GuardsConcurrentEdits)
+- ۳ سخت‌سازی ورود: انجام شد (LoginLockout: ۵ تلاش ← ۱۵ دقیقه برای حساب و IP، پیش‌رونده؛ StaffPasswordPolicy: ۱۲ نویسه، حرف+عدد، رمزهای رایج؛ رمز ضعیف فعلی ← تغییر اجباری در ورود بعدی؛ users.session_epoch و EnforceSessionEpoch؛ آخرین ورود در پروفایل؛ اقدام‌های «باطل کردن نشست‌ها»، «برداشتن قفل ورود»، «قفل حساب»؛ خروج خودکار ۶۰ دقیقه‌ای قابل تنظیم با public/js/admin/session-guard.js (فعالیت واقعی، keepalive حداکثر هر ۵ دقیقه، هشدار ۲ دقیقه، هم‌گامی تب‌ها، ورود دوباره در پنجره و ارسال دوباره‌ی ذخیره)؛ پیش‌نویس خودکار خبر و صفحه هر ۳۰ ثانیه در مرورگر و سرور، form_drafts، پاک‌سازی ۳۰ روزه؛ تنظیمات «امنیت ورود»)
 
 ## اصلاحات بعد از فاز ۶
 

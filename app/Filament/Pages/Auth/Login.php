@@ -4,7 +4,11 @@ namespace App\Filament\Pages\Auth;
 
 use App\Listeners\LogAuthenticationActivity;
 use App\Models\User;
+use App\Services\Auth\AdminSecurity;
+use App\Services\Auth\LoginLockout;
 use App\Services\Captcha\CaptchaService;
+use App\Support\PersianFormat;
+use App\Support\Security\StaffPasswordPolicy;
 use Filament\Auth\Http\Responses\Contracts\LoginResponse;
 use Filament\Auth\Pages\Login as BaseLogin;
 use Filament\Facades\Filament;
@@ -60,16 +64,34 @@ class Login extends BaseLogin
             ]);
     }
 
-    /** همان ورود Filament، به‌علاوه ثبت لاگ کد دومرحله‌ای نادرست و باطل کردن کپچا بعد از هر تلاش */
+    /**
+     * همان ورود Filament، به‌علاوه:
+     * - قفل موقت پیش‌رونده برای هر حساب و هر IP (پیش‌فرض ۵ تلاش ← ۱۵ دقیقه)؛ در زمان قفل حتی رمز درست هم پذیرفته نمی‌شود؛
+     * - رمز فعلیِ ضعیف (پیش از سیاست تازه) پاک نمی‌شود ولی پرچم «تغییر اجباری رمز» می‌خورد؛
+     * - ثبت لاگ کد دومرحله‌ای نادرست و باطل کردن کپچا بعد از هر تلاش.
+     */
     #[Exposed]
     public function authenticate(): ?LoginResponse
     {
         $wasInSecondStep = $this->isInMultiFactorStep();
+        $login = trim((string) ($this->data['login'] ?? ''));
+        $password = (string) ($this->data['password'] ?? '');
+        $ip = (string) request()->ip();
+        $lockout = app(LoginLockout::class);
+        $secondsLeft = $lockout->secondsLeft($login, $ip);
 
         try {
-            return parent::authenticate();
+            if ($secondsLeft > 0) {
+                throw ValidationException::withMessages(['data.login' => self::lockedMessage($secondsLeft)]);
+            }
+
+            $response = parent::authenticate();
         } catch (ValidationException $exception) {
             $this->logTwoFactorFailureIfChallenged();
+            // تلاش در زمان قفل دوباره شمرده نمی‌شود (قفل را بی‌پایان تمدید نکند)
+            if ($secondsLeft === 0) {
+                $this->recordFailedAttempt($lockout, $login, $ip);
+            }
 
             throw $exception;
         } finally {
@@ -77,6 +99,40 @@ class Login extends BaseLogin
             if (! ($wasInSecondStep && $this->isInMultiFactorStep())) {
                 $this->resetCaptcha();
             }
+        }
+
+        $user = Filament::auth()->user();
+        if ($user instanceof User) {
+            $lockout->clearAccount($login);
+            // رمز قدیمیِ خارج از سیاست تازه: در همین ورود به صفحه‌ی تغییر رمز فرستاده می‌شود
+            if ($password !== '' && ! StaffPasswordPolicy::isCompliant($password) && ! $user->must_change_password) {
+                $user->forceFill(['must_change_password' => true])->saveQuietly();
+            }
+        }
+
+        return $response;
+    }
+
+    /** پیام قفل (بدون لو دادن وجود حساب؛ برای هر شناسه‌ی واردشده یکسان است) */
+    public static function lockedMessage(int $secondsLeft): string
+    {
+        $minutes = max(1, (int) ceil($secondsLeft / 60));
+
+        return 'به‌دلیل تلاش‌های ناموفق پشت‌سرهم، ورود تا '.PersianFormat::number($minutes).' دقیقه‌ی دیگر بسته است.';
+    }
+
+    private function recordFailedAttempt(LoginLockout $lockout, string $login, string $ip): void
+    {
+        if ($login === '' && $ip === '') {
+            return;
+        }
+
+        if ($lockout->recordFailure($login, $ip)) {
+            activity(LogAuthenticationActivity::LOG_NAME)
+                ->event('login_locked')
+                ->causedByAnonymous()
+                ->withProperties(['ip' => $ip, 'login' => mb_substr($login, 0, 191), 'minutes' => app(AdminSecurity::class)->lockMinutes()])
+                ->log('login_locked');
         }
     }
 

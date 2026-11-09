@@ -4,6 +4,7 @@ namespace App\Filament\Resources\News\Pages;
 
 use App\Enums\NewsStatus;
 use App\Filament\Concerns\GuardsConcurrentEdits;
+use App\Filament\Concerns\OffersDraftRecovery;
 use App\Filament\Resources\News\Actions\NewsWorkflowActions;
 use App\Filament\Resources\News\NewsResource;
 use App\Models\News;
@@ -21,6 +22,7 @@ use Illuminate\Database\Eloquent\Model;
 class EditNews extends EditRecord
 {
     use GuardsConcurrentEdits;
+    use OffersDraftRecovery;
 
     protected static string $resource = NewsResource::class;
 
@@ -28,6 +30,12 @@ class EditNews extends EditRecord
     {
         parent::mount($record);
         $this->initConcurrentEditGuard();
+        $this->offerDraftRecovery();
+    }
+
+    protected function draftKey(): string
+    {
+        return 'news:'.$this->getRecord()->getKey();
     }
 
     protected function getHeaderActions(): array
@@ -85,6 +93,7 @@ class EditNews extends EditRecord
         app(RevisionRecorder::class)->syncTags($news);
         app(SiteCache::class)->forgetNews((int) $news->getKey());
         $this->refreshConcurrentEditGuard();
+        $this->clearDraft();
     }
 
     /**
