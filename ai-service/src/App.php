@@ -39,6 +39,12 @@ final class App
         ];
     }
 
+    /** تنظیمات سرویس (نقطه‌ی ورود وب برای تشخیص IP واقعی پشت proxy لازم دارد) */
+    public function config(): Config
+    {
+        return $this->config;
+    }
+
     /** @return list<string> ارائه‌دهنده‌های مجاز (از env؛ پیش‌فرض همه) */
     public function allowedProviders(): array
     {
@@ -55,6 +61,11 @@ final class App
     {
         $method = strtoupper($method);
         $path = (string) parse_url($pathWithQuery, PHP_URL_PATH);
+
+        // فقط IPهای مجاز (اگر ALLOWED_IPS تنظیم شده): بقیه حتی به بررسی امضا نمی‌رسند
+        if (! ClientIp::isAllowed($ip, $this->config)) {
+            return [403, ['error' => 'forbidden']];
+        }
 
         if ($this->store->hit('ip:'.$ip) > $this->config->int('RATE_LIMIT_PER_MINUTE', 120)) {
             return [429, ['error' => 'rate_limited']];

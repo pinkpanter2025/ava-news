@@ -6,6 +6,8 @@ use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\HandleRedirectsAndNotFound;
 use App\Http\Middleware\LogoutInactiveUser;
 use App\Http\Middleware\RequireFormCaptcha;
+use App\Http\Middleware\SecurityHeaders;
+use App\Http\Middleware\TrustProxies;
 use App\Support\NotFoundPage;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -25,6 +27,10 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // سراسری، چون آدرس ۴۰۴ هیچ route ای ندارد و middleware گروه web برایش اجرا نمی‌شود
         $middleware->append(HandleRedirectsAndNotFound::class);
+        // هدرهای امنیتی (CSP، HSTS، ...) برای همه‌ی پاسخ‌ها، از جمله ۴۰۴ و پنل
+        $middleware->append(SecurityHeaders::class);
+        // proxyهای مورد اعتماد از config (TRUSTED_PROXIES)، نه ثابت در کد
+        $middleware->replace(Illuminate\Http\Middleware\TrustProxies::class, TrustProxies::class);
 
         $middleware->web(append: [
             // اول از همه، تا کاربر غیرفعال قبل از ساخت props اینرشیا خارج شود

@@ -117,7 +117,7 @@ export type CategoryBlock = {
     items: NewsCard[];
 };
 
-/** تبلیغ یک جایگاه: تصویری، یا کدی که فقط داخل iframe امن (srcdoc) نمایش داده می‌شود */
+/** تبلیغ یک جایگاه: تصویری، یا کدی که فقط داخل iframe امن (آدرس جدای /ad-frame) نمایش داده می‌شود */
 export type AdBanner =
     | {
           type: 'image';
@@ -130,7 +130,7 @@ export type AdBanner =
     | {
           type: 'code';
           title: string;
-          srcdoc: string;
+          src: string;
           width: number;
           height: number;
       };

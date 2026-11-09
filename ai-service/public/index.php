@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+use AvaAi\ClientIp;
 
 /**
  * نقطه‌ی ورود وب سرویس هوش مصنوعی.
@@ -24,7 +25,8 @@ $body = (string) file_get_contents('php://input', false, null, 0, 2_097_152);
     (string) ($_SERVER['REQUEST_URI'] ?? '/'),
     $headers,
     $body,
-    (string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown'),
+    // پشت proxy، IP واقعی فقط از proxyهای مورد اعتماد (TRUSTED_PROXIES) پذیرفته می‌شود
+    ClientIp::resolve((string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown'), $headers, $app->config()),
 );
 
 http_response_code($status);

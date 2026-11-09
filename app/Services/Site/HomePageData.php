@@ -262,11 +262,11 @@ class HomePageData
     /**
      * تبلیغ‌های فعال هر جایگاه (تصویری یا کدی داخل iframe امن).
      *
-     * @return array<string, array{type: string, title: string, width: int, height: int, image?: string, url?: string|null, srcdoc?: string}>
+     * @return array<string, array{type: string, title: string, width: int, height: int, image?: string, url?: string|null, src?: string}>
      */
     private function ads(): array
     {
-        /** @var array<string, array{type: string, title: string, width: int, height: int, image?: string, url?: string|null, srcdoc?: string}> */
+        /** @var array<string, array{type: string, title: string, width: int, height: int, image?: string, url?: string|null, src?: string}> */
         return $this->cache->remember(SiteCache::GROUP_ADS, 'home', 60, function (): array {
             $ads = [];
 

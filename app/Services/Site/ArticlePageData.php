@@ -299,11 +299,11 @@ class ArticlePageData
     /**
      * تبلیغ (تصویری یا کدی) ستون کناری خبر.
      *
-     * @return array{type: string, title: string, width: int, height: int, image?: string, url?: string|null, srcdoc?: string}|null
+     * @return array{type: string, title: string, width: int, height: int, image?: string, url?: string|null, src?: string}|null
      */
     private function sidebarAd(): ?array
     {
-        /** @var array{type: string, title: string, width: int, height: int, image?: string, url?: string|null, srcdoc?: string}|false $ad */
+        /** @var array{type: string, title: string, width: int, height: int, image?: string, url?: string|null, src?: string}|false $ad */
         $ad = $this->cache->remember(SiteCache::GROUP_ADS, 'article-sidebar', 60, function (): array|false {
             $slot = AdSlot::query()->live()->where('key', 'article_sidebar')->first();
 

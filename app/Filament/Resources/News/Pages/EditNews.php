@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\News\Pages;
 
 use App\Enums\NewsStatus;
+use App\Filament\Concerns\GuardsConcurrentEdits;
 use App\Filament\Resources\News\Actions\NewsWorkflowActions;
 use App\Filament\Resources\News\NewsResource;
 use App\Models\News;
@@ -19,7 +20,15 @@ use Illuminate\Database\Eloquent\Model;
 
 class EditNews extends EditRecord
 {
+    use GuardsConcurrentEdits;
+
     protected static string $resource = NewsResource::class;
+
+    public function mount(int|string $record): void
+    {
+        parent::mount($record);
+        $this->initConcurrentEditGuard();
+    }
 
     protected function getHeaderActions(): array
     {
@@ -75,6 +84,7 @@ class EditNews extends EditRecord
 
         app(RevisionRecorder::class)->syncTags($news);
         app(SiteCache::class)->forgetNews((int) $news->getKey());
+        $this->refreshConcurrentEditGuard();
     }
 
     /**

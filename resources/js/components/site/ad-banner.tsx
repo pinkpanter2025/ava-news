@@ -15,15 +15,15 @@ export function AdBanner({
         return null;
     }
 
-    // تبلیغ کدی هرگز مستقیم در صفحه تزریق نمی‌شود: iframe با sandbox و بدون مجوز هم‌مبدأ،
-    // پس کد تبلیغ به کوکی، حافظه و DOM سایت دسترسی ندارد
+    // تبلیغ کدی هرگز مستقیم در صفحه تزریق نمی‌شود: iframe با sandbox و بدون مجوز هم‌مبدأ که سند جدای
+    // /ad-frame/{key} (با CSP و sandbox خودش) را باز می‌کند؛ پس کد تبلیغ به کوکی، حافظه و DOM سایت دسترسی ندارد
     if (ad.type === 'code') {
         return (
             <aside className={`s-ad ${className}`} aria-label={t('ad.label')}>
                 <span className="s-ad__label">{t('ad.label')}</span>
                 <iframe
                     title={ad.title}
-                    srcDoc={ad.srcdoc}
+                    src={ad.src}
                     sandbox="allow-scripts allow-popups"
                     referrerPolicy="no-referrer"
                     loading="lazy"

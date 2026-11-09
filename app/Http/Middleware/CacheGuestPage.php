@@ -8,6 +8,7 @@ use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Vite;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -37,7 +38,14 @@ class CacheGuestPage
         $key = $this->key($request);
         $hit = Cache::get($key);
         if (is_array($hit) && isset($hit['content'], $hit['headers'])) {
-            return response((string) $hit['content'], 200, (array) $hit['headers'] + ['X-Page-Cache' => 'HIT']);
+            $content = (string) $hit['content'];
+            // CSP این درخواست nonce تازه دارد؛ nonce ذخیره‌شده در HTML کش‌شده با آن عوض می‌شود وگرنه اسکریپت‌ها بسته می‌شوند
+            $stored = (string) ($hit['nonce'] ?? '');
+            if ($stored !== '') {
+                $content = str_replace('nonce="'.$stored.'"', 'nonce="'.Vite::cspNonce().'"', $content);
+            }
+
+            return response($content, 200, (array) $hit['headers'] + ['X-Page-Cache' => 'HIT']);
         }
 
         $response = $next($request);
@@ -45,6 +53,7 @@ class CacheGuestPage
         if ($this->storable($request, $response)) {
             Cache::put($key, [
                 'content' => (string) $response->getContent(),
+                'nonce' => (string) Vite::cspNonce(),
                 'headers' => array_filter([
                     'Content-Type' => $response->headers->get('Content-Type'),
                     'Vary' => $response->headers->get('Vary'),

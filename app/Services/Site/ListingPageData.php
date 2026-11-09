@@ -390,11 +390,11 @@ class ListingPageData
     /**
      * تبلیغ (تصویری یا کدی) یک جایگاه.
      *
-     * @return array{type: string, title: string, width: int, height: int, image?: string, url?: string|null, srcdoc?: string}|null
+     * @return array{type: string, title: string, width: int, height: int, image?: string, url?: string|null, src?: string}|null
      */
     private function ad(string $key): ?array
     {
-        /** @var array{type: string, title: string, width: int, height: int, image?: string, url?: string|null, srcdoc?: string}|false $ad */
+        /** @var array{type: string, title: string, width: int, height: int, image?: string, url?: string|null, src?: string}|false $ad */
         $ad = $this->cache->remember(SiteCache::GROUP_ADS, 'slot:'.$key, 60, function () use ($key): array|false {
             $slot = AdSlot::query()->live()->where('key', $key)->first();
 

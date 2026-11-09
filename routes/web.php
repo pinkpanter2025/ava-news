@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\RegisterCaptchaController;
 use App\Http\Controllers\Newsletter\UnsubscribeController;
+use App\Http\Controllers\Site\AdFrameController;
 use App\Http\Controllers\Site\CaptchaImageController;
 use App\Http\Controllers\Site\CommentController;
 use App\Http\Controllers\Site\ContactController;
@@ -61,6 +62,9 @@ Route::get('sitemap-categories.xml', [SitemapController::class, 'categories'])->
 Route::get('sitemap-tags.xml', [SitemapController::class, 'tags'])->name('sitemap.tags');
 Route::get('sitemap-pages.xml', [SitemapController::class, 'pages'])->name('sitemap.pages');
 Route::get('sitemap-google-news.xml', [SitemapController::class, 'googleNews'])->name('sitemap.google-news');
+
+// سند جدای تبلیغ کدی برای iframe (CSP و sandbox خودش را دارد)
+Route::get('ad-frame/{key}', AdFrameController::class)->where('key', '[a-z0-9_]+')->middleware('throttle:120,1')->name('ad.frame');
 
 // تصویر کپچای فرم‌های عمومی (نظر، تماس)
 Route::get('captcha/{scope}', CaptchaImageController::class)->whereIn('scope', CaptchaService::PUBLIC_FORM_SCOPES)->middleware('throttle:register-captcha')->name('captcha.public');

@@ -5,7 +5,8 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
 
         {{-- حالت پیش‌فرض روشن است؛ فقط اگر کاربر قبلاً «سیستم» را انتخاب کرده باشد، ترجیح سیستم‌عامل اعمال می‌شود --}}
-        <script>
+        {{-- nonce: CSP سایت فقط اسکریپت داخل صفحه‌ی دارای همین nonce را اجرا می‌کند (SecurityHeaders) --}}
+        <script nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">
             (function() {
                 const appearance = '{{ $appearance ?? "light" }}';
 

@@ -3,6 +3,7 @@
 namespace Tests\Feature\AiService;
 
 use AvaAi\App;
+use AvaAi\ClientIp;
 use AvaAi\Config;
 use AvaAi\Processor;
 use AvaAi\Providers\FakeProvider;
@@ -143,6 +144,30 @@ class AiServiceTest extends TestCase
         $this->assertSame(200, $this->call($app, 'GET', '/v1/ping', null, self::SECRET, null, '9.9.9.9')[0]);
         $this->assertSame(429, $this->call($app, 'GET', '/v1/ping', null, self::SECRET, null, '9.9.9.9')[0]);
         $this->assertSame(200, $this->call($app, 'GET', '/v1/ping', null, self::SECRET, null, '8.8.8.8')[0]);
+    }
+
+    public function test_allowed_ips_block_everyone_else_before_signature_check(): void
+    {
+        $app = $this->app(['ALLOWED_IPS' => '10.0.0.5, 10.0.0.6']);
+
+        $this->assertSame(200, $this->call($app, 'GET', '/v1/ping', null, self::SECRET, null, '10.0.0.5')[0]);
+        // امضای درست هم از IP غیرمجاز پذیرفته نمی‌شود
+        $this->assertSame(403, $this->call($app, 'GET', '/v1/ping', null, self::SECRET, null, '9.9.9.9')[0]);
+    }
+
+    public function test_real_ip_behind_a_trusted_proxy_and_spoofed_headers_are_ignored(): void
+    {
+        $config = new Config(['TRUSTED_PROXIES' => '10.0.0.1', 'CLIENT_IP_HEADER' => 'X-Real-Client']);
+
+        // از proxy مورد اعتماد: راست‌ترین IP غیر proxy در زنجیره
+        $this->assertSame('5.5.5.5', ClientIp::resolve('10.0.0.1', ['x-real-client' => '1.2.3.4, 5.5.5.5'], $config));
+        $this->assertSame('5.5.5.5', ClientIp::resolve('10.0.0.1', ['x-real-client' => '5.5.5.5, 10.0.0.1'], $config));
+        // مستقیم (نه از proxy): هدر جعلی نادیده گرفته می‌شود
+        $this->assertSame('7.7.7.7', ClientIp::resolve('7.7.7.7', ['x-real-client' => '10.0.0.5'], $config));
+        // بدون TRUSTED_PROXIES هیچ هدری پذیرفته نمی‌شود
+        $this->assertSame('10.0.0.1', ClientIp::resolve('10.0.0.1', ['x-forwarded-for' => '5.5.5.5'], new Config([])));
+        // مقدار نامعتبر در هدر به IP واقعی proxy برمی‌گردد
+        $this->assertSame('10.0.0.1', ClientIp::resolve('10.0.0.1', ['x-real-client' => 'not-an-ip'], $config));
     }
 
     public function test_processor_parses_fenced_json_and_rejects_bad_output(): void

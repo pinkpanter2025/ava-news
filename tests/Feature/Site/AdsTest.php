@@ -45,18 +45,36 @@ class AdsTest extends TestCase
         return $slot;
     }
 
-    public function test_code_ad_is_delivered_only_as_sandboxed_iframe_srcdoc(): void
+    public function test_code_ad_is_delivered_only_as_a_separate_sandboxed_frame_document(): void
     {
         $this->slot('home_sidebar', ['type' => AdSlotType::Code, 'code' => self::CODE]);
 
         $this->get('/')->assertOk()->assertInertia(fn (Assert $page) => $page
             ->where('ads.home_sidebar.type', 'code')
             ->where('ads.home_sidebar.width', 300)
-            ->where('ads.home_sidebar.srcdoc', fn (string $doc): bool => str_contains($doc, self::CODE) && str_starts_with($doc, '<!doctype html>'))
-            ->missing('ads.home_sidebar.image'));
+            ->where('ads.home_sidebar.src', fn (string $src): bool => str_starts_with($src, '/ad-frame/home_sidebar?v='))
+            ->missing('ads.home_sidebar.image')
+            ->missing('ads.home_sidebar.srcdoc'));
 
-        // در HTML نهایی کد خام تزریق نشده است؛ فقط داخل داده‌ی صفحه (JSON امن‌شده) آمده
-        $this->get('/')->assertDontSee(self::CODE, false)->assertDontSee('window.adMarker=12345</script>', false);
+        // کد تبلیغ اصلاً در صفحه‌ی سایت نیست
+        $this->get('/')->assertDontSee('adMarker', false);
+
+        // سند جدا: کد خام، با sandbox و CSP خودش در هدر (حتی اگر مستقیم باز شود)
+        $frame = $this->get('/ad-frame/home_sidebar')->assertOk();
+        $this->assertStringContainsString(self::CODE, (string) $frame->getContent());
+        $this->assertStringStartsWith('sandbox allow-scripts allow-popups;', (string) $frame->headers->get('Content-Security-Policy'));
+        $this->assertStringNotContainsString('allow-same-origin', (string) $frame->headers->get('Content-Security-Policy'));
+    }
+
+    public function test_ad_frame_is_404_for_image_slots_unknown_keys_and_when_ads_are_off(): void
+    {
+        $this->slot('home_sidebar', ['type' => AdSlotType::Code, 'code' => self::CODE]);
+        $this->get('/ad-frame/no_such_slot')->assertNotFound();
+
+        $feature = Feature::query()->where('key', 'ads')->firstOrFail();
+        $feature->is_enabled = false;
+        $feature->save();
+        $this->get('/ad-frame/home_sidebar')->assertNotFound();
     }
 
     /** SSR در تست اجرا نمی‌شود؛ پس سنگ‌محک ثابت: کامپوننت تبلیغ فقط iframe با sandbox امن می‌سازد */
@@ -65,7 +83,8 @@ class AdsTest extends TestCase
         $source = (string) file_get_contents(resource_path('js/components/site/ad-banner.tsx'));
 
         $this->assertStringContainsString('sandbox="allow-scripts allow-popups"', $source);
-        $this->assertStringContainsString('srcDoc={ad.srcdoc}', $source);
+        $this->assertStringContainsString('src={ad.src}', $source);
+        $this->assertStringNotContainsString('srcDoc', $source);
         $this->assertStringNotContainsString('allow-same-origin', $source);
         $this->assertStringNotContainsString('dangerouslySetInnerHTML', $source);
         $this->assertSame('allow-scripts allow-popups', AdPayload::IFRAME_SANDBOX);

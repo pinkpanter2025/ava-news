@@ -183,3 +183,36 @@ location ~* ^/(favicon\.ico|favicon\.svg|apple-touch-icon\.png)$ {
 
 - بلوک `/storage/` همان بخش اول است (۳۰ روز)؛ تصاویر نام تصادفی دارند و تغییر نمی‌کنند، پس می‌توان `immutable` هم گذاشت.
 - `robots.txt` و `sitemap*.xml` و `rss*.xml` را به PHP بدهید (بلوک `location /` همین کار را می‌کند).
+
+## امنیت (فاز ۷)
+
+### .env سرور اصلی
+
+```
+APP_ENV=production
+APP_DEBUG=false
+LOG_LEVEL=warning
+# اگر Nginx/بالانسر جدا جلوی PHP است، IP آن (با کاما). خالی = به هیچ proxy اعتماد نمی‌شود
+TRUSTED_PROXIES=
+# کوکی نشست در production خودکار Secure است؛ فقط اگر سایت هنوز https ندارد صریحاً false بگذارید (توصیه نمی‌شود)
+# SESSION_SECURE_COOKIE=true
+# HSTS در production و https خودکار روشن است. قبل از روشن ماندن مطمئن شوید همه‌ی زیردامنه‌ها https دارند
+# SECURITY_HSTS=true
+ADMIN_2FA_REQUIRED=false
+```
+
+- هدرهای امنیتی (CSP، HSTS، nosniff، Referrer-Policy، Permissions-Policy، X-Frame-Options) را خود برنامه می‌فرستد؛ در Nginx دوباره اضافه نکنید (تکرار CSP یعنی سخت‌ترین ترکیب و خراب شدن صفحه).
+- تبلیغ کدی از آدرس `/ad-frame/{کلید}` با CSP و sandbox خودش بارگذاری می‌شود؛ برای این مسیر هم هدر جدا نگذارید.
+
+### ai-service
+
+در `ai-service/.env` سرور خارجی:
+
+```
+# فقط IP سرور سایت اصلی
+ALLOWED_IPS=
+# اگر پشت Nginx است: IP آن و هدر IP واقعی
+TRUSTED_PROXIES=
+CLIENT_IP_HEADER=X-Forwarded-For
+```
+

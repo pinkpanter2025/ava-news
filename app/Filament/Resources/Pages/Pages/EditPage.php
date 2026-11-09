@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Pages\Pages;
 
+use App\Filament\Concerns\GuardsConcurrentEdits;
 use App\Filament\Resources\Pages\PageResource;
 use App\Models\Page;
 use App\Services\AdminActionException;
@@ -15,7 +16,20 @@ use Illuminate\Database\Eloquent\Model;
 /** ویرایش صفحه ثابت */
 class EditPage extends EditRecord
 {
+    use GuardsConcurrentEdits;
+
     protected static string $resource = PageResource::class;
+
+    public function mount(int|string $record): void
+    {
+        parent::mount($record);
+        $this->initConcurrentEditGuard();
+    }
+
+    protected function afterSave(): void
+    {
+        $this->refreshConcurrentEditGuard();
+    }
 
     protected function getHeaderActions(): array
     {
