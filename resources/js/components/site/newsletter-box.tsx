@@ -1,22 +1,30 @@
 import { useForm, usePage } from '@inertiajs/react';
+import { useState } from 'react';
 import type { FormEvent } from 'react';
+import { CaptchaField } from '@/components/site/captcha-field';
 import { useTranslation } from '@/hooks/use-translation';
 import { localePrefix, pickText } from '@/lib/site';
 
 /** جعبه‌ی عضویت خبرنامه (ثبت واقعی ایمیل در زیرقدم ۵ به آدرس /newsletter/subscribe وصل می‌شود) */
 export function NewsletterBox() {
     const { t, locale } = useTranslation();
-    const { settings } = usePage().props;
+    const { settings, captchaEnabled } = usePage().props;
+    const [captchaVersion, setCaptchaVersion] = useState(0);
     const name =
         pickText(settings.site_name, locale) ||
         (locale === 'en' ? 'Ava News' : 'آوا نیوز');
-    const form = useForm({ email: '', website: '' });
+    const form = useForm({ email: '', website: '', captcha: '' });
 
     const submit = (event: FormEvent) => {
         event.preventDefault();
         form.post(`${localePrefix(locale)}/newsletter/subscribe`, {
             preserveScroll: true,
             onSuccess: () => form.reset(),
+            // کد امنیتی یک‌بارمصرف است
+            onFinish: () => {
+                form.setData('captcha', '');
+                setCaptchaVersion((current) => current + 1);
+            },
         });
     };
 
@@ -61,6 +69,16 @@ export function NewsletterBox() {
                     aria-invalid={form.errors.email ? true : undefined}
                     aria-describedby="newsletter-status"
                 />
+                {captchaEnabled ? (
+                    <CaptchaField
+                        id="newsletter-captcha"
+                        scope="newsletter"
+                        value={form.data.captcha}
+                        onChange={(value) => form.setData('captcha', value)}
+                        version={captchaVersion}
+                        error={form.errors.captcha}
+                    />
+                ) : null}
                 <button
                     type="submit"
                     className="s-btn s-btn--primary"

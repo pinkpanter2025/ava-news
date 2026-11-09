@@ -26,8 +26,15 @@ class CaptchaService
 
     public const SCOPE_CONTACT = 'contact';
 
+    /** ورود عضو، فراموشی رمز و عضویت خبرنامه در سایت عمومی (بازبینی امنیتی فاز ۷: همه‌ی فرم‌ها کپچا دارند) */
+    public const SCOPE_LOGIN = 'login';
+
+    public const SCOPE_FORGOT = 'forgot';
+
+    public const SCOPE_NEWSLETTER = 'newsletter';
+
     /** حوزه‌هایی که تصویرشان از آدرس عمومی /captcha/{scope} قابل دریافت است */
-    public const PUBLIC_FORM_SCOPES = [self::SCOPE_COMMENT, self::SCOPE_CONTACT];
+    public const PUBLIC_FORM_SCOPES = [self::SCOPE_COMMENT, self::SCOPE_CONTACT, self::SCOPE_LOGIN, self::SCOPE_FORGOT, self::SCOPE_NEWSLETTER];
 
     public function __construct(private readonly Session $session) {}
 

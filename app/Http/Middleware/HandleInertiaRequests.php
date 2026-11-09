@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\Captcha\CaptchaService;
 use App\Services\FeatureService;
 use App\Services\Seo\PageMeta;
 use App\Services\SettingService;
@@ -49,6 +50,8 @@ class HandleInertiaRequests extends Middleware
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             // ویژگی‌ها و تنظیمات عمومی از کش خوانده می‌شوند؛ پس کوئری اضافه نمی‌زنند
             'features' => app(FeatureService::class)->all(),
+            // فرم‌های عمومی (ورود، فراموشی رمز، خبرنامه) با همین پرچم فیلد کپچا را نشان می‌دهند
+            'captchaEnabled' => app(CaptchaService::class)->isEnabled(),
             'settings' => PublicSettings::from(app(SettingService::class)),
             // قالب مشترک سایت (نوارها، منوها، تاریخ)؛ تنبل و کش‌شده تا فقط صفحه‌های Inertia هزینه‌اش را بدهند
             'site' => fn (): array => app(SiteShell::class)->forLocale(app()->getLocale() === 'en' ? 'en' : 'fa'),

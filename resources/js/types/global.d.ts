@@ -19,6 +19,8 @@ declare module '@inertiajs/core' {
             auth: Auth;
             sidebarOpen: boolean;
             features: Features;
+            /** کپچای داخلی روشن است؟ (فرم‌های عمومی فیلدش را نشان می‌دهند) */
+            captchaEnabled: boolean;
             settings: PublicSettings;
             site: SiteShell;
             /** آدرس نسخه‌ی فارسی و انگلیسی همین صفحه برای hreflang؛ en خالی یعنی نسخه‌ی انگلیسی ندارد */

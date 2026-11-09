@@ -1,4 +1,5 @@
 import { Form, Head, Link, usePage } from '@inertiajs/react';
+import { useState } from 'react';
 import {
     AuthCard,
     Field,
@@ -6,6 +7,7 @@ import {
     StatusMessage,
     TextInput,
 } from '@/components/site/auth-ui';
+import { CaptchaField } from '@/components/site/captcha-field';
 import { register } from '@/routes';
 import { store } from '@/routes/login';
 import { request } from '@/routes/password';
@@ -17,7 +19,8 @@ type Props = {
 
 /** ورود عضو سایت (ایمیل و رمز) */
 export default function Login({ status, canResetPassword }: Props) {
-    const { features } = usePage().props;
+    const { features, captchaEnabled } = usePage().props;
+    const [captchaVersion, setCaptchaVersion] = useState(0);
     return (
         <AuthCard
             title="ورود به حساب"
@@ -29,6 +32,7 @@ export default function Login({ status, canResetPassword }: Props) {
             <Form
                 {...store.form()}
                 resetOnSuccess={['password']}
+                onFinish={() => setCaptchaVersion((current) => current + 1)}
                 className="s-form s-form--plain"
             >
                 {({ processing, errors }) => (
@@ -58,6 +62,16 @@ export default function Login({ status, canResetPassword }: Props) {
                                 error={errors.password}
                             />
                         </Field>
+
+                        {captchaEnabled ? (
+                            <CaptchaField
+                                id="captcha"
+                                scope="login"
+                                name="captcha"
+                                version={captchaVersion}
+                                error={errors.captcha}
+                            />
+                        ) : null}
 
                         <label className="s-check">
                             <input type="checkbox" name="remember" />

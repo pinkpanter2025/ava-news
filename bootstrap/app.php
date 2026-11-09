@@ -5,6 +5,7 @@ use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\HandleRedirectsAndNotFound;
 use App\Http\Middleware\LogoutInactiveUser;
+use App\Http\Middleware\RequireFormCaptcha;
 use App\Support\NotFoundPage;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -30,6 +31,8 @@ return Application::configure(basePath: dirname(__DIR__))
             LogoutInactiveUser::class,
             EnforceMemberFeatures::class,
             HandleAppearance::class,
+            // کپچای فرم‌های Fortify و خبرنامه (بعد از شروع نشست، پیش از کنترلر)
+            RequireFormCaptcha::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
         ]);
