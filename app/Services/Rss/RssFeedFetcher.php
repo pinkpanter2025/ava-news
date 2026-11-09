@@ -41,6 +41,7 @@ class RssFeedFetcher
             $items = $this->parser->parse($response['body'], (int) config('automation.rss.max_items', 50));
         } catch (UnsafeUrlException|RuntimeException $exception) {
             $feed->last_error = $exception->getMessage();
+            $feed->last_error_at = now();
             $feed->consecutive_failures++;
             $feed->save();
             Log::error('RSS feed fetch failed', ['feed_id' => $feed->id, 'host' => parse_url($feed->url, PHP_URL_HOST), 'error' => $exception->getMessage()]);
@@ -80,7 +81,10 @@ class RssFeedFetcher
             $new++;
         }
 
+        // دریافت موفق خطای قدیمی را پاک می‌کند؛ وگرنه خطای گذرای ساعت‌ها قبل کنار خبرهای تازه می‌ماند
         $feed->last_error = null;
+        $feed->last_error_at = null;
+        $feed->last_success_at = now();
         $feed->consecutive_failures = 0;
         $feed->save();
 

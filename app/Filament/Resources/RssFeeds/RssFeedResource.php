@@ -101,11 +101,17 @@ class RssFeedResource extends Resource
                     ->badge()
                     ->state(fn (RssFeed $record): string => $record->is_active ? 'فعال' : 'غیرفعال')
                     ->color(fn (string $state): string => $state === 'فعال' ? 'success' : 'gray'),
-                TextColumn::make('last_fetched_at')
-                    ->label('آخرین خواندن')
-                    ->state(fn (RssFeed $record): string => $record->last_fetched_at === null ? 'هنوز خوانده نشده' : PersianFormat::ago($record->last_fetched_at)),
+                TextColumn::make('last_success_at')
+                    ->label('آخرین دریافت موفق')
+                    ->state(fn (RssFeed $record): string => $record->last_success_at === null ? 'هنوز موفق نبوده' : PersianFormat::ago($record->last_success_at))
+                    ->description(fn (RssFeed $record): ?string => $record->last_success_at === null ? null : PersianFormat::dateTime($record->last_success_at)),
                 // متن خطا از سرور بیرونی است؛ TextColumn آن را escape می‌کند
-                TextColumn::make('last_error')->label('آخرین خطا')->limit(60)->placeholder('—')->color('danger'),
+                TextColumn::make('last_error')
+                    ->label('آخرین خطا')
+                    ->limit(60)
+                    ->placeholder('—')
+                    ->color('danger')
+                    ->description(fn (RssFeed $record): ?string => $record->last_error_at === null ? null : PersianFormat::dateTime($record->last_error_at).' ('.PersianFormat::number((int) $record->consecutive_failures).' بار پشت‌سرهم)'),
             ])
             ->recordActions([
                 self::testAction(),

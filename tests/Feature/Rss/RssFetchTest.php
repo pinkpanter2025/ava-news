@@ -143,6 +143,30 @@ class RssFetchTest extends TestCase
         Log::shouldHaveReceived('error')->once();
     }
 
+    public function test_error_time_is_recorded_and_a_later_success_clears_the_old_error(): void
+    {
+        $feed = $this->feed();
+        Http::fake([self::URL => Http::response('<html>not a feed</html>')]);
+        $this->fetch($feed);
+
+        $failed = $feed->fresh();
+        $this->assertNotNull($failed->last_error);
+        $this->assertNotNull($failed->last_error_at);
+        $this->assertNull($failed->last_success_at);
+
+        app()->forgetInstance(Factory::class);
+        Http::clearResolvedInstances();
+        Http::fake([self::URL => Http::response($this->fixture())]);
+        $this->fetch($feed);
+
+        // خطای قدیمی با دریافت موفق پاک می‌شود و زمان موفقیت ثبت می‌شود
+        $ok = $feed->fresh();
+        $this->assertNull($ok->last_error);
+        $this->assertNull($ok->last_error_at);
+        $this->assertNotNull($ok->last_success_at);
+        $this->assertSame(0, $ok->consecutive_failures);
+    }
+
     public function test_doctype_feeds_and_unsafe_urls_are_rejected(): void
     {
         Http::fake([self::URL => Http::response('<?xml version="1.0"?><!DOCTYPE x [<!ENTITY a "b">]><rss version="2.0"><channel></channel></rss>')]);

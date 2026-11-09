@@ -18,9 +18,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $fetch_interval_minutes
  * @property bool $is_active
  * @property CarbonInterface|null $last_fetched_at
+ * @property CarbonInterface|null $last_success_at آخرین دریافت موفق
  * @property string|null $last_error
+ * @property CarbonInterface|null $last_error_at زمان آخرین خطا (با دریافت موفق بعدی پاک می‌شود)
  */
-#[Fillable(['title', 'url', 'default_category_id', 'fetch_interval_minutes', 'is_active', 'last_fetched_at', 'last_error', 'consecutive_failures'])]
+#[Fillable(['title', 'url', 'default_category_id', 'fetch_interval_minutes', 'is_active', 'last_fetched_at', 'last_success_at', 'last_error', 'last_error_at', 'consecutive_failures'])]
 class RssFeed extends Model
 {
     /** تبدیل نوع ستون‌ها */
@@ -30,6 +32,8 @@ class RssFeed extends Model
             'fetch_interval_minutes' => 'integer',
             'is_active' => 'boolean',
             'last_fetched_at' => 'datetime',
+            'last_success_at' => 'datetime',
+            'last_error_at' => 'datetime',
         ];
     }
 

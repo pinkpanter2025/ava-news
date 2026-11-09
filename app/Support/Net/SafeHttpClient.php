@@ -4,6 +4,7 @@ namespace App\Support\Net;
 
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 use Throwable;
 
@@ -22,6 +23,19 @@ final class SafeHttpClient
     public const MAX_BYTES = 2_097_152;
 
     public const MAX_REDIRECTS = 3;
+
+    /** دسته‌بندی ساده‌ی خطا برای مدیر (نه متن خام کتابخانه که ممکن است آدرس داخلی را لو بدهد) */
+    private static function describe(Throwable $exception): string
+    {
+        $text = strtolower($exception->getMessage());
+
+        return match (true) {
+            str_contains($text, 'ssl') || str_contains($text, 'certificate') => 'خطای گواهی امنیتی (SSL) سایت مقصد.',
+            str_contains($text, 'resolve') || str_contains($text, 'dns') => 'نام سایت مقصد پیدا نشد (خطای DNS).',
+            str_contains($text, 'timed out') || str_contains($text, 'timeout') => 'زمان پاسخ سایت مقصد تمام شد.',
+            default => 'درخواست انجام نشد (خطای شبکه یا پاسخ نامعتبر).',
+        };
+    }
 
     /**
      * @return array{status: int, body: string, url: string}
@@ -59,8 +73,10 @@ final class SafeHttpClient
             } catch (RuntimeException $exception) {
                 // پیام فارسی خودمان (مثلاً سقف حجم) بی‌تغییر بالا می‌رود
                 throw $exception;
-            } catch (Throwable) {
-                throw new RuntimeException('درخواست انجام نشد.');
+            } catch (Throwable $exception) {
+                // علت واقعی فقط در لاگ؛ در پنل دسته‌ی خطا (برای مدیر قابل‌فهم) نمایش داده می‌شود
+                Log::warning('HTTP request failed', ['host' => $target['host'], 'class' => $exception::class, 'error' => mb_substr($exception->getMessage(), 0, 200)]);
+                throw new RuntimeException(self::describe($exception));
             }
 
             $status = $response->status();
