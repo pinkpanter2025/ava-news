@@ -11,6 +11,7 @@ use App\Models\PriceHistory;
 use App\Models\PriceItem;
 use App\Services\Cache\SiteCache;
 use App\Services\FeatureService;
+use App\Services\Prices\EffectivePrice;
 use App\Support\PersianFormat;
 use Illuminate\Support\Carbon;
 
@@ -127,18 +128,12 @@ class SiteShell
                 return [];
             }
 
-            // یک کوئری برای آخرین رکورد همه‌ی اقلام (بدون N+1)
-            $latest = PriceHistory::query()
-                ->whereIn('id', PriceHistory::query()
-                    ->selectRaw('max(id)')
-                    ->whereIn('price_item_id', $items->modelKeys())
-                    ->groupBy('price_item_id'))
-                ->get()
-                ->keyBy('price_item_id');
+            // قیمت نمایشی هر قلم (اولویت خودکار، با برگشت به دستی وقتی خودکار کهنه یا خطادار است) با چند کوئری ثابت
+            $latest = app(EffectivePrice::class)->resolve(array_map('intval', $items->modelKeys()));
 
             $rows = [];
             foreach ($items as $item) {
-                $history = $latest->get($item->id);
+                $history = $latest[$item->id]['history'] ?? null;
                 if ($history === null) {
                     continue;
                 }

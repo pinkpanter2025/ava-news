@@ -2,7 +2,6 @@
 
 namespace App\Services\Prices;
 
-use App\Enums\PriceRecordSource;
 use App\Models\PriceHistory;
 use App\Models\PriceSource;
 use App\Support\Net\SafeHttpClient;
@@ -43,15 +42,6 @@ class PriceSourceUpdater
             }
 
             $latest = PriceHistory::query()->where('price_item_id', $item->id)->orderByDesc('recorded_at')->orderByDesc('id')->first();
-            $holdMinutes = (int) config('automation.prices.manual_priority_minutes', 360);
-
-            if ($latest !== null && $latest->source === PriceRecordSource::Manual && $latest->recorded_at->gt(now()->subMinutes($holdMinutes))) {
-                // ورود دستی اولویت دارد: نه خطاست نه ثبت
-                $source->save();
-
-                return self::SKIPPED;
-            }
-
             $value = $this->fetchValue($source);
             $previous = $latest === null ? null : (float) $latest->price;
 

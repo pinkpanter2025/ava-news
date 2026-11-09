@@ -41,7 +41,7 @@ class PriceSourceFetchTest extends TestCase
         $this->setUpAdminPanel();
         $this->seed(DatabaseSeeder::class);
         UrlGuard::resolveUsing(fn (string $host): array => ['93.184.216.34']);
-        config(['automation.prices.retry_ms' => 0, 'automation.prices.attempts' => 3, 'automation.prices.manual_priority_minutes' => 360]);
+        config(['automation.prices.retry_ms' => 0, 'automation.prices.attempts' => 3]);
         $this->item = PriceItem::query()->firstOrFail();
     }
 
@@ -165,21 +165,14 @@ class PriceSourceFetchTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_recent_manual_price_has_priority_but_old_one_does_not(): void
+    public function test_auto_fetch_is_no_longer_blocked_by_a_recent_manual_price(): void
     {
         Http::fake([self::URL => Http::response($this->fixture('source.json'))]);
         PriceHistory::query()->where('price_item_id', $this->item->id)->delete();
-        $manual = PriceHistory::create(['price_item_id' => $this->item->id, 'price' => '68000', 'source' => PriceRecordSource::Manual, 'recorded_at' => now()->subMinutes(30)]);
-        $source = $this->source();
+        PriceHistory::create(['price_item_id' => $this->item->id, 'price' => '68000', 'source' => PriceRecordSource::Manual, 'recorded_at' => now()->subMinutes(30)]);
 
-        $this->assertSame('skipped', $this->updater()->update($source));
-        $this->assertSame(1, $this->history());
-        $this->assertNull($source->fresh()->last_error);
-        Http::assertNothingSent();
-
-        $manual->recorded_at = now()->subMinutes(361);
-        $manual->save();
-        $this->assertSame('recorded', $this->updater()->update($source->fresh()));
+        // اولویت با خودکار است؛ ثبت دستی اخیر مانع دریافت نمی‌شود
+        $this->assertSame('recorded', $this->updater()->update($this->source()));
     }
 
     public function test_command_queues_only_due_active_sources_and_respects_the_feature(): void

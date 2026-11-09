@@ -8,6 +8,7 @@ use App\Models\PriceHistory;
 use App\Models\PriceItem;
 use App\Models\User;
 use App\Services\AdminActionException;
+use App\Services\Prices\EffectivePrice;
 use App\Services\Prices\PriceService;
 use App\Support\PersianFormat;
 use BackedEnum;
@@ -28,7 +29,6 @@ use Filament\Tables\Table;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Carbon;
 use UnitEnum;
 
 /**
@@ -93,18 +93,35 @@ class PriceItemResource extends Resource
                     ->description(fn (PriceItem $record): string => $record->key),
                 TextColumn::make('unit')->label('واحد'),
                 TextColumn::make('latest_price')
-                    ->label('آخرین قیمت')
-                    ->state(fn (PriceItem $record): string => $record->getAttribute('latest_price') === null
+                    ->label('قیمت نمایشی')
+                    ->state(fn (PriceItem $record): string => self::effective($record) === null
                         ? 'ثبت نشده'
-                        : PersianFormat::number((float) $record->getAttribute('latest_price'), 2))
-                    ->description(fn (PriceItem $record): ?string => $record->getAttribute('latest_change') === null
-                        ? null
-                        : 'تغییر: '.self::formatChange((float) $record->getAttribute('latest_change'))),
+                        : PersianFormat::number((float) self::effective($record)['history']->price, 2))
+                    ->description(function (PriceItem $record): ?string {
+                        $change = self::effective($record)['history']->change_percent ?? null;
+
+                        return $change === null ? null : 'تغییر: '.self::formatChange((float) $change);
+                    }),
+                TextColumn::make('price_mode')
+                    ->label('منبع قیمت')
+                    ->badge()
+                    ->state(fn (PriceItem $record): string => match (self::effective($record)['mode'] ?? null) {
+                        'auto' => 'خودکار',
+                        'manual' => 'دستی',
+                        default => '—',
+                    })
+                    ->color(fn (string $state): string => match ($state) {
+                        'خودکار' => 'success',
+                        'دستی' => 'warning',
+                        default => 'gray',
+                    })
+                    ->description(fn (PriceItem $record): ?string => (self::effective($record)['fallback'] ?? false) ? 'خودکار کهنه یا خطادار است' : null),
                 TextColumn::make('latest_at')
-                    ->label('زمان ثبت')
-                    ->state(fn (PriceItem $record): string => $record->getAttribute('latest_at') === null
+                    ->label('زمان به‌روزرسانی')
+                    ->state(fn (PriceItem $record): string => self::effective($record) === null
                         ? '—'
-                        : PersianFormat::ago(Carbon::parse((string) $record->getAttribute('latest_at')))),
+                        : PersianFormat::ago(self::effective($record)['history']->recorded_at))
+                    ->description(fn (PriceItem $record): ?string => self::effective($record) === null ? null : PersianFormat::dateTime(self::effective($record)['history']->recorded_at)),
                 TextColumn::make('show_in_ticker')
                     ->label('نوار')
                     ->badge()
@@ -159,6 +176,16 @@ class PriceItemResource extends Resource
     public static function getRecordTitle(?Model $record): string
     {
         return $record instanceof PriceItem ? $record->getTranslation('name', 'fa') : 'قلم بازار';
+    }
+
+    /**
+     * قیمت نمایشی یک قلم؛ برای کل اقلام یک بار در هر درخواست حساب می‌شود (بدون N+1).
+     *
+     * @return array{history: PriceHistory, mode: 'auto'|'manual', fallback: bool}|null
+     */
+    private static function effective(PriceItem $record): ?array
+    {
+        return app(EffectivePrice::class)->forItem((int) $record->getKey());
     }
 
     /**

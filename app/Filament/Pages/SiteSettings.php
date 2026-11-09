@@ -10,6 +10,7 @@ use App\Services\Media\ImageWatermarker;
 use App\Services\Media\InvalidImageException;
 use App\Services\News\BreakingNewsService;
 use App\Services\Newsletter\DailyDigest;
+use App\Services\Prices\EffectivePrice;
 use App\Services\Rss\RssFeedFetcher;
 use App\Services\SettingService;
 use App\Services\Social\SocialLinkService;
@@ -106,6 +107,7 @@ class SiteSettings extends Page
         $state['visit_retention_days'] = $settings->get('visit_retention_days', PrunePageVisitsCommand::DEFAULT_DAYS);
         $state['newsletter_digest_hour'] = $settings->get(DailyDigest::HOUR_KEY, DailyDigest::DEFAULT_HOUR);
         $state['rss_title_similarity'] = $settings->get('rss_title_similarity', RssFeedFetcher::DEFAULT_SIMILARITY);
+        $state[EffectivePrice::STALE_KEY] = $settings->get(EffectivePrice::STALE_KEY, EffectivePrice::DEFAULT_STALE_MINUTES);
         $state[ImageWatermarker::ENABLED_KEY] = (bool) $settings->get(ImageWatermarker::ENABLED_KEY, false);
         $state[ImageWatermarker::POSITION_KEY] = $settings->get(ImageWatermarker::POSITION_KEY, ImageWatermarker::DEFAULT_POSITION);
         $state[ImageWatermarker::OPACITY_KEY] = $settings->get(ImageWatermarker::OPACITY_KEY, ImageWatermarker::DEFAULT_OPACITY);
@@ -166,6 +168,10 @@ class SiteSettings extends Page
                             ->label('ساعت ارسال خلاصه‌ی روزانه‌ی خبرنامه (۰ تا ۲۳)')
                             ->helperText('هر روز در این ساعت، خبرهای منتشرشده‌ی همان روز برای مشترکین فرستاده می‌شود (فقط وقتی سرویس ایمیل روشن است).')
                             ->required()->numeric()->integer()->minValue(0)->maxValue(23),
+                        TextInput::make(EffectivePrice::STALE_KEY)
+                            ->label('مدت تازگی قیمت خودکار (دقیقه)')
+                            ->helperText('اگر قیمت خودکار یک قلم قدیمی‌تر از این مدت باشد یا منبعش خطا بدهد، قیمت دستی نشان داده می‌شود.')
+                            ->required()->numeric()->integer()->minValue(EffectivePrice::MIN_STALE_MINUTES)->maxValue(EffectivePrice::MAX_STALE_MINUTES),
                         TextInput::make('rss_title_similarity')
                             ->label('آستانه‌ی شباهت تیتر خبرهای RSS (درصد)')
                             ->helperText('تیتر خبر تازه اگر به این اندازه (یا بیشتر) شبیه یک خبر اخیر باشد، تکراری حساب و ذخیره نمی‌شود.')
@@ -225,6 +231,7 @@ class SiteSettings extends Page
         $this->put($settings, 'visit_retention_days', (int) $state['visit_retention_days'], $changed);
         $this->put($settings, DailyDigest::HOUR_KEY, (int) $state['newsletter_digest_hour'], $changed);
         $this->put($settings, 'rss_title_similarity', (int) $state['rss_title_similarity'], $changed);
+        $this->put($settings, EffectivePrice::STALE_KEY, (int) $state[EffectivePrice::STALE_KEY], $changed);
         $this->put($settings, ImageWatermarker::ENABLED_KEY, (bool) ($state[ImageWatermarker::ENABLED_KEY] ?? false), $changed);
         $this->put($settings, ImageWatermarker::POSITION_KEY, array_key_exists((string) ($state[ImageWatermarker::POSITION_KEY] ?? ''), ImageWatermarker::POSITIONS) ? $state[ImageWatermarker::POSITION_KEY] : ImageWatermarker::DEFAULT_POSITION, $changed);
         $this->put($settings, ImageWatermarker::OPACITY_KEY, (int) $state[ImageWatermarker::OPACITY_KEY], $changed);

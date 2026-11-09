@@ -13,8 +13,6 @@ return [
         'default_interval_minutes' => (int) env('PRICE_DEFAULT_INTERVAL_MINUTES', 10),
         // سقف تغییر مجاز نسبت به قیمت قبلی (درصد)؛ بیشتر از آن ذخیره نمی‌شود
         'max_change_percent' => (float) env('PRICE_MAX_CHANGE_PERCENT', 15),
-        // اگر آخرین قیمت دستی در این مدت (دقیقه) ثبت شده باشد، منبع خودکار رویش نمی‌نویسد
-        'manual_priority_minutes' => (int) env('PRICE_MANUAL_PRIORITY_MINUTES', 360),
     ],
 
     'ai' => [

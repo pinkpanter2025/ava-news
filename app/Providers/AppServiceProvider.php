@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Policies\ActivityPolicy;
 use App\Services\FeatureService;
 use App\Services\News\RevisionRecorder;
+use App\Services\Prices\EffectivePrice;
 use App\Services\Seo\SeoContext;
 use App\Services\SettingService;
 use App\Support\AdminPanelPath;
@@ -37,6 +38,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(RevisionRecorder::class);
         // scoped: داده‌ی سئوی هر درخواست جدا باشد و بین درخواست‌ها نشت نکند
         $this->app->scoped(SeoContext::class);
+        // scoped: قیمت نمایشی اقلام فقط در همان درخواست حافظه می‌شود
+        $this->app->scoped(EffectivePrice::class);
     }
 
     /**
