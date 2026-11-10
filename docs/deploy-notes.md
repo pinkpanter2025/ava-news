@@ -215,3 +215,15 @@ ALLOWED_IPS=
 TRUSTED_PROXIES=
 CLIENT_IP_HEADER=X-Forwarded-For
 ```
+
+## چک‌لیست استقرار روی سرور اصلی (کارهای مدیر پروژه، از گزارش فاز ۷)
+
+- [ ] `.env` سایت: `APP_ENV=production` و `APP_DEBUG=false` و `LOG_LEVEL=warning`.
+- [ ] `.env` سایت: `TRUSTED_PROXIES` برابر IP همان Nginx یا بالانسری که جلوی PHP است (خالی اگر چنین چیزی نیست).
+- [ ] کوکی نشست امن: سایت با https باز شود؛ `SESSION_SECURE_COOKIE` را خالی بگذارید (در production خودکار روشن است).
+- [ ] HSTS: پیش از روشن ماندن، همه‌ی زیردامنه‌ها https داشته باشند (`SECURITY_HSTS`؛ پیش‌فرض در production روشن).
+- [ ] `ai-service/.env`: `ALLOWED_IPS` برابر IP سرور سایت؛ اگر پشت Nginx است `TRUSTED_PROXIES` و `CLIENT_IP_HEADER`.
+- [ ] زمان‌بند لاراول (`schedule:run` هر دقیقه با cron) و worker صف روشن باشد؛ کارها در جدول «فهرست کارهای زمان‌بندی‌شده» بالا (از جمله `ava:prune-drafts` ساعت ۰۳:۴۵).
+- [ ] سرور SSR (`php artisan inertia:start-ssr` با supervisor) روشن بماند؛ اگر بیفتد سایت کار می‌کند ولی صفحه سمت مرورگر ساخته می‌شود.
+- [ ] تست بار k6 با همان سناریوی `docs/load-test-phase7.md` روی آدرس واقعی سایت تکرار شود.
+- [ ] به کارکنانی که رمز ضعیف دارند خبر بدهید: در ورود بعدی باید رمز را عوض کنند (حداقل ۱۲ نویسه، حرف و عدد).
