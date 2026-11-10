@@ -300,6 +300,13 @@
     color: #ffb27a;
 }
 
+.s-hero__kicker {
+    display: block;
+    font-size: 13px;
+    font-weight: 700;
+    color: #ffb27a;
+}
+
 .s-hero__title {
     margin: 0;
     font-size: 20px;

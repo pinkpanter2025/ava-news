@@ -46,7 +46,7 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property CarbonInterface|null $updated_at
  * @property CarbonInterface|null $deleted_at
  */
-#[Fillable(['title', 'lead', 'body', 'slug', 'seo_title', 'seo_description', 'focus_keyword', 'seo_score', 'seo_issues', 'type', 'status', 'reject_reason', 'is_breaking', 'en_enabled', 'breaking_until', 'category_id', 'author_id', 'featured_media_id', 'published_at', 'views_count', 'reading_time', 'is_auto_generated', 'rss_item_id', 'source_url'])]
+#[Fillable(['title', 'kicker', 'lead', 'body', 'slug', 'seo_title', 'seo_description', 'focus_keyword', 'seo_score', 'seo_issues', 'type', 'status', 'reject_reason', 'is_breaking', 'en_enabled', 'breaking_until', 'category_id', 'author_id', 'featured_media_id', 'published_at', 'views_count', 'reading_time', 'is_auto_generated', 'rss_item_id', 'source_url'])]
 // فیلدهای داخلی (دلیل رد، نویسنده، منشأ خودکار، منبع) هرگز در toArray/JSON و پاسخ Inertia نمی‌آیند؛ دسترسی مستقیم به attribute همچنان کار می‌کند
 #[Hidden(['source_url', 'reject_reason', 'author_id', 'is_auto_generated', 'rss_item_id', 'search_title', 'search_lead'])]
 #[ObservedBy(NewsObserver::class)]
@@ -110,7 +110,7 @@ class News extends Model
      *
      * @var list<string>
      */
-    public array $translatable = ['title', 'lead', 'body', 'slug', 'seo_title', 'seo_description', 'focus_keyword'];
+    public array $translatable = ['title', 'kicker', 'lead', 'body', 'slug', 'seo_title', 'seo_description', 'focus_keyword'];
 
     /** فیلدهای HTML ویرایشگر؛ هنگام ذخیره با لیست سفید پاک‌سازی می‌شوند */
     protected function htmlTranslatableFields(): array
@@ -121,7 +121,7 @@ class News extends Model
     /** فیلدهایی که متن ساده‌اند و هر تگی از آن‌ها حذف می‌شود */
     protected function plainTextTranslatableFields(): array
     {
-        return ['lead'];
+        return ['kicker', 'lead'];
     }
 
     /** تبدیل نوع ستون‌ها */

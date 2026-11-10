@@ -25,6 +25,7 @@ final class RevisionPresenter
     /** برچسب فارسی فیلدهای دوزبانه */
     private const TRANSLATED_LABELS = [
         'title' => 'تیتر',
+        'kicker' => 'روتیتر',
         'lead' => 'لید',
         'body' => 'متن خبر',
         'slug' => 'نامک',

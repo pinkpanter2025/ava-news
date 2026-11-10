@@ -106,6 +106,10 @@ class RevisionRestorer
         $texts = [];
 
         foreach (NewsFormData::TRANSLATED_FIELDS as $field) {
+            // نسخه‌ی قدیمی بدون روتیتر نباید روتیتر فعلی را پاک کند
+            if ($field === 'kicker' && ! array_key_exists('kicker', $data)) {
+                continue;
+            }
             $value = $data[$field] ?? [];
             $texts[$field] = is_array($value) ? $value : [];
         }

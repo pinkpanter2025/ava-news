@@ -38,6 +38,7 @@ class AutoNewsCreator
 
         $data = [
             'title' => ['fa' => (string) $result['title'], 'en' => $english ? (string) $result['title_en'] : null],
+            'kicker' => ['fa' => (string) ($result['kicker'] ?? ''), 'en' => $english ? (string) ($result['kicker_en'] ?? '') : null],
             'lead' => ['fa' => (string) $result['lead'], 'en' => $english ? (string) ($result['lead_en'] ?? '') : null],
             'body' => ['fa' => (string) $result['body_html'], 'en' => $english ? (string) $result['body_en_html'] : null],
             'slug' => ['fa' => null, 'en' => null],

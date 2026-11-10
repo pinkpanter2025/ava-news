@@ -22,7 +22,7 @@ use Illuminate\Support\Collection;
 class NewsCardPresenter
 {
     /** ستون‌های لازم کارت؛ body عمداً نیست */
-    private const COLUMNS = ['id', 'title', 'lead', 'slug', 'type', 'is_breaking', 'breaking_until', 'category_id', 'featured_media_id', 'published_at', 'views_count', 'reading_time', 'en_enabled'];
+    private const COLUMNS = ['id', 'title', 'kicker', 'lead', 'slug', 'type', 'is_breaking', 'breaking_until', 'category_id', 'featured_media_id', 'published_at', 'views_count', 'reading_time', 'en_enabled'];
 
     /**
      * کوئری پایه‌ی کارت‌ها: منتشرشده، در دسته‌ی قابل‌نمایش، با رابطه‌های پیش‌بارگذاری‌شده.
@@ -114,7 +114,7 @@ class NewsCardPresenter
     }
 
     /**
-     * @return array{id: int, title: string, lead: string, url: string, type: string, breaking: bool, image: array{src: string, thumb: string, large: string, alt: string, width: int, height: int}|null, category: array{name: string, url: string}|null, date: string, views: string, reading_time: int}
+     * @return array{id: int, title: string, kicker: string, lead: string, url: string, type: string, breaking: bool, image: array{src: string, thumb: string, large: string, alt: string, width: int, height: int}|null, category: array{name: string, url: string}|null, date: string, views: string, reading_time: int}
      */
     public function card(News $news, string $locale): array
     {
@@ -125,6 +125,7 @@ class NewsCardPresenter
         return [
             'id' => $news->id,
             'title' => $this->text($news, 'title', $locale),
+            'kicker' => $this->text($news, 'kicker', $locale),
             'lead' => $this->text($news, 'lead', $locale),
             'url' => $prefix.$news->publicPath($locale),
             'type' => $news->type->value,

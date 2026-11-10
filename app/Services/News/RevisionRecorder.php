@@ -19,7 +19,7 @@ class RevisionRecorder
     public const CHANGED_KEY = '_changed';
 
     /** فیلدهای چندزبانه که به‌صورت {fa, en} ذخیره می‌شوند */
-    private const TRANSLATED_FIELDS = ['title', 'lead', 'body', 'slug', 'seo_title', 'seo_description'];
+    private const TRANSLATED_FIELDS = ['title', 'kicker', 'lead', 'body', 'slug', 'seo_title', 'seo_description'];
 
     /** کلید شناسه برچسب‌ها در عکس نسخه؛ نسخه‌های قدیمی این کلید را ندارند */
     public const TAGS_KEY = 'tag_ids';
@@ -52,8 +52,11 @@ class RevisionRecorder
         if ($previous !== null) {
             unset($previous[self::CHANGED_KEY]);
             // نسخه قدیمی برچسب‌ها را ثبت نکرده بود؛ نبودنش «تغییر برچسب» حساب نمی‌شود
-            if (! array_key_exists(self::TAGS_KEY, $previous)) {
-                $previous[self::TAGS_KEY] = $snapshot[self::TAGS_KEY];
+            // همین‌طور نسخه‌های قدیمی بدون روتیتر
+            foreach ([self::TAGS_KEY, 'kicker'] as $laterKey) {
+                if (! array_key_exists($laterKey, $previous)) {
+                    $previous[$laterKey] = $snapshot[$laterKey];
+                }
             }
             // MySQL ستون JSON را با ترتیب کلید دلخواه برمی‌گرداند؛ مقایسه باید به ترتیب وابسته نباشد
             $previous = self::canonical($previous);

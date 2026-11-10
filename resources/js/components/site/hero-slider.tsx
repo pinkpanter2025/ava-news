@@ -88,6 +88,11 @@ export function HeroSlider({ slides }: { slides: NewsCard[] }) {
                                 {slide.category.name}
                             </span>
                         ) : null}
+                        {slide.kicker ? (
+                            <span className="s-hero__kicker">
+                                {slide.kicker}
+                            </span>
+                        ) : null}
                         <h2 className="s-hero__title">
                             <Link href={slide.url} className="s-hero__link">
                                 {slide.title}

@@ -103,6 +103,8 @@ class AiPipelineTest extends TestCase
         $this->assertSame('https://source.example.net/news/1', $news->source_url);
         $this->assertTrue($news->en_enabled);
         $this->assertStringContainsString('بازنویسی آزمایشی', (string) $news->getTranslation('title', 'fa'));
+        // روتیتر اختیاری هوش مصنوعی در هر دو زبان ذخیره می‌شود
+        $this->assertEquals(['fa' => 'گزارش آزمایشی', 'en' => 'Test report'], $news->getTranslations('kicker'));
         $this->assertStringNotContainsString('source.example.net', (string) $news->getTranslation('body', 'fa'));
         $this->assertGreaterThanOrEqual(1, $news->tags()->count());
 

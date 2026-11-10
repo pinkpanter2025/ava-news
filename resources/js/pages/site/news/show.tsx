@@ -80,6 +80,11 @@ export default function NewsShow({
                                 ) : null}
                             </div>
                         ) : null}
+                        {article.kicker ? (
+                            <p className="s-article__kicker">
+                                {article.kicker}
+                            </p>
+                        ) : null}
                         <h1 className="s-article__title">{article.title}</h1>
                         {article.lead ? (
                             <p className="s-article__lead">{article.lead}</p>

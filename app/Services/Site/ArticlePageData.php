@@ -111,6 +111,7 @@ class ArticlePageData
             'article' => [
                 'id' => $news->id,
                 'title' => $this->text($news, 'title', $locale),
+                'kicker' => $this->text($news, 'kicker', $locale),
                 'lead' => $this->text($news, 'lead', $locale),
                 // متن در ذخیره با لیست سفید پاک‌سازی شده است (ContentSanitizer)
                 'body' => app(BodyImageEnhancer::class)->enhance($this->text($news, 'body', $locale)),

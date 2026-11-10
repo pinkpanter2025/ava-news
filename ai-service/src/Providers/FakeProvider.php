@@ -33,6 +33,7 @@ final class FakeProvider implements Provider
 
         $result = [
             'title' => 'بازنویسی آزمایشی: '.$short,
+            'kicker' => 'گزارش آزمایشی',
             'lead' => 'این لید آزمایشی است و از روی تیتر «'.$short.'» ساخته شده است.',
             'body_html' => '<p>این متن آزمایشی برای خبر «'.htmlspecialchars($short, ENT_QUOTES).'» ساخته شده و محتوای واقعی ندارد.</p><p>بند دوم آزمایشی برای دیدن ظاهر خبر در صف تأیید.</p>',
             'category_slug' => $slug,
@@ -41,6 +42,7 @@ final class FakeProvider implements Provider
             'seo_description' => mb_substr('توضیح سئوی آزمایشی برای '.$short, 0, 155),
             'focus_keyword' => 'آزمایشی',
             'title_en' => 'Test rewrite '.substr(md5($title), 0, 8),
+            'kicker_en' => 'Test report',
             'lead_en' => 'A deterministic test lead.',
             'body_en_html' => '<p>Deterministic test body for the demo pipeline.</p>',
         ];

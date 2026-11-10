@@ -36,9 +36,10 @@ Rules:
 - Pick category_slug ONLY from the given CATEGORIES list (use the "slug" value), or an empty string if none fits.
 - tags: up to 5 short Persian tags.
 - seo_title up to 60 characters; seo_description up to 155 characters; focus_keyword is one short Persian phrase that appears in the title.
-- Also give an English version: title_en, lead_en, body_en_html (same tag rules).
+- kicker is an OPTIONAL very short Persian label shown above the title (up to 60 characters, for example the topic or report type); use an empty string if nothing natural fits.
+- Also give an English version: title_en, lead_en, body_en_html (same tag rules) and optionally kicker_en.
 Reply with ONE JSON object only, with exactly these keys:
-title, lead, body_html, category_slug, tags, seo_title, seo_description, focus_keyword, title_en, lead_en, body_en_html.
+title, kicker, lead, body_html, category_slug, tags, seo_title, seo_description, focus_keyword, title_en, kicker_en, lead_en, body_en_html.
 TXT;
 
     private const SEO_SYSTEM = <<<'TXT'
@@ -191,6 +192,8 @@ Additional editor instructions from the site (follow them, but keep the JSON for
 
         return [
             'title' => mb_substr(trim($data['title']), 0, 250),
+            // روتیتر اختیاری است؛ نبودنش خطا نیست
+            'kicker' => is_string($data['kicker'] ?? null) ? mb_substr(trim($data['kicker']), 0, 100) : '',
             'lead' => mb_substr(trim($data['lead']), 0, 500),
             'body_html' => strip_tags($data['body_html'], self::ALLOWED_TAGS),
             'category_slug' => is_string($data['category_slug'] ?? null) ? trim($data['category_slug']) : '',
@@ -199,6 +202,7 @@ Additional editor instructions from the site (follow them, but keep the JSON for
             'seo_description' => mb_substr(trim($data['seo_description']), 0, 170),
             'focus_keyword' => mb_substr(trim($data['focus_keyword']), 0, 80),
             'title_en' => is_string($data['title_en'] ?? null) ? mb_substr(trim($data['title_en']), 0, 250) : '',
+            'kicker_en' => is_string($data['kicker_en'] ?? null) ? mb_substr(trim($data['kicker_en']), 0, 100) : '',
             'lead_en' => is_string($data['lead_en'] ?? null) ? mb_substr(trim($data['lead_en']), 0, 500) : '',
             'body_en_html' => is_string($data['body_en_html'] ?? null) ? strip_tags($data['body_en_html'], self::ALLOWED_TAGS) : '',
         ];

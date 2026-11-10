@@ -14,8 +14,8 @@ final class NewsImportTemplate
 {
     /** @var list<string> */
     public const COLUMNS = [
-        'title_fa', 'lead_fa', 'body_fa', 'category', 'tags', 'type', 'published_at', 'is_breaking',
-        'title_en', 'lead_en', 'body_en',
+        'kicker_fa', 'title_fa', 'lead_fa', 'body_fa', 'category', 'tags', 'type', 'published_at', 'is_breaking',
+        'kicker_en', 'title_en', 'lead_en', 'body_en',
     ];
 
     /** ستون‌هایی که بدون آن‌ها ردیف معنا ندارد (سربرگ آن‌ها باید در فایل باشد) */
@@ -32,6 +32,7 @@ final class NewsImportTemplate
     public static function sampleRow(): array
     {
         return [
+            'گزارش ویژه',
             'تیتر نمونه خبر',
             'لید کوتاه خبر',
             '<p>متن کامل خبر. تگ‌های ساده HTML مجاز است.</p>',
@@ -40,6 +41,7 @@ final class NewsImportTemplate
             'text',
             '1405/08/12 14:30',
             '0',
+            'Special report',
             'Sample news title',
             'Short lead',
             '<p>English body.</p>',

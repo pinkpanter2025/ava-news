@@ -37,6 +37,9 @@ class NewsRowImporter
 
     private const MAX_LEAD = 600;
 
+    /** سقف طول روتیتر؛ هم‌خوان با فرم پنل */
+    private const MAX_KICKER = 120;
+
     private const MAX_TAGS = 10;
 
     private const MAX_TAG_NAME = 100;
@@ -85,7 +88,7 @@ class NewsRowImporter
     /**
      * @param  array<string, string|DateTimeInterface|null>  $row
      * @return array{
-     *     title: string, lead: string|null, body: string, category_id: int, tags: list<string>, type: NewsType,
+     *     title: string, kicker: string|null, kicker_en: string|null, lead: string|null, body: string, category_id: int, tags: list<string>, type: NewsType,
      *     published_at: CarbonInterface|null, is_breaking: bool, title_en: string|null, lead_en: string|null,
      *     body_en: string|null, title_key: string, day: string
      * }
@@ -108,12 +111,17 @@ class NewsRowImporter
         }
 
         $lead = $this->optionalLead($row['lead_fa'] ?? null, 'lead_fa');
+        $kicker = $this->optionalKicker($row['kicker_fa'] ?? null, 'kicker_fa');
         [$titleEn, $leadEn, $bodyEn] = $this->english($row);
+        // روتیتر انگلیسی هم مثل لید انگلیسی فقط وقتی نگه داشته می‌شود که نسخه‌ی انگلیسی (تیتر و متن) باشد
+        $kickerEn = $titleEn === null ? null : $this->optionalKicker($row['kicker_en'] ?? null, 'kicker_en');
         $categoryId = $this->categoryId($this->text($row['category'] ?? null));
         $publishedAt = $this->publishedAt($row['published_at'] ?? null);
 
         return [
             'title' => $title,
+            'kicker' => $kicker,
+            'kicker_en' => $kickerEn,
             'lead' => $lead,
             'body' => $body,
             'category_id' => $categoryId,
@@ -156,6 +164,18 @@ class NewsRowImporter
         }
 
         return [$title, $lead, $body];
+    }
+
+    /** @throws RowImportException */
+    private function optionalKicker(string|DateTimeInterface|null $value, string $column): ?string
+    {
+        $kicker = $this->sanitizer->singleLineText($this->text($value));
+
+        if (mb_strlen($kicker) > self::MAX_KICKER) {
+            throw new RowImportException("{$column} بیش از ".self::MAX_KICKER.' نویسه است.');
+        }
+
+        return $kicker === '' ? null : $kicker;
     }
 
     /** @throws RowImportException */
@@ -332,6 +352,7 @@ class NewsRowImporter
 
         $news = $this->formData->save(null, [
             'title' => ['fa' => $data['title'], 'en' => $data['title_en']],
+            'kicker' => ['fa' => $data['kicker'], 'en' => $data['kicker_en']],
             'lead' => ['fa' => $data['lead'], 'en' => $data['lead_en']],
             'body' => ['fa' => $data['body'], 'en' => $data['body_en']],
             'category_id' => $data['category_id'],

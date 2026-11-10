@@ -6,6 +6,7 @@ export type NamedLink = { name: string; url: string };
 export type ArticleData = {
     id: number;
     title: string;
+    kicker: string;
     lead: string;
     /** HTML پاک‌سازی‌شده‌ی متن خبر (ContentSanitizer سمت سرور) */
     body: string;

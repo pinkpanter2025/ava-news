@@ -240,6 +240,14 @@
     color: #ffffff;
 }
 
+.s-tile__kicker {
+    display: block;
+    font-size: 12px;
+    line-height: 20px;
+    font-weight: 700;
+    color: #ffb27a;
+}
+
 .s-tile--big {
     min-height: 220px;
 }

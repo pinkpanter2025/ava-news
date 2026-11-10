@@ -61,6 +61,8 @@ class NewsImportTest extends TestCase
     private function row(array $overrides = []): array
     {
         $values = $overrides + [
+            'kicker_fa' => '',
+            'kicker_en' => '',
             'title_fa' => 'خبر آزمایشی',
             'lead_fa' => 'لید',
             'body_fa' => '<p>متن خبر</p>',
@@ -141,7 +143,7 @@ class NewsImportTest extends TestCase
         $this->assertSame(NewsImportTemplate::COLUMNS, $rows[0]);
         $this->assertCount(2, $rows);
         $this->assertSame(
-            ['title_fa', 'lead_fa', 'body_fa', 'category', 'tags', 'type', 'published_at', 'is_breaking', 'title_en', 'lead_en', 'body_en'],
+            ['kicker_fa', 'title_fa', 'lead_fa', 'body_fa', 'category', 'tags', 'type', 'published_at', 'is_breaking', 'kicker_en', 'title_en', 'lead_en', 'body_en'],
             $rows[0],
         );
     }
@@ -149,13 +151,28 @@ class NewsImportTest extends TestCase
     public function test_sample_file_can_be_imported_after_replacing_the_category(): void
     {
         $sample = NewsImportTemplate::sampleRow();
-        $sample[3] = $this->slug;
+        $sample[array_search('category', NewsImportTemplate::COLUMNS, true)] = $this->slug;
         $path = $this->xlsx([$sample]);
 
         $import = $this->startImport($path);
 
         $this->assertSame(NewsImportStatus::Completed, $import->fresh()?->status);
         $this->assertSame(1, $import->fresh()?->imported_rows);
+    }
+
+    public function test_kicker_columns_are_imported_and_english_kicker_needs_the_english_version(): void
+    {
+        $path = $this->xlsx([
+            $this->row(['kicker_fa' => 'گزارش ویژه', 'kicker_en' => 'Special', 'title_en' => 'English title', 'body_en' => '<p>English</p>']),
+            $this->row(['title_fa' => 'خبر دوم', 'kicker_fa' => '<b>روتیتر</b> دوم', 'kicker_en' => 'Ignored without English']),
+        ]);
+
+        $this->assertSame(2, $this->startImport($path)->fresh()?->imported_rows);
+
+        $first = News::query()->where('title->fa', 'خبر آزمایشی')->firstOrFail();
+        $this->assertEquals(['fa' => 'گزارش ویژه', 'en' => 'Special'], $first->getTranslations('kicker'));
+        $second = News::query()->where('title->fa', 'خبر دوم')->firstOrFail();
+        $this->assertSame(['fa' => 'روتیتر دوم'], $second->getTranslations('kicker'));
     }
 
     // ---- ورود موفق ----

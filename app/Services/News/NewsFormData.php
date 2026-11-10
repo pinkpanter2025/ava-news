@@ -30,7 +30,7 @@ use Illuminate\Validation\ValidationException;
 class NewsFormData
 {
     /** فیلدهای دوزبانه خبر */
-    public const TRANSLATED_FIELDS = ['title', 'lead', 'body', 'slug', 'seo_title', 'seo_description'];
+    public const TRANSLATED_FIELDS = ['title', 'kicker', 'lead', 'body', 'slug', 'seo_title', 'seo_description'];
 
     /** سقف طول کلمه کلیدی اصلی (نویسه) */
     private const MAX_FOCUS_KEYWORD = 100;
@@ -242,6 +242,10 @@ class NewsFormData
     {
         $values = [];
         foreach (self::TRANSLATED_FIELDS as $field) {
+            // روتیتر اختیاری و بعداً اضافه شده: داده‌ای که کلیدش را ندارد (ایمپورت، نسخه‌ی قدیمی تاریخچه) آن را پاک نمی‌کند
+            if ($field === 'kicker' && ! array_key_exists('kicker', $data)) {
+                continue;
+            }
             $values[$field] = $this->cleanLocales($data[$field] ?? [], $field);
         }
 
@@ -280,6 +284,7 @@ class NewsFormData
 
             $text = match ($field) {
                 'body' => $this->sanitizer->html($text),
+                'kicker' => $this->sanitizer->singleLineText($text),
                 'lead' => $this->sanitizer->plainText($text),
                 default => $text,
             };

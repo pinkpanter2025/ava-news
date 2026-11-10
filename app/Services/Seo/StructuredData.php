@@ -65,6 +65,8 @@ class StructuredData
 
         $canonical = (string) $article['canonical'];
         $title = (string) $article['title'];
+        // روتیتر در schema.org عنوان جایگزین است (alternativeHeadline)
+        $kicker = (string) ($article['kicker'] ?? '');
         $description = (string) ($article['lead'] ?? '');
         $images = $this->images($news);
 
@@ -75,6 +77,7 @@ class StructuredData
             'url' => $canonical,
             'headline' => Str::limit($title, self::HEADLINE_LIMIT, ''),
             'description' => $description,
+            ...($kicker === '' ? [] : ['alternativeHeadline' => Str::limit($kicker, self::HEADLINE_LIMIT, '')]),
             'inLanguage' => $locale,
             'datePublished' => $news->published_at?->toIso8601String(),
             'dateModified' => ($news->updated_at ?? $news->published_at)?->toIso8601String(),

@@ -88,6 +88,11 @@ class NewsForm
                     ->helperText('روشن: تیتر و متن انگلیسی اجباری است و خبر در نسخه انگلیسی سایت نمایش داده می‌شود. خاموش: تب انگلیسی اختیاری است.')
                     ->live(),
             ]),
+            TextInput::make("kicker.{$locale}")
+                ->label('روتیتر (اختیاری)')
+                ->helperText('عنوان کوتاه بالای تیتر، مثلاً «گزارش ویژه».')
+                ->maxLength(120)
+                ->extraInputAttributes(['dir' => $dir]),
             TextInput::make("title.{$locale}")
                 ->label('تیتر')
                 ->required($isPersian ? true : fn (Get $get): bool => (bool) $get('en_enabled') || self::englishHasContent($get))
@@ -423,7 +428,7 @@ class NewsForm
     /** اگر هر فیلد انگلیسی پر شده باشد تیتر انگلیسی هم لازم است */
     private static function englishHasContent(Get $get): bool
     {
-        foreach (['lead', 'seo_title', 'seo_description', 'slug'] as $field) {
+        foreach (['kicker', 'lead', 'seo_title', 'seo_description', 'slug'] as $field) {
             if (filled($get("{$field}.en"))) {
                 return true;
             }

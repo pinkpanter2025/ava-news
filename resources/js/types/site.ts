@@ -82,6 +82,8 @@ export type SiteShell = {
 export type NewsCard = {
     id: number;
     title: string;
+    /** روتیتر اختیاری بالای تیتر؛ رشته‌ی خالی یعنی ندارد */
+    kicker: string;
     lead: string;
     url: string;
     type: 'text' | 'video' | 'podcast' | 'infographic';

@@ -28,7 +28,7 @@ final class ReplaceCatalog
 
     /** @var array<string, string> محدوده ← برچسب تیک در پنل */
     public const SCOPES = [
-        'news' => 'خبرها (تیتر، لید، متن، عنوان و توضیح سئو)',
+        'news' => 'خبرها (روتیتر، تیتر، لید، متن، عنوان و توضیح سئو)',
         'pages' => 'صفحات ثابت (عنوان، متن، عنوان و توضیح سئو)',
         'categories' => 'نام دسته‌ها',
         'tags' => 'نام برچسب‌ها',
@@ -45,7 +45,7 @@ final class ReplaceCatalog
      */
     public const SOURCES = [
         'news' => ['scope' => 'news', 'model' => News::class, 'label' => 'خبر', 'name' => 'title', 'fields' => [
-            'title' => ['تیتر', 'plain'], 'lead' => ['لید', 'plain'], 'body' => ['متن', 'html'],
+            'kicker' => ['روتیتر', 'plain'], 'title' => ['تیتر', 'plain'], 'lead' => ['لید', 'plain'], 'body' => ['متن', 'html'],
             'seo_title' => ['عنوان سئو', 'plain'], 'seo_description' => ['توضیح سئو', 'plain'], 'slug' => ['نامک', 'slug'],
         ]],
         'pages' => ['scope' => 'pages', 'model' => Page::class, 'label' => 'صفحه', 'name' => 'title', 'path' => 'page', 'fields' => [

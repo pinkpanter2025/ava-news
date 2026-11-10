@@ -87,6 +87,7 @@ class TextReplacementTest extends TestCase
     {
         $news = $this->makeNews($this->admin, NewsStatus::Published, [
             'title' => ['fa' => 'سفر به تهران', 'en' => 'Trip to Tehran'],
+            'kicker' => ['fa' => 'ویژه تهران', 'en' => null],
             'lead' => ['fa' => 'لید تهران', 'en' => null],
             'body' => ['fa' => '<p class="tehran">شهر <a href="https://tehran.ir/tehran" class="tehran">تهران</a> <img src="/storage/tehran.webp" alt="تهران"></p>', 'en' => '<p>Tehran</p>'],
             'seo_description' => ['fa' => 'سئوی تهران', 'en' => null],
@@ -101,6 +102,7 @@ class TextReplacementTest extends TestCase
         $this->assertSame(TextReplacementRun::STATUS_DONE, $run->status);
         $news->refresh();
         $this->assertSame('سفر به اصفهان', $news->getTranslation('title', 'fa'));
+        $this->assertSame('ویژه اصفهان', $news->getTranslation('kicker', 'fa'));
         $this->assertSame('لید اصفهان', $news->getTranslation('lead', 'fa'));
         $this->assertSame('سئوی اصفهان', $news->getTranslation('seo_description', 'fa'));
         // HTML بایت به بایت همان است و فقط متن قابل نمایش لینک عوض شده؛ آدرس لینک، آدرس و alt تصویر دست‌نخورده
@@ -112,7 +114,7 @@ class TextReplacementTest extends TestCase
         $this->assertSame('Trip to Tehran', $news->getTranslation('title', 'en'));
         // یک نسخه‌ی تاریخچه برای همه‌ی فیلدهای این خبر
         $this->assertSame($revisionsBefore + 1, Revision::query()->where('news_id', $news->id)->count());
-        $this->assertSame(4, $run->changed);
+        $this->assertSame(5, $run->changed);
         $this->assertNotSame($pageCacheVersion, PageCache::version());
         $this->assertDatabaseHas('activity_log', ['log_name' => 'text_replace', 'event' => 'text_replaced', 'subject_id' => $run->id, 'causer_id' => $this->admin->id]);
         // نمایه‌ی جستجو (درایور database روی همین ستون‌ها) و صفحه‌ی خبر متن تازه را دارند

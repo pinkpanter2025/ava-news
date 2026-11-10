@@ -22,7 +22,12 @@ function Tile({
                 size={size === 'big' ? 'large' : 'src'}
                 eager={eager}
             />
-            <span className="s-tile__title">{news.title}</span>
+            <span className="s-tile__title">
+                {size === 'big' && news.kicker ? (
+                    <span className="s-tile__kicker">{news.kicker}</span>
+                ) : null}
+                {news.title}
+            </span>
         </Link>
     );
 }
