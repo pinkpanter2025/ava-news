@@ -42,11 +42,11 @@ class CategoryBlockStylesTest extends TestCase
     {
         $styles = (new CategoryBlockStyles)->assign(array_fill(0, 6, null));
 
-        // سیاست (۱)، اقتصاد (۲)، بین‌الملل (۱) و به همین ترتیب
+        // سیاست (خبر شاخص + فهرست)، اقتصاد (سبک قبلی خودش: خبر بزرگ + دو کارت بلند)، بین‌الملل مثل سیاست و به همین ترتیب
         $this->assertSame([
-            CategoryHomeStyle::FeaturedList, CategoryHomeStyle::RowCards,
-            CategoryHomeStyle::FeaturedList, CategoryHomeStyle::RowCards,
-            CategoryHomeStyle::FeaturedList, CategoryHomeStyle::RowCards,
+            CategoryHomeStyle::FeaturedList, CategoryHomeStyle::HeroCards,
+            CategoryHomeStyle::FeaturedList, CategoryHomeStyle::HeroCards,
+            CategoryHomeStyle::FeaturedList, CategoryHomeStyle::HeroCards,
         ], $styles);
     }
 
@@ -60,7 +60,7 @@ class CategoryBlockStylesTest extends TestCase
         $this->assertSame(CategoryHomeStyle::Mosaic, $styles[1]);
         $this->assertSame(CategoryHomeStyle::FeaturedList, $styles[3]);
         // بلوک ۲ نوبتش سبک ۱ است ولی بلوک بعدی دستی همان سبک است؛ پس سبک دیگر می‌گیرد
-        $this->assertSame(CategoryHomeStyle::RowCards, $styles[2]);
+        $this->assertSame(CategoryHomeStyle::HeroCards, $styles[2]);
         foreach ([0, 2, 4] as $i) {
             $this->assertContains($styles[$i], CategoryBlockStyles::AUTO_CYCLE);
             $this->assertNotSame($styles[$i], $styles[$i - 1] ?? null);
