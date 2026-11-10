@@ -32,21 +32,22 @@ class SocialLinkService
 
     /**
      * فهرست عمومی (فقط فعال‌ها، به ترتیب). آدرس آیکون سفارشی عمومی است، نه مسیر دیسک.
+     * url = null یعنی هنوز لینکی وارد نشده: فوتر آیکون را کم‌رنگ و غیرقابل کلیک نشان می‌دهد.
      *
-     * @return list<array{name: string, url: string, icon: string, icon_url: string|null}>
+     * @return list<array{name: string, url: string|null, icon: string, icon_url: string|null}>
      */
     public function publicList(): array
     {
-        /** @var list<array{name: string, url: string, icon: string, icon_url: string|null}> */
+        /** @var list<array{name: string, url: string|null, icon: string, icon_url: string|null}> */
         return Cache::rememberForever(self::CACHE_KEY, fn (): array => SocialLink::query()
             ->where('is_active', true)
             ->orderBy('sort_order')->orderBy('id')
             ->get()
-            // سطر قدیمی یا دستکاری‌شده با آدرس نامعتبر هرگز به سایت نمی‌رسد
-            ->filter(fn (SocialLink $link): bool => self::urlError($link->url) === null)
+            // سطر قدیمی یا دستکاری‌شده با آدرس نامعتبر هرگز به سایت نمی‌رسد؛ آدرس خالی مجاز است (آیکون بدون لینک)
+            ->filter(fn (SocialLink $link): bool => self::isBlank($link->url) || self::urlError((string) $link->url) === null)
             ->map(fn (SocialLink $link): array => [
                 'name' => $link->name,
-                'url' => $link->url,
+                'url' => self::isBlank($link->url) ? null : trim((string) $link->url),
                 'icon' => $link->icon,
                 'icon_url' => $link->icon === SocialIcons::CUSTOM && $link->custom_icon !== null ? $this->branding->url($link->custom_icon) : null,
             ])->values()->all());
@@ -65,7 +66,7 @@ class SocialLinkService
             $rows[] = [
                 'id' => $link->id,
                 'name' => $link->name,
-                'url' => $link->url,
+                'url' => (string) $link->url,
                 'icon' => $link->icon,
                 'custom_icon' => (string) $link->custom_icon,
                 'is_active' => $link->is_active,
@@ -73,6 +74,11 @@ class SocialLinkService
         }
 
         return $rows;
+    }
+
+    public static function isBlank(?string $url): bool
+    {
+        return trim((string) $url) === '';
     }
 
     /** پیام خطای آدرس شبکه اجتماعی، یا null اگر معتبر است: فقط https، بدون نام کاربری/رمز، با دامنه‌ی واقعی */
@@ -157,7 +163,7 @@ class SocialLinkService
 
     /**
      * @param  array<string, mixed>  $row
-     * @return array{id: int|null, name: string, url: string, icon: string, custom_icon: string|null, is_active: bool}
+     * @return array{id: int|null, name: string, url: string|null, icon: string, custom_icon: string|null, is_active: bool}
      *
      * @throws AdminActionException
      */
@@ -172,7 +178,8 @@ class SocialLinkService
             throw new AdminActionException('نام شبکه اجتماعی لازم است (حداکثر '.self::MAX_NAME_LENGTH.' نویسه).');
         }
 
-        if (($error = self::urlError($url)) !== null) {
+        // آدرس اختیاری است؛ ولی اگر وارد شد باید معتبر باشد
+        if ($url !== '' && ($error = self::urlError($url)) !== null) {
             throw new AdminActionException("«{$name}»: {$error}");
         }
 
@@ -187,7 +194,7 @@ class SocialLinkService
         return [
             'id' => isset($row['id']) && is_numeric($row['id']) ? (int) $row['id'] : null,
             'name' => $name,
-            'url' => $url,
+            'url' => $url === '' ? null : $url,
             'icon' => $icon,
             'custom_icon' => $icon === SocialIcons::CUSTOM ? $customIcon : null,
             'is_active' => (bool) ($row['is_active'] ?? false),

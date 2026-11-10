@@ -357,12 +357,12 @@ class SiteSettings extends Page
                 TextInput::make('name')->label('نام')->required()->maxLength(SocialLinkService::MAX_NAME_LENGTH),
                 TextInput::make('url')
                     ->label('آدرس (فقط https)')
-                    ->required()
+                    ->helperText('اختیاری. خالی باشد، آیکون در فوتر کم‌رنگ و غیرقابل کلیک دیده می‌شود؛ با وارد کردن آدرس خودکار فعال می‌شود.')
                     ->maxLength(255)
                     ->placeholder('https://t.me/نام_کانال')
                     ->extraInputAttributes(['dir' => 'ltr'])
                     ->rules([fn (): Closure => function (string $attribute, mixed $value, Closure $fail): void {
-                        if (($error = SocialLinkService::urlError((string) $value)) !== null) {
+                        if (! SocialLinkService::isBlank((string) $value) && ($error = SocialLinkService::urlError((string) $value)) !== null) {
                             $fail($error);
                         }
                     }]),

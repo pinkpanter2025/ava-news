@@ -46,10 +46,10 @@ class SiteIdentity
         return is_string($path) && $path !== '' ? $this->absolute(Storage::disk('public')->url($path)) : $this->logoUrl();
     }
 
-    /** @return list<string> */
+    /** @return list<string> آدرس شبکه‌های دارای لینک (برای sameAs)؛ آیکون بدون لینک اینجا نمی‌آید */
     public function socialUrls(): array
     {
-        return array_map(fn (array $link): string => $link['url'], $this->social->publicList());
+        return array_values(array_filter(array_map(fn (array $link): ?string => $link['url'], $this->social->publicList())));
     }
 
     /** آدرس نسبی را به آدرس کامل سایت تبدیل می‌کند */

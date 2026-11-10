@@ -32,10 +32,10 @@ class SocialLinkSeeder extends Seeder
 
             SocialLink::firstOrCreate(['icon' => $icon], [
                 'name' => SocialIcons::PRESETS[$icon],
-                'url' => $url,
+                'url' => $url !== '' ? $url : null,
                 'sort_order' => ++$order,
-                // شبکه‌ای که آدرس ندارد خاموش می‌ماند تا مدیر پر کند
-                'is_active' => $url !== '',
+                // شبکه‌ی بدون آدرس هم روشن است: در فوتر آیکون کم‌رنگ و غیرقابل کلیک دیده می‌شود تا مدیر آدرسش را وارد کند
+                'is_active' => true,
             ]);
         }
     }

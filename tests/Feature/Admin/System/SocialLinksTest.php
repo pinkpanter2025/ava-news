@@ -5,6 +5,7 @@ namespace Tests\Feature\Admin\System;
 use App\Filament\Pages\SiteSettings;
 use App\Models\SocialLink;
 use App\Services\AdminActionException;
+use App\Services\Seo\SiteIdentity;
 use App\Services\SettingService;
 use App\Services\Social\SocialLinkService;
 use App\Support\PublicSettings;
@@ -58,8 +59,9 @@ class SocialLinksTest extends TestCase
         $this->assertSame(['telegram', 'instagram', 'x', 'eitaa'], SocialLink::query()->orderBy('sort_order')->pluck('icon')->all());
         $telegram = SocialLink::query()->where('icon', 'telegram')->firstOrFail();
         $this->assertSame(['ویرایش مدیر', 'https://t.me/old_channel', true], [$telegram->name, $telegram->url, $telegram->is_active]);
-        // آدرس‌نداشته خاموش می‌ماند
-        $this->assertFalse(SocialLink::query()->where('icon', 'x')->firstOrFail()->is_active);
+        // آدرس‌نداشته هم روشن است و در فوتر آیکون کم‌رنگ می‌گیرد
+        $x = SocialLink::query()->where('icon', 'x')->firstOrFail();
+        $this->assertSame([null, true], [$x->url, $x->is_active]);
     }
 
     // ---- سرویس ----
@@ -104,7 +106,7 @@ class SocialLinksTest extends TestCase
         return [
             'http' => ['http://t.me/ava'], 'javascript' => ['javascript:alert(1)'], 'data' => ['data:text/html,x'],
             'no scheme' => ['t.me/ava'], 'credentials' => ['https://user:pass@t.me/ava'], 'ip' => ['https://127.0.0.1/x'],
-            'no dot host' => ['https://localhost/x'], 'empty' => [''], 'space host' => ['https://bad host.com/x'],
+            'no dot host' => ['https://localhost/x'], 'space host' => ['https://bad host.com/x'],
             'too long' => ['https://t.me/'.'a'],
         ];
     }
@@ -191,6 +193,39 @@ class SocialLinksTest extends TestCase
     private function admin(): void
     {
         $this->actingAs($this->makePanelUser('super_admin'), 'admin');
+    }
+
+    public function test_link_without_address_is_kept_and_shown_as_an_inactive_icon(): void
+    {
+        $this->service()->sync([
+            $this->row(['url' => '']),
+            $this->row(['name' => 'ایکس', 'url' => '  ', 'icon' => 'x']),
+            $this->row(['name' => 'آپارات', 'url' => 'https://aparat.com/ava', 'icon' => 'aparat']),
+        ]);
+
+        $this->assertNull(SocialLink::query()->where('name', 'تلگرام')->value('url'));
+        $list = $this->service()->publicList();
+        // هر سه همیشه به فوتر می‌رسند؛ بدون آدرس = url null (آیکون کم‌رنگ و غیرقابل کلیک)
+        $this->assertSame([null, null, 'https://aparat.com/ava'], array_column($list, 'url'));
+        // داده‌ی ساختاریافته (sameAs) فقط آدرس‌های واقعی را دارد
+        $this->assertSame(['https://aparat.com/ava'], app(SiteIdentity::class)->socialUrls());
+
+        // وارد کردن آدرس در پنل: خودکار فعال
+        $rows = $this->service()->forForm();
+        $this->service()->sync([['url' => 'https://t.me/ava'] + $rows[0], $rows[1], $rows[2]]);
+        $this->assertSame(['https://t.me/ava', null, 'https://aparat.com/ava'], array_column($this->service()->publicList(), 'url'));
+    }
+
+    public function test_form_accepts_an_empty_address(): void
+    {
+        $this->admin();
+
+        Livewire::test(SiteSettings::class)
+            ->fillForm($this->baseForm(['a' => ['id' => null, 'name' => 'بله', 'url' => '', 'icon' => 'bale', 'is_active' => true, 'custom_icon' => []]]))
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertNull(SocialLink::query()->where('name', 'بله')->value('url'));
     }
 
     /** @return array<string, mixed> */

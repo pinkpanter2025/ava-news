@@ -16,8 +16,9 @@ export function SiteHeader() {
     const [searchOpen, setSearchOpen] = useState(false);
     const [query, setQuery] = useState('');
     const isDark = resolvedAppearance === 'dark';
+    // هدر فقط شبکه‌هایی را نشان می‌دهد که لینک دارند (جای کم هدر برای آیکون غیرفعال نیست)
     const socialLinks = features.social_links
-        ? (settings.social_links ?? [])
+        ? (settings.social_links ?? []).filter((link) => link.url)
         : [];
 
     const submitSearch = (event: FormEvent) => {
@@ -80,8 +81,8 @@ export function SiteHeader() {
                         <div className="s-tools__social">
                             {socialLinks.map((link) => (
                                 <a
-                                    key={link.url}
-                                    href={link.url}
+                                    key={link.name}
+                                    href={link.url ?? undefined}
                                     className="s-iconbtn"
                                     aria-label={link.name}
                                     target="_blank"

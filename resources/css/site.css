@@ -715,7 +715,7 @@
     gap: 8px;
 }
 
-.s-footer__social a {
+.s-footer__social-item {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -723,6 +723,31 @@
     height: 44px;
     border: 1px solid var(--footer-line);
     border-radius: var(--r-md);
+}
+
+/* شبکه‌ی دارای لینک: رنگی و قابل کلیک (فوتر در هر دو حالت روشن و تاریک سرمه‌ای است) */
+.site .s-footer a.s-footer__social-item {
+    color: var(--brand-orange);
+    border-color: color-mix(in srgb, var(--brand-orange) 45%, transparent);
+}
+
+.site .s-footer a.s-footer__social-item:hover,
+.site .s-footer a.s-footer__social-item:focus-visible {
+    color: var(--on-navy);
+    background: var(--brand-orange);
+    border-color: var(--brand-orange);
+    text-decoration: none;
+}
+
+/* شبکه‌ی بدون لینک: فقط آیکون، کم‌رنگ و غیرقابل کلیک */
+.s-footer__social-item--off {
+    color: var(--footer-text);
+    opacity: 0.4;
+    cursor: default;
+}
+
+.s-footer__social-item--off .s-social-icon--img {
+    filter: grayscale(1);
 }
 
 /* لوگوی تصویری: نسخه‌ی روشن و تیره بر اساس حالت صفحه */

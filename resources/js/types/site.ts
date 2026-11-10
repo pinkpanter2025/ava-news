@@ -7,7 +7,8 @@ export type LocalizedText = {
 /** یک شبکه اجتماعی سایت */
 export type SocialLink = {
     name: string;
-    url: string;
+    /** null یعنی هنوز لینکی در پنل وارد نشده؛ فوتر آیکون را کم‌رنگ و غیرقابل کلیک نشان می‌دهد */
+    url: string | null;
     icon: string;
     icon_url: string | null;
 };

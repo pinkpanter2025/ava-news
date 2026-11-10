@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Model;
  *
  * @property int $id
  * @property string $name
- * @property string $url
+ * @property string|null $url null = هنوز لینکی وارد نشده (آیکون فوتر کم‌رنگ و غیرقابل کلیک)
  * @property string $icon
  * @property string|null $custom_icon
  * @property int $sort_order

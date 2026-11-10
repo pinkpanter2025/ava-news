@@ -80,17 +80,30 @@ export function SiteFooter() {
                             role="group"
                             aria-label={t('footer.social')}
                         >
-                            {socialLinks.map((link) => (
-                                <a
-                                    key={link.url}
-                                    href={link.url}
-                                    aria-label={link.name}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                >
-                                    <SocialIcon link={link} />
-                                </a>
-                            ))}
+                            {/* هر شبکه‌ی تعریف‌شده همیشه دیده می‌شود؛ بدون لینک فقط آیکون کم‌رنگ است (نه لینک خالی) */}
+                            {socialLinks.map((link, index) =>
+                                link.url ? (
+                                    <a
+                                        key={`${index}-${link.name}`}
+                                        href={link.url}
+                                        aria-label={link.name}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="s-footer__social-item"
+                                    >
+                                        <SocialIcon link={link} />
+                                    </a>
+                                ) : (
+                                    <span
+                                        key={`${index}-${link.name}`}
+                                        role="img"
+                                        aria-label={link.name}
+                                        className="s-footer__social-item s-footer__social-item--off"
+                                    >
+                                        <SocialIcon link={link} />
+                                    </span>
+                                ),
+                            )}
                         </div>
                     ) : null}
                 </div>
