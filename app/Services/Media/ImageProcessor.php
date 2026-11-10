@@ -61,9 +61,9 @@ class ImageProcessor
      *
      * @throws InvalidImageException
      */
-    public function process(string $sourcePath, ?int $uploadedBy = null): Media
+    public function process(string $sourcePath, ?int $uploadedBy = null, int $maxBytes = self::MAX_BYTES): Media
     {
-        $this->assertSafeSource($sourcePath);
+        $this->assertSafeSource($sourcePath, $maxBytes);
 
         $image = $this->decode($sourcePath);
         $image = $this->applyExifOrientation($image, $sourcePath);
@@ -177,13 +177,13 @@ class ImageProcessor
      *
      * @throws InvalidImageException
      */
-    private function assertSafeSource(string $sourcePath): void
+    private function assertSafeSource(string $sourcePath, int $maxBytes = self::MAX_BYTES): void
     {
         $bytes = is_file($sourcePath) ? filesize($sourcePath) : false;
         if ($bytes === false || $bytes === 0) {
             throw InvalidImageException::unreadable();
         }
-        if ($bytes > self::MAX_BYTES) {
+        if ($bytes > $maxBytes) {
             throw InvalidImageException::tooLarge();
         }
 

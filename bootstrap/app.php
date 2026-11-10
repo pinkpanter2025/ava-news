@@ -5,6 +5,7 @@ use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\HandleRedirectsAndNotFound;
 use App\Http\Middleware\LogoutInactiveUser;
+use App\Http\Middleware\RedirectLegacyArticleUrl;
 use App\Http\Middleware\RequireFormCaptcha;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\TrustProxies;
@@ -36,6 +37,8 @@ return Application::configure(basePath: dirname(__DIR__))
             // اول از همه، تا کاربر غیرفعال قبل از ساخت props اینرشیا خارج شود
             LogoutInactiveUser::class,
             EnforceMemberFeatures::class,
+            // لینک قدیمی /?article={شناسه} (سایت قبلی bartarnews.com) ← آدرس تازه‌ی خبر
+            RedirectLegacyArticleUrl::class,
             HandleAppearance::class,
             // کپچای فرم‌های Fortify و خبرنامه (بعد از شروع نشست، پیش از کنترلر)
             RequireFormCaptcha::class,

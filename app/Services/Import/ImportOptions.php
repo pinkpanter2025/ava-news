@@ -11,8 +11,9 @@ final class ImportOptions
         public readonly int $batchSize = 100,
         /** پوشه‌ی uploads بکاپ (مسیرهای /uploads/... داخل آن جست‌وجو می‌شود)؛ null = فایلی در دسترس نیست */
         public readonly ?string $uploadsDir = null,
-        /** الگوی آدرس قدیمی خبر برای ریدایرکت ۳۰۱؛ {slug} با نامک منبع جایگزین می‌شود */
-        public readonly string $oldPath = '/article/{slug}',
+        /** الگوی مسیر قدیمی خبر برای ریدایرکت ۳۰۱ ({slug} = نامک منبع)؛ خالی (پیش‌فرض) = ریدایرکتی ساخته نمی‌شود.
+         * آدرس واقعی سایت قبلی /?article={شناسه} است که مسیر نیست و با middleware RedirectLegacyArticleUrl ریدایرکت می‌شود. */
+        public readonly string $oldPath = '',
     ) {}
 
     /** @return array<string, mixed> */

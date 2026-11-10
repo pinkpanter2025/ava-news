@@ -38,22 +38,30 @@ final class SafeHttpClient
     }
 
     /**
-     * @return array{status: int, body: string, url: string}
+     * @param  array{max_bytes?: int, user_agent?: string, accept?: string, allowed_hosts?: list<string>, timeout?: int}  $options
+     *                                                                                                                              allowed_hosts: فقط همین میزبان‌ها (در هر پرش ریدایرکت هم)؛ برای خواندن محتوای سایت قبلی خودمان
+     * @return array{status: int, body: string, url: string, retry_after: string}
      *
      * @throws UnsafeUrlException آدرس ناامن
      * @throws RuntimeException خطای شبکه یا پاسخ نامعتبر (پیام فارسی)
      */
-    public static function get(string $url): array
+    public static function get(string $url, array $options = []): array
     {
         $current = trim($url);
+        $maxBytes = (int) ($options['max_bytes'] ?? self::MAX_BYTES);
+        $allowedHosts = $options['allowed_hosts'] ?? null;
 
         for ($hop = 0; $hop <= self::MAX_REDIRECTS; $hop++) {
             $target = UrlGuard::assertPublicHttpUrl($current);
 
+            if ($allowedHosts !== null && ! in_array($target['host'], $allowedHosts, true)) {
+                throw new DisallowedHostException('این دامنه مجاز نیست.');
+            }
+
             try {
-                $response = Http::timeout(self::TIMEOUT_SECONDS)
+                $response = Http::timeout((int) ($options['timeout'] ?? self::TIMEOUT_SECONDS))
                     ->connectTimeout(self::CONNECT_TIMEOUT_SECONDS)
-                    ->withHeaders(['User-Agent' => 'AvaNewsBot/1.0', 'Accept' => 'application/rss+xml, application/atom+xml, application/xml, text/xml, */*;q=0.5'])
+                    ->withHeaders(['User-Agent' => (string) ($options['user_agent'] ?? 'AvaNewsBot/1.0'), 'Accept' => (string) ($options['accept'] ?? 'application/rss+xml, application/atom+xml, application/xml, text/xml, */*;q=0.5')])
                     ->withOptions([
                         'allow_redirects' => false,
                         'curl' => [
@@ -61,8 +69,8 @@ final class SafeHttpClient
                         ],
                         // دانلود بیش از سقف حجم قطع می‌شود (قبل از پر شدن حافظه). Guzzle جدید CURLOPT_PROGRESSFUNCTION را
                         // نمی‌پذیرد؛ باید از گزینه‌ی progress استفاده شود و استثنای آن انتقال را قطع می‌کند
-                        'progress' => static function ($downloadTotal, $downloaded): void {
-                            if ($downloaded > self::MAX_BYTES) {
+                        'progress' => static function ($downloadTotal, $downloaded) use ($maxBytes): void {
+                            if ($downloaded > $maxBytes) {
                                 throw new RuntimeException('حجم پاسخ بیش از حد مجاز است.');
                             }
                         },
@@ -91,11 +99,11 @@ final class SafeHttpClient
                 continue;
             }
 
-            if (strlen($response->body()) > self::MAX_BYTES) {
+            if (strlen($response->body()) > $maxBytes) {
                 throw new RuntimeException('حجم پاسخ بیش از حد مجاز است.');
             }
 
-            return ['status' => $status, 'body' => $response->body(), 'url' => $current];
+            return ['status' => $status, 'body' => $response->body(), 'url' => $current, 'retry_after' => $response->header('Retry-After')];
         }
 
         throw new RuntimeException('تعداد ریدایرکت‌ها بیش از حد مجاز است.');

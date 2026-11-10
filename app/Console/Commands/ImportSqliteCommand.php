@@ -22,7 +22,7 @@ class ImportSqliteCommand extends Command
         {--limit= : فقط این تعداد خبر اول}
         {--batch-size=100 : تعداد خبر در هر تراکنش}
         {--uploads= : پوشه‌ی uploads بکاپ برای تصویرها (مسیرهای /uploads/... داخل آن)}
-        {--old-path= : الگوی آدرس قدیمی خبر برای ریدایرکت ۳۰۱ (جای نامک: slug داخل آکولاد؛ پیش‌فرض /article/ و نامک)}';
+        {--old-path= : الگوی آدرس قدیمی خبر برای ریدایرکت ۳۰۱ (جای نامک: slug داخل آکولاد؛ پیش‌فرض خالی = ریدایرکت مسیر ساخته نشود)}';
 
     protected $description = 'Import news, categories, tags, comments and pages from a sqlite3 backup (repeatable, with --dry-run)';
 
@@ -42,8 +42,8 @@ class ImportSqliteCommand extends Command
             limit: is_numeric($limit) ? (int) $limit : null,
             batchSize: max(1, (int) $this->option('batch-size')),
             uploadsDir: is_string($uploads) && $uploads !== '' ? $uploads : null,
-            // آکولاد داخل signature کنسول معنی خاص دارد؛ پس پیش‌فرض اینجا در کد است
-            oldPath: is_string($this->option('old-path')) && $this->option('old-path') !== '' ? $this->option('old-path') : '/article/{slug}',
+            // آکولاد داخل signature کنسول معنی خاص دارد؛ پیش‌فرض خالی = بدون ریدایرکت مسیر (آدرس واقعی /?article={شناسه} است)
+            oldPath: is_string($this->option('old-path')) ? $this->option('old-path') : '',
         );
 
         try {

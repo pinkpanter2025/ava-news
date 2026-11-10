@@ -14,14 +14,15 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $source_key
  * @property int $target_id
  * @property bool $created
+ * @property array<string, mixed>|null $meta اطلاعات تکمیلی (آدرس واقعی خبر در سایت قبلی، مسیر عکس، وضعیت دانلود)
  */
-#[Fillable(['batch_id', 'entity', 'source_key', 'target_id', 'created'])]
+#[Fillable(['batch_id', 'entity', 'source_key', 'target_id', 'created', 'meta'])]
 class ImportMapEntry extends Model
 {
     protected $table = 'import_map';
 
     protected function casts(): array
     {
-        return ['created' => 'boolean'];
+        return ['created' => 'boolean', 'meta' => 'array'];
     }
 }

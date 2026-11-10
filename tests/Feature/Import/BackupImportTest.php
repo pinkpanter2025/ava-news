@@ -143,7 +143,7 @@ class BackupImportTest extends TestCase
             $this->article('a3', ['category' => 'unknown-cat', 'title' => ' فقط  فاصله ']),
         ]);
 
-        $this->assertSame(0, $this->runImport());
+        $this->assertSame(0, $this->runImport(['--old-path' => '/article/{slug}']));
 
         $first = News::query()->where('slug->fa', 'تیتر-خبر-a1')->firstOrFail();
         // ی/ک عربی ← فارسی و فاصله‌ی اضافه حذف
