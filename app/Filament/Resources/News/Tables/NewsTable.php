@@ -6,6 +6,7 @@ use App\Enums\NewsStatus;
 use App\Enums\NewsType;
 use App\Filament\Resources\News\Actions\NewsWorkflowActions;
 use App\Filament\Resources\News\NewsResource;
+use App\Models\ImportMapEntry;
 use App\Models\News;
 use App\Models\User;
 use App\Policies\NewsPolicy;
@@ -86,6 +87,8 @@ class NewsTable
         return $table
             ->modifyQueryUsing(fn (Builder $query): Builder => $query
                 ->select(self::LIST_COLUMNS)
+                // «واردشده از بکاپ»: یک زیرکوئری ایندکس‌دار روی جدول نگاشت ورود (بدون N+1 و بدون ستون تازه در جدول خبر)
+                ->addSelect(['imported_batch' => ImportMapEntry::query()->select('batch_id')->whereColumn('target_id', 'news.id')->where('entity', 'news')->limit(1)])
                 ->with(['category:id,name,parent_id', 'author:id,name', 'featuredMedia:id,path,disk,sizes']))
             ->defaultSort('created_at', 'desc')
             ->paginated([10, 25, 50])
@@ -110,7 +113,7 @@ class NewsTable
                 ->state(fn (News $record): string => $record->getTranslation('title', 'fa'))
                 ->limit(70)
                 ->wrap()
-                ->description(fn (News $record): ?string => $record->is_auto_generated ? 'تولید خودکار' : null)
+                ->description(fn (News $record): ?string => $record->getAttribute('imported_batch') !== null ? 'واردشده از بکاپ' : ($record->is_auto_generated ? 'تولید خودکار' : null))
                 ->searchable(query: function (Builder $query, string $search): Builder {
                     // % و _ در متن جستجو نباید به‌عنوان الگو تعبیر شوند
                     $term = '%'.addcslashes($search, '%_\\').'%';
@@ -186,6 +189,10 @@ class NewsTable
                 ->trueLabel('فقط فوری')
                 ->falseLabel('غیر فوری'),
             // لینک «کارهای من» در داشبورد: خبرهای منتشرنشده‌ای که هنوز تصویر اصلی ندارند
+            Filter::make('imported')
+                ->label('واردشده از بکاپ')
+                ->toggle()
+                ->query(fn (Builder $query): Builder => $query->whereIn('news.id', ImportMapEntry::query()->select('target_id')->where('entity', 'news'))),
             Filter::make('needs_image')
                 ->label('نیاز به آپلود تصویر')
                 ->toggle()
