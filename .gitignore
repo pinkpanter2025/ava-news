@@ -53,3 +53,6 @@ yarn-error.log
 /boost.json
 /opencode.json
 /opencode.jsonc
+
+# فایل‌های پشتیبان ورودی فاز ۸ (import)؛ هرگز وارد گیت نشوند
+/storage/app/import/
