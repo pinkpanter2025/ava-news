@@ -38,7 +38,7 @@ class PageMeta
     /** مسیرهایی که ایندکس نمی‌شوند: جستجو، بخش عضو، فرم‌های ورود و لینک‌های امضاشده */
     private const NOINDEX_PATHS = [
         'search', 'en/search', 'profile', 'en/profile', 'saved', 'en/saved',
-        'login', 'register', 'forgot-password', 'reset-password/*', 'email/*', 'user/*', 'two-factor-challenge',
+        'login', 'register', 'forgot-password', 'reset-password/*', 'email/*', 'user/*',
         'newsletter/confirm/*', 'en/newsletter/confirm/*', 'newsletter/unsubscribe/*', 'captcha/*',
     ];
 

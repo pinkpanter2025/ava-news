@@ -17,7 +17,7 @@ class RobotsController extends Controller
     /** مسیرهایی که ربات نباید بخزد: جستجو (نتیجه‌ی بی‌پایان)، صفحه‌های عضو و فرم‌های ورود */
     private const DISALLOWED = [
         '/search', '/en/search',
-        '/login', '/register', '/forgot-password', '/reset-password', '/email/verify', '/two-factor-challenge', '/user',
+        '/login', '/register', '/forgot-password', '/reset-password', '/email/verify', '/user',
         '/profile', '/en/profile', '/saved', '/en/saved',
         '/captcha/', '/newsletter/confirm/', '/newsletter/unsubscribe/', '/en/newsletter/confirm/',
     ];

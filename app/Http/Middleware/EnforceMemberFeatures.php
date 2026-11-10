@@ -23,7 +23,7 @@ class EnforceMemberFeatures
     private const REGISTRATION_PATHS = ['register', 'captcha/register'];
 
     /** مسیرهای بخش اعضا (ورود، بازیابی رمز، تأیید ایمیل، پروفایل، ذخیره‌ها) */
-    private const MEMBER_PATHS = ['login', 'forgot-password', 'reset-password', 'reset-password/*', 'email/*', 'two-factor-challenge', 'user/*', 'profile', 'profile/*', 'saved'];
+    private const MEMBER_PATHS = ['login', 'forgot-password', 'reset-password', 'reset-password/*', 'email/*', 'user/*', 'profile', 'profile/*', 'saved'];
 
     public function __construct(private readonly FeatureService $features) {}
 

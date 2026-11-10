@@ -19,7 +19,6 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Unique;
 use Laravel\Fortify\Contracts\PasskeyUser;
 use Laravel\Fortify\PasskeyAuthenticatable;
-use Laravel\Fortify\TwoFactorAuthenticatable;
 use Spatie\Permission\Traits\HasRoles;
 
 /**
@@ -33,9 +32,6 @@ use Spatie\Permission\Traits\HasRoles;
  * @property bool $is_active
  * @property bool $is_system
  * @property bool $must_change_password رمز موقت: کاربر باید در اولین ورود رمز خودش را بگذارد
- * @property string|null $two_factor_secret
- * @property string|null $two_factor_recovery_codes
- * @property Carbon|null $two_factor_confirmed_at
  * @property string|null $remember_token
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -47,12 +43,12 @@ use Spatie\Permission\Traits\HasRoles;
  */
 #[Fillable(['name', 'username', 'email', 'password', 'avatar', 'is_active'])]
 // IP ورودها و شماره‌ی نشست داخلی‌اند و هرگز در JSON (از جمله props سایت عمومی) نمی‌آیند
-#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'session_epoch', 'last_login_ip', 'previous_login_ip', 'last_login_at', 'previous_login_at'])]
+#[Hidden(['password', 'remember_token', 'session_epoch', 'last_login_ip', 'previous_login_ip', 'last_login_at', 'previous_login_at'])]
 class User extends Authenticatable implements FilamentUser, HasAvatar, MustVerifyEmail, PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
     // HasRoles: نقش‌ها و دسترسی‌های پنل مدیریت (spatie/laravel-permission)
-    use HasFactory, HasRoles, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
+    use HasFactory, HasRoles, Notifiable, PasskeyAuthenticatable;
 
     /**
      * قالب مجاز نام کاربری: فقط حروف لاتین، رقم، نقطه و زیرخط.
@@ -125,7 +121,6 @@ class User extends Authenticatable implements FilamentUser, HasAvatar, MustVerif
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
-            'two_factor_confirmed_at' => 'datetime',
             'is_active' => 'boolean', // کاربر غیرفعال اجازه ورود ندارد
             'is_system' => 'boolean',
             'must_change_password' => 'boolean',
