@@ -130,16 +130,13 @@ class PendingNewsResource extends Resource
             }
             $columns[] = $column;
 
-            // برچسب‌های هشدار صف: خبر بدون تصویر اصلی و خبر تولیدشده خودکار، درست کنار تیتر
+            // برچسب هشدار صف: خبر بدون تصویر اصلی، درست کنار تیتر (نشان RSS و منبع در ستون «منبع» است)
             if ($name === 'title') {
                 $columns[] = TextColumn::make('flags')
                     ->label('برچسب')
                     ->badge()
-                    ->state(fn (News $record): array => array_values(array_filter([
-                        $record->featured_media_id === null ? 'نیاز به آپلود' : null,
-                        $record->is_auto_generated ? 'خودکار' : null,
-                    ])))
-                    ->color(fn (string $state): string => $state === 'نیاز به آپلود' ? 'danger' : 'info');
+                    ->state(fn (News $record): array => $record->featured_media_id === null ? ['نیاز به آپلود'] : [])
+                    ->color('danger');
             }
         }
 

@@ -63,13 +63,13 @@ class NewsRowImporter
      *
      * @throws RowImportException پیام فارسی برای گزارش ردیف
      */
-    public function import(array $row, User $actor): News
+    public function import(array $row, User $actor, ?int $importId = null): News
     {
         try {
             $data = $this->validated($row);
             $this->assertNotDuplicate($data['title_key'], $data['day']);
 
-            return DB::transaction(fn (): News => $this->create($data, $actor));
+            return DB::transaction(fn (): News => $this->create($data, $actor, $importId));
         } catch (RowImportException $exception) {
             throw $exception;
         } catch (ValidationException $exception) {
@@ -340,7 +340,7 @@ class NewsRowImporter
     /**
      * @param  array<string, mixed>  $data  خروجی validated()
      */
-    private function create(array $data, User $actor): News
+    private function create(array $data, User $actor, ?int $importId): News
     {
         /** @var NewsType $type */
         $type = $data['type'];
@@ -364,6 +364,9 @@ class NewsRowImporter
 
         $news->tags()->sync($this->resolveTags($tagNames));
         $this->revisions->syncTags($news);
+
+        // پیوند به ایمپورت برای نشان/فیلتر «منبع خبر»؛ بدون رویداد مدل تا به updated_at و تاریخچه دست نزند
+        $importId === null || News::query()->whereKey($news->getKey())->toBase()->update(['news_import_id' => $importId]);
 
         return $this->workflow->submit($news, $actor);
     }

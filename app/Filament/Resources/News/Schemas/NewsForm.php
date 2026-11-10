@@ -19,6 +19,7 @@ use App\Services\News\NewsFormData;
 use App\Services\News\TagService;
 use App\Services\Seo\NewsSeoInputFactory;
 use App\Services\Seo\SeoAnalyzer;
+use App\Support\NewsSource;
 use App\Support\Slug;
 use Closure;
 use Filament\Facades\Filament;
@@ -231,6 +232,8 @@ class NewsForm
     {
         return [
             Text::make(fn (?News $record): string => 'وضعیت فعلی: '.($record?->status->label() ?? 'پیش‌نویس (پس از ذخیره)')),
+            // نوع منبع (دستی، RSS با نام فید، بکاپ، اکسل)؛ خبر جدید هنوز ذخیره نشده و دستی است
+            Text::make(fn (?News $record): string => 'نوع منبع: '.($record?->exists ? NewsSource::labelFor($record) : NewsSource::options()[NewsSource::MANUAL])),
             // لینک منبع خبر خودکار: فقط برای دبیر به بالا و فقط در پنل (در سایت عمومی هرگز نمی‌آید)
             Text::make(fn (?News $record): HtmlString => new HtmlString(
                 'منبع خبر (فقط برای مدیران): <a href="'.e((string) $record?->source_url).'" target="_blank" rel="noopener noreferrer nofollow" dir="ltr">'.e((string) $record?->source_url).'</a>',

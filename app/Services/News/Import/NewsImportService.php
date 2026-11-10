@@ -99,7 +99,7 @@ class NewsImportService
 
         foreach ($rows as $item) {
             try {
-                $this->rowImporter->import($item['values'], $actor);
+                $this->rowImporter->import($item['values'], $actor, (int) $import->getKey());
                 $imported++;
             } catch (RowImportException $exception) {
                 if (count($errors) < NewsImport::MAX_STORED_ERRORS) {

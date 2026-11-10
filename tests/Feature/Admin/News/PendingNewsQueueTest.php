@@ -53,7 +53,7 @@ class PendingNewsQueueTest extends TestCase
         }
 
         // پیش‌فرض: تصویر، تیتر (با دسته زیرش)، برچسب‌ها، زمان؛ بقیه با «انتخاب ستون»
-        $this->assertSame(['thumb', 'title', 'flags', 'published_at'], $visible);
+        $this->assertSame(['thumb', 'title', 'flags', 'source', 'published_at'], $visible);
         $this->assertEqualsCanonicalizing(['category', 'author.name', 'status', 'is_breaking', 'views_count', 'reject_reason'], $hidden);
         foreach ($table->getColumns() as $column) {
             if ($column->isToggledHiddenByDefault()) {
@@ -92,9 +92,9 @@ class PendingNewsQueueTest extends TestCase
 
         $component = Livewire::test(ListPendingNews::class);
         $component->assertTableColumnStateSet('flags', ['نیاز به آپلود'], $needsUpload)
-            ->assertTableColumnStateSet('flags', ['خودکار'], $auto)
-            ->assertSee('نیاز به آپلود')
-            ->assertSee('خودکار');
+            ->assertTableColumnStateNotSet('flags', ['نیاز به آپلود'], $auto)
+            ->assertTableColumnStateSet('source', 'RSS', $auto)
+            ->assertSee('نیاز به آپلود');
     }
 
     public function test_navigation_badge_counts_pending_and_refreshes_on_change(): void
