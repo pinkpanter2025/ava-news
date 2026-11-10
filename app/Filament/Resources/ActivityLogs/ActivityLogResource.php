@@ -3,13 +3,19 @@
 namespace App\Filament\Resources\ActivityLogs;
 
 use App\Filament\Resources\ActivityLogs\Pages\ListActivityLogs;
+use App\Models\TextReplacementRun;
 use App\Models\User;
+use App\Services\AdminActionException;
+use App\Services\TextReplace\TextReplaceService;
 use App\Support\ActivityLabels;
 use App\Support\PersianFormat;
 use BackedEnum;
 use Carbon\Carbon;
+use Filament\Actions\Action;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
@@ -24,6 +30,7 @@ use UnitEnum;
 /**
  * لاگ فعالیت‌های پنل (سردبیر و مدیر کل): فقط مشاهده، با فیلتر کاربر، نوع و بازه‌ی تاریخ.
  * هیچ ایجاد، ویرایش یا حذفی وجود ندارد. متن‌های لاگ از ورودی کاربران می‌آیند و همه escape می‌شوند.
+ * تنها اقدام: «برگرداندن این جایگزینی» روی ردیف اجرای ابزار جایگزینی متن (فقط مدیر کل).
  */
 class ActivityLogResource extends Resource
 {
@@ -67,7 +74,7 @@ class ActivityLogResource extends Resource
     /** عامل رویداد یک‌جا با کوئری اصلی خوانده می‌شود (بدون N+1) */
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->with('causer');
+        return parent::getEloquentQuery()->with(['causer', 'subject']);
     }
 
     public static function table(Table $table): Table
@@ -145,7 +152,41 @@ class ActivityLogResource extends Resource
                         return $indicators;
                     }),
             ])
+            ->recordActions([self::revertTextReplacementAction()])
             ->emptyStateHeading('هنوز فعالیتی ثبت نشده');
+    }
+
+    /** همان برگرداندن صفحه‌ی «جایگزینی متن»؛ فقط روی ردیف «اجرا شد» و تا وقتی چیزی برای برگرداندن مانده */
+    private static function revertTextReplacementAction(): Action
+    {
+        $run = fn (Activity $record): ?TextReplacementRun => $record->event === 'text_replaced' && $record->subject instanceof TextReplacementRun ? $record->subject : null;
+
+        return Action::make('revertTextReplacement')
+            ->label('برگرداندن این جایگزینی')
+            ->icon(Heroicon::OutlinedArrowUturnLeft)
+            ->color('warning')
+            ->visible(function (Activity $record) use ($run): bool {
+                $user = Filament::auth()->user();
+
+                return $user instanceof User && $user->hasRole('super_admin') && ($run($record)?->canBeReverted() ?? false);
+            })
+            ->requiresConfirmation()
+            ->modalDescription('همه‌ی فیلدهایی که این اجرا عوض کرد به متن قبلی برمی‌گردند؛ فیلدی که بعداً دستی ویرایش شده دست نمی‌خورد.')
+            ->action(function (Activity $record) use ($run): void {
+                $user = Filament::auth()->user();
+                $target = $run($record);
+                abort_unless($user instanceof User && $user->hasRole('super_admin') && $target !== null, 403);
+
+                try {
+                    $result = app(TextReplaceService::class)->revert($target, $user);
+                } catch (AdminActionException $exception) {
+                    Notification::make()->danger()->title($exception->getMessage())->send();
+
+                    return;
+                }
+
+                Notification::make()->success()->title('جایگزینی برگردانده شد')->body($result['reverted'].' فیلد برگشت.')->send();
+            });
     }
 
     public static function getPages(): array

@@ -22,6 +22,7 @@ final class ActivityLabels
         'system' => 'سیستم',
         'tags' => 'برچسب‌ها',
         'backups' => 'پشتیبان‌گیری',
+        'text_replace' => 'جایگزینی متن',
         'default' => 'عمومی',
     ];
 
@@ -44,6 +45,7 @@ final class ActivityLabels
         'NewsletterSubscriber' => 'مشترک خبرنامه',
         'AdSlot' => 'جایگاه تبلیغ',
         'PriceItem' => 'قلم قیمت',
+        'TextReplacementRun' => 'جایگزینی متن',
     ];
 
     public static function type(?string $logName): string

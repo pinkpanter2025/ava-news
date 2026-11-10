@@ -8,6 +8,7 @@ use App\Filament\Pages\FeatureManagement;
 use App\Filament\Pages\RolePermissions;
 use App\Filament\Pages\SiteSettings;
 use App\Filament\Pages\StorageManagement;
+use App\Filament\Pages\TextReplacement;
 use App\Filament\Resources;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Feature\Admin\InteractsWithAdminPanel;
@@ -61,6 +62,7 @@ class RoleAccessMatrixTest extends TestCase
             'نقش‌ها' => [RolePermissions::class, [0, 0, 0, 1]],
             'پشتیبان' => [BackupManagement::class, [0, 0, 0, 1]],
             'فضا' => [StorageManagement::class, [0, 0, 0, 1]],
+            'جایگزینی متن' => [TextReplacement::class, [0, 0, 0, 1]],
         ];
     }
 

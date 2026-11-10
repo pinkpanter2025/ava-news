@@ -88,8 +88,17 @@ class RedirectService
             return null;
         }
 
-        $from = RedirectPath::normalize('/news/'.$news->getKey().'/'.$oldSlug);
-        $to = RedirectPath::normalize('/news/'.$news->getKey().'/'.$newSlug);
+        return $this->handlePathChange('/news/'.$news->getKey().'/'.$oldSlug, '/news/'.$news->getKey().'/'.$newSlug);
+    }
+
+    /**
+     * ریدایرکت ۳۰۱ سیستمی از آدرس قدیمی به آدرس تازه‌ی یک صفحه‌ی عمومی (با همان قواعد بالا: بدون زنجیره و بدون حلقه).
+     * ابزار «جایگزینی متن» برای نامک صفحه و دسته از همین استفاده می‌کند.
+     */
+    public function handlePathChange(string $oldPath, string $newPath): ?Redirect
+    {
+        $from = RedirectPath::normalize($oldPath);
+        $to = RedirectPath::normalize($newPath);
 
         if ($from === $to || ! RedirectPath::isStorable($from) || ! RedirectPath::isStorable($to)) {
             return null;
