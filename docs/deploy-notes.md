@@ -199,7 +199,6 @@ TRUSTED_PROXIES=
 # SESSION_SECURE_COOKIE=true
 # HSTS در production و https خودکار روشن است. قبل از روشن ماندن مطمئن شوید همه‌ی زیردامنه‌ها https دارند
 # SECURITY_HSTS=true
-ADMIN_2FA_REQUIRED=false
 ```
 
 - هدرهای امنیتی (CSP، HSTS، nosniff، Referrer-Policy، Permissions-Policy، X-Frame-Options) را خود برنامه می‌فرستد؛ در Nginx دوباره اضافه نکنید (تکرار CSP یعنی سخت‌ترین ترکیب و خراب شدن صفحه).

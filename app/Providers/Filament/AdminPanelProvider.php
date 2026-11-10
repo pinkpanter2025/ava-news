@@ -12,7 +12,6 @@ use App\Http\Controllers\Admin\FormDraftController;
 use App\Http\Controllers\Admin\SessionKeepAliveController;
 use App\Http\Middleware\Admin\AuthenticateAdmin;
 use App\Http\Middleware\Admin\EnforceSessionEpoch;
-use App\Http\Middleware\Admin\EnsureAdminTwoFactorIsEnabled;
 use App\Http\Middleware\Admin\ForcePasswordChange;
 use App\Http\Middleware\Admin\LogoutIdleAdmin;
 use App\Http\Middleware\Admin\NoIndexAdmin;
@@ -22,7 +21,6 @@ use App\Services\Auth\AdminSecurity;
 use App\Services\Auth\AdminSessions;
 use App\Support\Admin\DashboardLinks;
 use App\Support\AdminPanelPath;
-use Filament\Auth\MultiFactor\App\AppAuthentication;
 use Filament\Enums\ThemeMode;
 use Filament\Facades\Filament;
 use Filament\FontProviders\LocalFontProvider;
@@ -139,14 +137,6 @@ class AdminPanelProvider extends PanelProvider
             ->authGuard((string) config('admin.guard'))
             ->login(Login::class)
             ->profile(MyProfile::class)
-            // با ADMIN_2FA_REQUIRED روشن/خاموش می‌شود؛ وقتی خاموش است هیچ روش دومرحله‌ای ثبت نمی‌شود،
-            // پس ورود فقط با ایمیل و رمز است و صفحه تنظیم کد هم نمایش داده نمی‌شود.
-            // Closure است تا مقدار config در لحظه درخواست خوانده شود، نه فقط یک بار هنگام ساخت پنل.
-            ->multiFactorAuthentication(
-                fn (): array => self::isTwoFactorRequired() ? [AppAuthentication::make()->recoverable()] : [],
-                isRequired: fn (): bool => self::isTwoFactorRequired(),
-            )
-            ->multiFactorAuthenticationRequiredMiddlewareName(EnsureAdminTwoFactorIsEnabled::class)
             ->brandName(fn (): string => $this->brandName())
             ->brandLogo(fn (): HtmlString => $this->brandLogo())
             // ارتفاع بلندترین میله موج (۳۶px)
@@ -238,11 +228,6 @@ class AdminPanelProvider extends PanelProvider
             ],
             'version' => (string) @filemtime(public_path('js/admin/session-guard.js')),
         ])->render();
-    }
-
-    private static function isTwoFactorRequired(): bool
-    {
-        return (bool) config('admin.two_factor_required');
     }
 
     /**

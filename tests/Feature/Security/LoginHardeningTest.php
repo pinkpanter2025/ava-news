@@ -35,13 +35,11 @@ class LoginHardeningTest extends TestCase
 
         $this->setUpAdminPanel();
         Cache::flush();
-        // تصمیم مدیر پروژه: ورود پنل بدون ۲FA
-        config(['admin.two_factor_required' => false]);
     }
 
     private function editor(string $password = self::STRONG): User
     {
-        $user = $this->makePanelUser('editor', withTwoFactor: false, username: 'editor_one');
+        $user = $this->makePanelUser('editor', username: 'editor_one');
         $user->password = $password;
         $user->save();
 
@@ -121,7 +119,7 @@ class LoginHardeningTest extends TestCase
         $this->assertTrue($weak->fresh()->must_change_password);
 
         auth('admin')->logout();
-        $strong = $this->makePanelUser('editor', withTwoFactor: false);
+        $strong = $this->makePanelUser('editor');
         $strong->password = self::STRONG;
         $strong->save();
         $this->tryLogin($strong->email, self::STRONG)->assertHasNoErrors();
@@ -184,7 +182,7 @@ class LoginHardeningTest extends TestCase
 
     public function test_super_admin_can_revoke_sessions_lock_and_unlock_a_user(): void
     {
-        $admin = $this->makePanelUser('super_admin', withTwoFactor: false);
+        $admin = $this->makePanelUser('super_admin');
         $target = $this->editor();
         $this->actingAs($admin, 'admin');
 

@@ -32,36 +32,24 @@ class AdminLoginTest extends TestCase
             ->call('authenticate');
     }
 
-    public function test_staff_logs_in_with_email_password_and_valid_totp_code(): void
+    public function test_staff_logs_in_with_email_and_password_only(): void
     {
         $editor = $this->makePanelUser('editor');
 
-        $component = $this->submitPassword($editor)->assertHasNoErrors();
-
-        // رمز درست به‌تنهایی کافی نیست: هنوز وارد نشده و منتظر کد دومرحله‌ای است
-        $this->assertGuest('admin');
-        $this->assertNotNull($component->get('userUndertakingMultiFactorAuthentication'));
-
-        $component
-            ->set('data.multiFactor.app.code', $this->currentTotpCode($editor))
-            ->call('authenticate')
+        // ورود یک‌مرحله‌ای است: ایمیل + رمز (+ کپچا که در تست‌ها خاموش است) مستقیم به داشبورد می‌برد
+        $this->submitPassword($editor)
             ->assertHasNoErrors()
             ->assertRedirect($this->dashboardUrl());
 
         $this->assertAuthenticatedAs($editor, 'admin');
     }
 
-    public function test_staff_logs_in_with_username_case_insensitively_and_valid_totp_code(): void
+    public function test_staff_logs_in_with_username_case_insensitively(): void
     {
         $editor = $this->makePanelUser('editor', username: 'ava.editor');
 
         // بزرگی و کوچکی حروف مهم نیست، چون نام کاربری با حروف کوچک ذخیره و جست‌وجو می‌شود
-        $component = $this->submitPassword($editor, login: 'Ava.Editor')->assertHasNoErrors();
-        $this->assertGuest('admin');
-
-        $component
-            ->set('data.multiFactor.app.code', $this->currentTotpCode($editor))
-            ->call('authenticate')
+        $this->submitPassword($editor, login: 'Ava.Editor')
             ->assertHasNoErrors()
             ->assertRedirect($this->dashboardUrl());
 
@@ -110,25 +98,9 @@ class AdminLoginTest extends TestCase
         $this->assertStringNotContainsString('wrong-secret-value', (string) json_encode($activity->getAttributes()));
     }
 
-    public function test_staff_logs_in_with_password_only_when_two_factor_is_disabled(): void
+    public function test_limits_and_logging_stay_active(): void
     {
-        config(['admin.two_factor_required' => false]);
-
-        // هم کاربری که کد ندارد و هم کاربری که قبلاً کد تنظیم کرده، فقط با رمز وارد می‌شوند
-        foreach ([$this->makePanelUser('editor', withTwoFactor: false), $this->makePanelUser('editor')] as $editor) {
-            $this->submitPassword($editor)
-                ->assertHasNoErrors()
-                ->assertRedirect($this->dashboardUrl());
-
-            $this->assertAuthenticatedAs($editor, 'admin');
-            auth('admin')->logout();
-        }
-    }
-
-    public function test_limits_and_logging_stay_active_when_two_factor_is_disabled(): void
-    {
-        config(['admin.two_factor_required' => false]);
-        $editor = $this->makePanelUser('editor', withTwoFactor: false);
+        $editor = $this->makePanelUser('editor');
 
         for ($attempt = 1; $attempt <= 5; $attempt++) {
             $this->submitPassword($editor, 'wrong-password')->assertHasErrors(['data.login']);
@@ -139,23 +111,6 @@ class AdminLoginTest extends TestCase
         $this->assertGuest('admin');
         $this->assertSame(5, Activity::query()->where('event', 'login_failed')->count());
         $this->assertSame(1, Activity::query()->where('event', 'login_locked')->count());
-    }
-
-    public function test_wrong_totp_code_is_rejected_and_logged(): void
-    {
-        $editor = $this->makePanelUser('editor');
-
-        $this->submitPassword($editor)
-            ->set('data.multiFactor.app.code', '000000')
-            ->call('authenticate')
-            ->assertHasErrors(['data.multiFactor.app.code']);
-
-        $this->assertGuest('admin');
-        $this->assertDatabaseHas('activity_log', [
-            'log_name' => LogAuthenticationActivity::LOG_NAME,
-            'event' => 'two_factor_failed',
-            'subject_id' => $editor->id,
-        ]);
     }
 
     public function test_member_and_inactive_staff_cannot_log_in_even_with_correct_password(): void
@@ -180,26 +135,25 @@ class AdminLoginTest extends TestCase
             $this->submitPassword($editor, 'wrong-password')->assertHasErrors(['data.login']);
         }
 
-        // تلاش ششم حتی با رمز درست رد می‌شود (به مرحله کد دومرحله‌ای هم نمی‌رسد): قفل موقت ۱۵ دقیقه
+        // تلاش ششم حتی با رمز درست رد می‌شود: قفل موقت ۱۵ دقیقه
         $sixth = $this->submitPassword($editor)->assertHasErrors(['data.login']);
-        $this->assertNull($sixth->get('userUndertakingMultiFactorAuthentication'));
         $this->assertStringContainsString('بسته است', (string) $sixth->errors()->first('data.login'));
         $this->assertGuest('admin');
 
         // یک دقیقه بعد هنوز قفل است؛ بعد از ۱۵ دقیقه دوباره مجاز
         $this->travel(61)->seconds();
-        $this->assertNull($this->submitPassword($editor)->get('userUndertakingMultiFactorAuthentication'));
+        $this->submitPassword($editor)->assertHasErrors(['data.login']);
+        $this->assertGuest('admin');
         $this->travel(15)->minutes();
-        $this->assertNotNull($this->submitPassword($editor)->get('userUndertakingMultiFactorAuthentication'));
+        $this->submitPassword($editor)->assertHasNoErrors();
+        $this->assertAuthenticatedAs($editor, 'admin');
     }
 
     public function test_successful_login_is_logged(): void
     {
         $editor = $this->makePanelUser('editor');
 
-        $this->submitPassword($editor)
-            ->set('data.multiFactor.app.code', $this->currentTotpCode($editor))
-            ->call('authenticate');
+        $this->submitPassword($editor);
 
         $activity = Activity::query()->where('log_name', LogAuthenticationActivity::LOG_NAME)
             ->where('event', 'login')->sole();

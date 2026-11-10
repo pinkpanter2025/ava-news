@@ -17,7 +17,6 @@ use Filament\Schemas\Components\Component;
 use Filament\Schemas\Schema;
 use Filament\Support\Components\Attributes\Exposed;
 use Filament\Support\Components\Attributes\Unexposed;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\HtmlString;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
@@ -28,19 +27,11 @@ use SensitiveParameter;
  *
  * ترتیب بررسی در هر تلاش: ۱) محدودیت تلاش Filament (۵ بار در دقیقه برای هر IP)
  * ۲) کپچا ۳) رمز. چون کپچا بعد از محدودیت بررسی می‌شود، کپچای غلط هم یک تلاش حساب می‌شود
- * و نمی‌توان با کپچای غلط محدودیت را دور زد. کد دومرحله‌ای جداگانه (۵ بار برای هر کاربر) محدود می‌شود.
+ * و نمی‌توان با کپچای غلط محدودیت را دور زد.
  */
 class Login extends BaseLogin
 {
     public const CAPTCHA_ERROR = 'کد امنیتی نادرست است یا منقضی شده.';
-
-    /**
-     * شناسه ورودی (ایمیل یا نام کاربری) که کپچای آن در مرحله اول درست بوده است.
-     * در مرحله دوم (کد دومرحله‌ای) فقط برای همین شناسه کپچا دوباره خواسته نمی‌شود؛ اگر کسی وسط کار
-     * شناسه را عوض کند، باید دوباره کپچا بدهد. Locked است تا مرورگر نتواند آن را تغییر دهد.
-     */
-    #[Locked]
-    public ?string $captchaPassedFor = null;
 
     /**
      * شماره نسخه تصویر کپچا؛ بعد از هر تلاش یکی زیاد می‌شود تا آدرس تصویر عوض شود
@@ -51,7 +42,7 @@ class Login extends BaseLogin
 
     /**
      * گزینه «مرا به خاطر بسپار» عمداً حذف شده است:
-     * کوکی remember بعد از خروج خودکار بی‌کاری، کاربر را بدون رمز و کد دومرحله‌ای دوباره وارد می‌کرد.
+     * کوکی remember بعد از خروج خودکار بی‌کاری، کاربر را بدون رمز و کپچا دوباره وارد می‌کرد.
      */
     #[Unexposed]
     public function form(Schema $schema): Schema
@@ -68,12 +59,11 @@ class Login extends BaseLogin
      * همان ورود Filament، به‌علاوه:
      * - قفل موقت پیش‌رونده برای هر حساب و هر IP (پیش‌فرض ۵ تلاش ← ۱۵ دقیقه)؛ در زمان قفل حتی رمز درست هم پذیرفته نمی‌شود؛
      * - رمز فعلیِ ضعیف (پیش از سیاست تازه) پاک نمی‌شود ولی پرچم «تغییر اجباری رمز» می‌خورد؛
-     * - ثبت لاگ کد دومرحله‌ای نادرست و باطل کردن کپچا بعد از هر تلاش.
+     * - باطل کردن کپچا بعد از هر تلاش.
      */
     #[Exposed]
     public function authenticate(): ?LoginResponse
     {
-        $wasInSecondStep = $this->isInMultiFactorStep();
         $login = trim((string) ($this->data['login'] ?? ''));
         $password = (string) ($this->data['password'] ?? '');
         $ip = (string) request()->ip();
@@ -87,7 +77,6 @@ class Login extends BaseLogin
 
             $response = parent::authenticate();
         } catch (ValidationException $exception) {
-            $this->logTwoFactorFailureIfChallenged();
             // تلاش در زمان قفل دوباره شمرده نمی‌شود (قفل را بی‌پایان تمدید نکند)
             if ($secondsLeft === 0) {
                 $this->recordFailedAttempt($lockout, $login, $ip);
@@ -95,10 +84,7 @@ class Login extends BaseLogin
 
             throw $exception;
         } finally {
-            // در مرحله دوم که هنوز منتظر کد است، کپچایی نمایش داده نمی‌شود و نباید عوض شود
-            if (! ($wasInSecondStep && $this->isInMultiFactorStep())) {
-                $this->resetCaptcha();
-            }
+            $this->resetCaptcha();
         }
 
         $user = Filament::auth()->user();
@@ -147,7 +133,7 @@ class Login extends BaseLogin
     {
         $login = trim((string) ($data['login'] ?? ''));
 
-        $this->ensureCaptchaIsValid($login, $data['captcha'] ?? null);
+        $this->ensureCaptchaIsValid($data['captcha'] ?? null);
 
         $identifier = str_contains($login, '@')
             ? ['email' => $login]
@@ -183,8 +169,7 @@ class Login extends BaseLogin
         return TextInput::make('captcha')
             ->label('کد امنیتی')
             ->visible(fn (): bool => app(CaptchaService::class)->isEnabled())
-            // در مرحله دوم فرم اول پنهان است ولی دوباره اعتبارسنجی می‌شود؛ آنجا کپچا لازم نیست
-            ->required(fn (): bool => ! $this->isInMultiFactorStep())
+            ->required()
             ->maxLength(10)
             ->autocomplete(false)
             ->inputMode('numeric')
@@ -194,30 +179,14 @@ class Login extends BaseLogin
             ])->render()));
     }
 
-    /**
-     * در مرحله دوم، فقط اگر شناسه همان شناسه‌ای باشد که کپچای آن قبلاً درست بوده، کپچا لازم نیست.
-     * در غیر این صورت به مرحله اول برمی‌گردیم تا بدون کپچای معتبر به مرحله کد دومرحله‌ای نرسد.
-     */
-    private function ensureCaptchaIsValid(string $login, mixed $input): void
+    /** کپچا در هر تلاش ورود لازم است (وقتی کپچا روشن باشد) */
+    private function ensureCaptchaIsValid(mixed $input): void
     {
         $captcha = app(CaptchaService::class);
 
-        if (! $captcha->isEnabled()) {
-            return;
-        }
-
-        if ($this->isInMultiFactorStep() && is_string($this->captchaPassedFor) && hash_equals($this->captchaPassedFor, $login)) {
-            return;
-        }
-
-        if (! $captcha->verify(is_string($input) ? $input : null)) {
-            $this->userUndertakingMultiFactorAuthentication = null;
-            $this->captchaPassedFor = null;
-
+        if ($captcha->isEnabled() && ! $captcha->verify(is_string($input) ? $input : null)) {
             throw ValidationException::withMessages(['data.captcha' => self::CAPTCHA_ERROR]);
         }
-
-        $this->captchaPassedFor = $login;
     }
 
     /** کد فعلی باطل، فیلد خالی و تصویر تازه می‌شود؛ تا هر کد فقط برای یک تلاش ورود قابل استفاده باشد */
@@ -227,33 +196,5 @@ class Login extends BaseLogin
 
         $this->captchaVersion++;
         $this->data = [...($this->data ?? []), 'captcha' => null];
-
-        // خطای ورود یعنی مرحله اول دوباره نمایش داده می‌شود؛ شناسه تأییدشده دیگر معتبر نیست
-        if (! $this->isInMultiFactorStep()) {
-            $this->captchaPassedFor = null;
-        }
-    }
-
-    private function isInMultiFactorStep(): bool
-    {
-        return filled($this->userUndertakingMultiFactorAuthentication);
-    }
-
-    /**
-     * اگر خطای اعتبارسنجی در مرحله دوم رخ داده باشد (رمز قبلاً درست بوده)، ثبت می‌شود.
-     * رمز نادرست در مرحله اول از طریق رویداد Failed لاراول جداگانه ثبت می‌شود و اینجا تکرار نمی‌شود،
-     * چون Filament در آن حالت وضعیت مرحله دوم را خالی می‌کند.
-     */
-    private function logTwoFactorFailureIfChallenged(): void
-    {
-        if (! $this->isInMultiFactorStep()) {
-            return;
-        }
-
-        $user = $this->getUserUndertakingMultiFactorAuthentication();
-
-        if ($user instanceof Model) {
-            app(LogAuthenticationActivity::class)->logTwoFactorFailure($user, Filament::getAuthGuard());
-        }
     }
 }

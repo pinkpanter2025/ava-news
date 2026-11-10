@@ -43,22 +43,14 @@ class AdminLoginCaptchaTest extends TestCase
             ->call('authenticate');
     }
 
-    public function test_correct_captcha_leads_to_two_factor_step_and_dashboard_without_asking_captcha_again(): void
+    public function test_correct_captcha_and_password_lead_straight_to_the_dashboard(): void
     {
         $editor = $this->makePanelUser('editor', username: 'captcha_editor');
 
-        $component = Livewire::test(Login::class)
+        Livewire::test(Login::class)
             ->set('data.login', 'captcha_editor')
             ->set('data.password', 'password')
             ->set('data.captcha', $this->captcha()->generate())
-            ->call('authenticate')
-            ->assertHasNoErrors();
-
-        $this->assertNotNull($component->get('userUndertakingMultiFactorAuthentication'));
-
-        // مرحله دوم: کپچا مصرف شده و دوباره خواسته نمی‌شود
-        $component
-            ->set('data.multiFactor.app.code', $this->currentTotpCode($editor))
             ->call('authenticate')
             ->assertHasNoErrors()
             ->assertRedirect($this->dashboardUrl());
@@ -77,16 +69,15 @@ class AdminLoginCaptchaTest extends TestCase
             ->assertHasNoErrors(['data.login']);
 
         $this->assertSame([Login::CAPTCHA_ERROR], $component->errors()->get('data.captcha'));
-        // رمز درست بود ولی بدون کپچای معتبر به مرحله دومرحله‌ای نمی‌رسد
-        $this->assertNull($component->get('userUndertakingMultiFactorAuthentication'));
+        // رمز درست بود ولی بدون کپچای معتبر وارد نمی‌شود
         $this->assertGuest('admin');
     }
 
     public function test_missing_captcha_is_rejected(): void
     {
-        $component = $this->submit($this->makePanelUser('editor'), null)->assertHasErrors(['data.captcha']);
+        $this->submit($this->makePanelUser('editor'), null)->assertHasErrors(['data.captcha']);
 
-        $this->assertNull($component->get('userUndertakingMultiFactorAuthentication'));
+        $this->assertGuest('admin');
     }
 
     public function test_captcha_code_is_single_use_even_after_a_failed_attempt(): void
@@ -99,15 +90,16 @@ class AdminLoginCaptchaTest extends TestCase
 
         // همان کد دوباره (حتی با رمز درست) رد می‌شود
         $this->submit($editor, $code, component: $component)->assertHasErrors(['data.captcha']);
-        $this->assertNull($component->get('userUndertakingMultiFactorAuthentication'));
+        $this->assertGuest('admin');
     }
 
-    public function test_captcha_code_cannot_be_reused_after_a_successful_first_step(): void
+    public function test_captcha_code_cannot_be_reused_after_a_successful_login(): void
     {
         $editor = $this->makePanelUser('editor');
         $code = $this->captcha()->generate();
 
         $this->submit($editor, $code)->assertHasNoErrors();
+        auth('admin')->logout();
 
         // کامپوننت تازه (مثلاً تب دیگر) با همان کد
         $this->submit($editor, $code)->assertHasErrors(['data.captcha']);
@@ -133,26 +125,9 @@ class AdminLoginCaptchaTest extends TestCase
 
         // کاربر با صفحه‌کلید فارسی رقم فارسی تایپ می‌کند
         $persianCode = strtr($code, ['0' => '۰', '1' => '۱', '2' => '۲', '3' => '۳', '4' => '۴', '5' => '۵', '6' => '۶', '7' => '۷', '8' => '۸', '9' => '۹']);
-        $component = $this->submit($editor, $persianCode)->assertHasNoErrors();
+        $this->submit($editor, $persianCode)->assertHasNoErrors();
 
-        $this->assertNotNull($component->get('userUndertakingMultiFactorAuthentication'));
-    }
-
-    public function test_changing_the_login_in_two_factor_step_requires_a_new_captcha(): void
-    {
-        $editor = $this->makePanelUser('editor');
-        $other = $this->makePanelUser('editor');
-
-        $component = $this->submit($editor, $this->captcha()->generate())->assertHasNoErrors();
-        $this->assertNotNull($component->get('userUndertakingMultiFactorAuthentication'));
-
-        // دستکاری شناسه وسط مرحله دوم نباید بدون کپچا به مرحله دومرحله‌ای کاربر دیگر برسد
-        $component
-            ->set('data.login', $other->email)
-            ->call('authenticate')
-            ->assertHasErrors(['data.captcha']);
-
-        $this->assertNull($component->get('userUndertakingMultiFactorAuthentication'));
+        $this->assertAuthenticatedAs($editor, 'admin');
     }
 
     public function test_wrong_captcha_counts_toward_the_login_rate_limit(): void
@@ -164,12 +139,12 @@ class AdminLoginCaptchaTest extends TestCase
         }
 
         // تلاش ششم حتی با کپچا و رمز درست رد می‌شود (کپچای غلط هم تلاش ناموفق است و قفل می‌کند)
-        $sixth = $this->submit($editor, $this->captcha()->generate())->assertHasErrors(['data.login']);
-        $this->assertNull($sixth->get('userUndertakingMultiFactorAuthentication'));
+        $this->submit($editor, $this->captcha()->generate())->assertHasErrors(['data.login']);
         $this->assertGuest('admin');
 
         $this->travel(16)->minutes();
-        $this->assertNotNull($this->submit($editor, $this->captcha()->generate())->get('userUndertakingMultiFactorAuthentication'));
+        $this->submit($editor, $this->captcha()->generate())->assertHasNoErrors();
+        $this->assertAuthenticatedAs($editor, 'admin');
     }
 
     public function test_login_page_shows_captcha_image_and_new_code_button(): void

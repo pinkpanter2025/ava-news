@@ -57,20 +57,6 @@ class LogAuthenticationActivity
     }
 
     /**
-     * رمز درست ولی کد دومرحله‌ای (یا کد بازیابی) نادرست؛ لاراول برای این حالت رویدادی ندارد،
-     * پس صفحه ورود پنل مستقیم این متد را صدا می‌زند. رمز درست بوده، پس این نشانه جدی‌تری از نفوذ است.
-     */
-    public function logTwoFactorFailure(Model $user, string $guard): void
-    {
-        activity(self::LOG_NAME)
-            ->event('two_factor_failed')
-            ->causedByAnonymous()
-            ->performedOn($user)
-            ->withProperties($this->requestContext($guard) + ['email' => $user->getAttribute('email')])
-            ->log('two_factor_failed');
-    }
-
-    /**
      * فقط کلیدهای شناسه از اطلاعات ورود برداشته می‌شوند (فهرست سفید)، تا رمز یا فیلد دیگری هرگز وارد لاگ نشود.
      *
      * @param  array<mixed>  $credentials

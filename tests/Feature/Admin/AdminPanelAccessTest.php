@@ -62,24 +62,18 @@ class AdminPanelAccessTest extends TestCase
 
     public function test_public_site_login_does_not_grant_panel_access(): void
     {
-        // ورود از سایت عمومی (گارد web) نباید ورود دومرحله‌ای پنل را دور بزند
+        // ورود از سایت عمومی (گارد web) نباید ورود پنل (رمز + کپچا) را دور بزند
         $this->actingAs($this->makePanelUser('editor'), 'web')
             ->get($this->dashboardUrl())
             ->assertRedirect($this->loginUrl());
     }
 
-    public function test_staff_without_two_factor_is_forced_to_set_it_up(): void
+    public function test_panel_has_no_two_factor_step(): void
     {
-        $this->actingAs($this->makePanelUser('editor', withTwoFactor: false), 'admin')
-            ->get($this->dashboardUrl())
-            ->assertRedirect(Filament::getPanel('admin')->getSetUpRequiredMultiFactorAuthenticationUrl());
-    }
+        // تصمیم مدیر پروژه: ورود دومرحله‌ای پنل ساخته نمی‌شود؛ کارمند واردشده مستقیم داشبورد را می‌بیند
+        $this->assertFalse(Filament::getPanel('admin')->hasMultiFactorAuthentication());
 
-    public function test_two_factor_setup_is_not_shown_when_disabled(): void
-    {
-        config(['admin.two_factor_required' => false]);
-
-        $this->actingAs($this->makePanelUser('editor', withTwoFactor: false), 'admin')
+        $this->actingAs($this->makePanelUser('editor'), 'admin')
             ->get($this->dashboardUrl())
             ->assertOk();
     }

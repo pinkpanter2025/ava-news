@@ -179,17 +179,6 @@ class ProfileTest extends TestCase
         $this->assertTrue($user->fresh()?->must_change_password);
     }
 
-    public function test_two_factor_management_appears_only_when_it_is_on(): void
-    {
-        $this->actingAs($this->makePanelUser('reporter'), 'admin');
-
-        config(['admin.two_factor_required' => true]);
-        $this->assertTrue(Filament::getPanel('admin')->hasMultiFactorAuthentication());
-
-        config(['admin.two_factor_required' => false]);
-        $this->assertFalse(Filament::getPanel('admin')->hasMultiFactorAuthentication());
-    }
-
     public function test_avatar_path_from_the_browser_must_be_a_known_media(): void
     {
         $user = $this->makePanelUser('reporter');

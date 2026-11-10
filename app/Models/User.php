@@ -3,10 +3,6 @@
 namespace App\Models;
 
 use Database\Factories\UserFactory;
-use Filament\Auth\MultiFactor\App\Concerns\InteractsWithAppAuthentication;
-use Filament\Auth\MultiFactor\App\Concerns\InteractsWithAppAuthenticationRecovery;
-use Filament\Auth\MultiFactor\App\Contracts\HasAppAuthentication;
-use Filament\Auth\MultiFactor\App\Contracts\HasAppAuthenticationRecovery;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Models\Contracts\HasAvatar;
 use Filament\Panel;
@@ -40,8 +36,6 @@ use Spatie\Permission\Traits\HasRoles;
  * @property string|null $two_factor_secret
  * @property string|null $two_factor_recovery_codes
  * @property Carbon|null $two_factor_confirmed_at
- * @property string|null $app_authentication_secret
- * @property array<string>|null $app_authentication_recovery_codes
  * @property string|null $remember_token
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -54,12 +48,11 @@ use Spatie\Permission\Traits\HasRoles;
 #[Fillable(['name', 'username', 'email', 'password', 'avatar', 'is_active'])]
 // IP ورودها و شماره‌ی نشست داخلی‌اند و هرگز در JSON (از جمله props سایت عمومی) نمی‌آیند
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'session_epoch', 'last_login_ip', 'previous_login_ip', 'last_login_at', 'previous_login_at'])]
-class User extends Authenticatable implements FilamentUser, HasAppAuthentication, HasAppAuthenticationRecovery, HasAvatar, MustVerifyEmail, PasskeyUser
+class User extends Authenticatable implements FilamentUser, HasAvatar, MustVerifyEmail, PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
     // HasRoles: نقش‌ها و دسترسی‌های پنل مدیریت (spatie/laravel-permission)
-    // InteractsWithAppAuthentication*: ۲FA پنل؛ secret و کدهای بازیابی با cast رمزنگاری‌شده ذخیره و در خروجی JSON پنهان می‌شوند
-    use HasFactory, HasRoles, InteractsWithAppAuthentication, InteractsWithAppAuthenticationRecovery, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
+    use HasFactory, HasRoles, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
 
     /**
      * قالب مجاز نام کاربری: فقط حروف لاتین، رقم، نقطه و زیرخط.
