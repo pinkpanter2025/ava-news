@@ -32,8 +32,12 @@ Schedule::command('ava:ai-pipeline')->everyMinute()->withoutOverlapping();
 Schedule::command('ava:fetch-rss')->everyFiveMinutes()->withoutOverlapping();
 
 // روزانه
-// پشتیبان ۰۳:۰۰ (دیتابیس + رسانه‌ها). عمداً backup:clean زمان‌بندی نشده: حذف خودکار پشتیبان قدیمی با قانون حفظ داده نمی‌خواند.
-Schedule::command('backup:run')->dailyAt('03:00')->withoutOverlapping();
+// پشتیبان: کامل (دیتابیس + همه‌ی فایل‌ها) هفتگی، فقط دیتابیس روزانه، و نگهداری (فقط فایل‌های پشتیبان پاک می‌شود، نه فایل‌های آپلودی)
+// ساعت‌ها (config/ava-backup.php) عمداً فرق دارند تا هم‌زمان اجرا نشوند.
+$backupSchedule = (array) config('ava-backup.schedule');
+Schedule::command('ava:backup --type=full')->weeklyOn((int) $backupSchedule['full_day'], (string) $backupSchedule['full_at'])->withoutOverlapping(180);
+Schedule::command('ava:backup --type=db')->dailyAt((string) $backupSchedule['db_at'])->withoutOverlapping(60);
+Schedule::command('ava:backup-clean')->dailyAt((string) $backupSchedule['clean_at'])->withoutOverlapping();
 // خلاصه‌ی روزانه‌ی خبرنامه: هر ساعت اجرا می‌شود ولی فقط در ساعت تنظیم‌شده (پیش‌فرض ۲۰) و یک‌بار در روز می‌فرستد
 Schedule::command('ava:send-daily-digest')->hourly()->withoutOverlapping();
 // پاک‌سازی بازدیدهای خام قدیمی ۰۳:۳۰ (فقط page_visits، نه آمار روزانه؛ مدت از تنظیمات سایت)

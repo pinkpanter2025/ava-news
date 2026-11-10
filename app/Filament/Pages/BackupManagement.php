@@ -4,9 +4,11 @@ namespace App\Filament\Pages;
 
 use App\Jobs\RestoreDatabaseJob;
 use App\Jobs\RunBackupJob;
+use App\Jobs\VerifyBackupJob;
 use App\Models\User;
 use App\Services\Backup\BackupCatalog;
 use App\Services\Backup\RestoreService;
+use App\Services\Backup\SiteBackupBuilder;
 use App\Services\System\StorageReport;
 use App\Support\PersianFormat;
 use BackedEnum;
@@ -14,14 +16,15 @@ use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use UnitEnum;
 
 /**
  * پشتیبان‌گیری و بازگردانی (فقط مدیر کل).
- * پشتیبان روزانه ۰۳:۰۰ خودکار است؛ «پشتیبان‌گیری همین حالا» و «بازگردانی» هر دو در صف اجرا می‌شوند (به worker صف نیاز است).
- * بازگردانی فقط دیتابیس را برمی‌گرداند و با تایپ کلمه‌ی «بازگردانی» تأیید می‌شود.
+ * کامل هفتگی (دیتابیس + همه‌ی فایل‌ها)، فقط دیتابیس روزانه؛ «پشتیبان‌گیری همین حالا»، بررسی سلامت و «بازگردانی» همگی در صف اجرا می‌شوند (به worker صف نیاز است).
+ * بازگردانی (پشتیبان جدید: دیتابیس + فایل‌ها؛ قدیمی: فقط دیتابیس) با تایپ کلمه‌ی «بازگردانی» تأیید می‌شود.
  */
 class BackupManagement extends Page
 {
@@ -52,42 +55,94 @@ class BackupManagement extends Page
         return $user instanceof User && $user->hasRole('super_admin') && $user->can('system.manage');
     }
 
-    /** @return list<array{name: string, size: string, date: string}> */
+    /** برچسب فارسی نوع پشتیبان */
+    private const TYPE_LABELS = ['full' => 'کامل', 'db' => 'فقط دیتابیس', 'safety' => 'ایمنی (پیش از بازگردانی)', 'legacy' => 'قدیمی (فقط دیتابیس)'];
+
+    /** برچسب فارسی سلامت */
+    private const HEALTH_LABELS = ['healthy' => 'سالم', 'damaged' => 'خراب', 'unchecked' => 'بررسی‌نشده'];
+
+    /** @return list<array{name: string, size: string, date: string, type: string, type_label: string, legacy: bool, health: string, health_label: string, problems: list<string>, parts: list<string>, news: ?int, media: ?int, files: ?int}> */
     public function backups(): array
     {
         return array_map(fn (array $backup): array => [
             'name' => $backup['name'],
             'size' => StorageReport::humanSize($backup['size']),
             'date' => PersianFormat::dateTime($backup['created_at']),
+            'type' => $backup['type'],
+            'type_label' => self::TYPE_LABELS[$backup['type']] ?? $backup['type'],
+            'legacy' => $backup['legacy'],
+            'health' => $backup['health'],
+            'health_label' => self::HEALTH_LABELS[$backup['health']] ?? $backup['health'],
+            'problems' => array_slice($backup['problems'], 0, 3),
+            'parts' => $backup['parts'],
+            'news' => $backup['counts']['news'] ?? null,
+            'media' => $backup['counts']['media'] ?? null,
+            'files' => $backup['counts']['files'] ?? null,
         ], app(BackupCatalog::class)->all());
     }
 
-    public function backupNow(): void
+    /**
+     * گزارش آخرین بازگردانی (۳۰ روز در کش می‌ماند)
+     *
+     * @return array<string, mixed>|null
+     */
+    public function lastRestore(): ?array
+    {
+        $report = Cache::get('ava:backup:last-restore');
+
+        return is_array($report) ? $report : null;
+    }
+
+    /** @param string $type full (پیش‌فرض) یا db */
+    public function backupNow(string $type = SiteBackupBuilder::TYPE_FULL): void
     {
         abort_unless(self::canAccess(), 403);
 
-        RunBackupJob::dispatch($this->currentUserId());
+        $type = $type === SiteBackupBuilder::TYPE_DB ? SiteBackupBuilder::TYPE_DB : SiteBackupBuilder::TYPE_FULL;
 
-        activity('backups')->causedBy(Filament::auth()->user())->event('backup_requested')->log('درخواست پشتیبان‌گیری دستی');
+        RunBackupJob::dispatch($this->currentUserId(), $type);
+
+        activity('backups')->causedBy(Filament::auth()->user())->event('backup_requested')->withProperties(['type' => $type])->log('درخواست پشتیبان‌گیری دستی');
 
         Notification::make()->success()->title('پشتیبان‌گیری در صف قرار گرفت')->body('چند دقیقه‌ی دیگر در فهرست دیده می‌شود.')->send();
     }
 
-    public function download(string $name): ?StreamedResponse
+    /** بررسی دوباره‌ی سلامت (هش همه‌ی فایل‌ها) در صف */
+    public function verify(string $name): void
+    {
+        abort_unless(self::canAccess(), 403);
+
+        if (! app(BackupCatalog::class)->exists($name)) {
+            Notification::make()->danger()->title('این پشتیبان پیدا نشد')->send();
+
+            return;
+        }
+
+        VerifyBackupJob::dispatch($name);
+
+        Notification::make()->success()->title('بررسی سلامت در صف قرار گرفت')->send();
+    }
+
+    /** @param string $part نام یک تکه از پشتیبان چندتکه‌ای؛ خالی = تکه‌ی اول */
+    public function download(string $name, string $part = ''): ?StreamedResponse
     {
         abort_unless(self::canAccess(), 403);
 
         $catalog = app(BackupCatalog::class);
+        $set = $catalog->find($name);
 
-        if (! $catalog->exists($name)) {
+        // تکه فقط از فهرست واقعی همان پشتیبان پذیرفته می‌شود (مسیرنمای مرورگر اثری ندارد)
+        if ($set === null || ($part !== '' && ! in_array($part, $set['parts'], true))) {
             Notification::make()->danger()->title('این پشتیبان پیدا نشد')->send();
 
             return null;
         }
 
-        activity('backups')->causedBy(Filament::auth()->user())->event('backup_downloaded')->withProperties(['backup' => $name])->log('دانلود پشتیبان');
+        $file = $part !== '' ? $part : basename($catalog->diskPath($name));
 
-        return Storage::disk(BackupCatalog::DISK)->download($catalog->diskPath($name), $name);
+        activity('backups')->causedBy(Filament::auth()->user())->event('backup_downloaded')->withProperties(['backup' => $name, 'part' => $file])->log('دانلود پشتیبان');
+
+        return Storage::disk(BackupCatalog::DISK)->download(BackupCatalog::DIRECTORY.'/'.$file, $file);
     }
 
     public function startRestore(string $name): void

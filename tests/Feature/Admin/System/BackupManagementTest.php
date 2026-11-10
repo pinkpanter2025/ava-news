@@ -151,24 +151,33 @@ class BackupManagementTest extends TestCase
         $this->assertDatabaseHas('activity_log', ['event' => 'backup_failed']);
     }
 
-    public function test_daily_backup_is_scheduled_at_three_without_automatic_cleanup(): void
+    public function test_full_weekly_db_daily_and_retention_are_scheduled_at_different_times(): void
     {
         $events = collect(app(Schedule::class)->events());
+        $find = fn (string $command) => $events->first(fn ($event) => str_contains((string) $event->command, $command));
 
-        $backup = $events->first(fn ($event) => str_contains((string) $event->command, 'backup:run'));
-        $this->assertNotNull($backup);
-        $this->assertSame('0 3 * * *', $backup->expression);
-        $this->assertTrue($backup->withoutOverlapping);
-        $this->assertNull($events->first(fn ($event) => str_contains((string) $event->command, 'backup:clean')));
+        $expected = ['ava:backup --type=full' => '30 2 * * 5', 'ava:backup --type=db' => '0 3 * * *', 'ava:backup-clean' => '0 4 * * *'];
+        foreach ($expected as $command => $expression) {
+            $event = $find($command);
+            $this->assertNotNull($event, $command);
+            $this->assertSame($expression, $event->expression, $command);
+            $this->assertTrue($event->withoutOverlapping, $command);
+        }
+        // spatie backup:run قدیمی دیگر زمان‌بندی نیست
+        $this->assertNull($find('backup:run'));
     }
 
     public function test_backups_go_to_a_private_local_disk_and_media_is_included(): void
     {
-        $this->assertSame(['backups'], config('backup.backup.destination.disks'));
         $this->assertSame('private', config('filesystems.disks.backups.visibility'));
         $this->assertNull(config('filesystems.disks.backups.url'));
-        $this->assertContains(storage_path('app/public'), config('backup.backup.source.files.include'));
-        $this->assertNotContains(base_path(), config('backup.backup.source.files.include'));
+        // پشتیبان کامل: همه‌ی رسانه‌ها (public) و فایل‌های ورودی؛ هرگز کد، ریشه‌ی پروژه یا خود پشتیبان‌ها
+        $sources = array_values((array) config('ava-backup.sources'));
+        $this->assertContains(storage_path('app/public'), $sources);
+        $this->assertNotContains(base_path(), $sources);
+        foreach ($sources as $source) {
+            $this->assertStringNotContainsString('backups', (string) $source);
+        }
     }
 
     // ---- دانلود ----

@@ -17,7 +17,9 @@ class ScheduleTest extends TestCase
         'ava:ai-pipeline' => '* * * * *',
         'ava:fetch-rss' => '*/5 * * * *',
         'ava:send-daily-digest' => '0 * * * *',
-        'backup:run' => '0 3 * * *',
+        'ava:backup --type=full' => '30 2 * * 5',
+        'ava:backup --type=db' => '0 3 * * *',
+        'ava:backup-clean' => '0 4 * * *',
         'ava:prune-page-visits' => '30 3 * * *',
         'ava:prune-drafts' => '45 3 * * *',
     ];
@@ -62,7 +64,8 @@ class ScheduleTest extends TestCase
         $registered = array_keys(Artisan::all());
 
         foreach (array_keys(self::EXPECTED) as $command) {
-            $this->assertContains($command, $registered, $command);
+            // کلید می‌تواند گزینه هم داشته باشد (ava:backup --type=db)؛ نام فرمان همان کلمه‌ی اول است
+            $this->assertContains(explode(' ', $command)[0], $registered, $command);
         }
     }
 }

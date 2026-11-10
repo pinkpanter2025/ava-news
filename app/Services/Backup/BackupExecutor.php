@@ -2,22 +2,24 @@
 
 namespace App\Services\Backup;
 
-use Illuminate\Support\Facades\Artisan;
 use RuntimeException;
 
 /**
- * ساخت یک پشتیبان کامل (دیتابیس + رسانه‌ها) با spatie/laravel-backup.
- * Artisan پشت این کلاس است تا تست‌ها جایگزینش کنند و mysqldump واقعی اجرا نشود.
+ * ساخت یک پشتیبان («کامل»، «فقط دیتابیس» یا «ایمنی») و بررسی سلامتش.
+ * کلاس جدا است تا تست‌ها جایگزینش کنند و mysqldump واقعی اجرا نشود.
  */
 class BackupExecutor
 {
-    /** @throws RuntimeException اگر پشتیبان ساخته نشود */
-    public function run(): void
-    {
-        $exitCode = Artisan::call('backup:run');
+    public function __construct(private readonly SiteBackupBuilder $builder, private readonly BackupCatalog $catalog) {}
 
-        if ($exitCode !== 0) {
-            throw new RuntimeException('backup:run failed with exit code '.$exitCode);
+    /** @throws RuntimeException اگر پشتیبان ساخته نشود یا بررسی سلامتش ناموفق باشد */
+    public function run(string $type = SiteBackupBuilder::TYPE_FULL): void
+    {
+        $name = $this->builder->build($type);
+
+        $set = $this->catalog->find($name);
+        if ($set === null || $set['health'] !== BackupCatalog::HEALTHY) {
+            throw new RuntimeException('Backup was created but failed its health check: '.$name);
         }
     }
 }
