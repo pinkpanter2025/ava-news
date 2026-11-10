@@ -39,6 +39,9 @@ class OldImageFetcher
 
     private const ALLOWED_MIMES = ['image/jpeg', 'image/png', 'image/webp'];
 
+    /** سقف مگاپیکسل (عرض × ارتفاع) برای ساخت نسخه‌ها */
+    private const MAX_PIXELS = 40_000_000;
+
     public function __construct(
         private readonly ImageProcessor $images,
         private readonly OldSiteThrottle $throttle,
@@ -208,16 +211,27 @@ class OldImageFetcher
             return null;
         }
 
+        // عکس ده‌ها مگاپیکسلی (حتی با حجم فایل کم) هنگام تبدیل حافظه‌ی PHP را می‌خورد و worker را با خطای کشنده می‌انداخت
+        $size = @getimagesizefromstring($body);
+        if ($size === false || $size[0] * $size[1] > self::MAX_PIXELS) {
+            return null;
+        }
+
         $tmp = tempnam(sys_get_temp_dir(), 'avaold');
         if ($tmp === false || file_put_contents($tmp, $body) === false) {
             return null;
         }
+
+        $previousLimit = ini_get('memory_limit');
+        // تبدیل چند اندازه‌ی WebP از یک عکس بزرگ (حداکثر ۴۰ مگاپیکسل) به حافظه‌ی بیشتری نیاز دارد؛ فقط در همین عملیات و بعد برمی‌گردد
+        ini_set('memory_limit', '1024M');
 
         try {
             $media = $this->images->process($tmp, $this->systemUserId(), (int) config('ava-import.old_site.max_bytes'));
         } catch (InvalidImageException) {
             return null;
         } finally {
+            ini_set('memory_limit', (string) $previousLimit);
             @unlink($tmp);
         }
 
