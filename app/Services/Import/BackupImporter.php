@@ -8,6 +8,7 @@ use App\Models\Category;
 use App\Models\Comment;
 use App\Models\ImportBatch;
 use App\Models\ImportMapEntry;
+use App\Models\Media;
 use App\Models\News;
 use App\Models\Page;
 use App\Models\Tag;
@@ -95,7 +96,6 @@ class BackupImporter
         private readonly PageService $pages,
         private readonly RedirectService $redirects,
         private readonly ImageProcessor $images,
-        private readonly EditorImageStorage $editorImages,
         private readonly RevisionRecorder $revisions,
     ) {}
 
@@ -352,10 +352,15 @@ class BackupImporter
                 // هر دسته‌ی کوچک در یک تراکنش؛ خطای یک خبر فقط همان خبر را به نقطه‌ی ذخیره‌ی خودش برمی‌گرداند
                 DB::transaction(function () use ($rows): void {
                     foreach ($rows as $row) {
+                        // حافظه‌ی نگاشت‌ها هم باید با خود دیتابیس برگردد؛ وگرنه برچسبِ برگشت‌خورده هنوز «موجود» حساب می‌شد
+                        $snapshot = [$this->tagIndex, $this->map];
                         try {
                             DB::transaction(fn () => $this->processArticle($row));
                         } catch (Throwable $exception) {
+                            [$this->tagIndex, $this->map] = $snapshot;
                             report($exception);
+                            // شناسه‌ی منبع (تصادفی، غیرشخصی) و نوع خطا فقط روی کنسول؛ در دیتابیس و گزارش ذخیره نمی‌شود
+                            $this->say('  خطا در خبر '.(string) $row['id'].': '.class_basename($exception).' '.mb_substr($exception->getMessage(), 0, 220));
                             $this->report->rejected('news', 'خطای ذخیره ('.class_basename($exception).')');
                         }
                     }
@@ -768,12 +773,20 @@ class BackupImporter
             }
 
             $out .= substr($html, $pos, $valueStart - $pos);
-            $file = $this->decodeDataUri(substr($html, $valueStart, $end - $valueStart));
-            $replacement = substr($html, $valueStart, $end - $valueStart);
+            $uri = substr($html, $valueStart, $end - $valueStart);
+            $replacement = $uri;
+            // یک تصویر با همان محتوا (اجرای دوباره یا خبر برگشت‌خورده) دوباره ساخته نمی‌شود
+            $mediaKey = 'body:'.sha1($uri);
+            $known = isset($this->map['media'][$mediaKey]) ? Media::query()->find($this->map['media'][$mediaKey]['id']) : null;
+            $file = $known === null ? $this->decodeDataUri($uri) : null;
 
-            if ($file !== null) {
+            if ($known !== null) {
+                $replacement = Storage::disk(ImageProcessor::DISK)->url($known->pathForSize(EditorImageStorage::BODY_SIZE));
+            } elseif ($file !== null) {
                 try {
-                    $replacement = Storage::disk(ImageProcessor::DISK)->url($this->editorImages->store($file, $this->systemUserId));
+                    $media = $this->images->process($file, $this->systemUserId);
+                    $this->remember('media', $mediaKey, (int) $media->getKey(), true);
+                    $replacement = Storage::disk(ImageProcessor::DISK)->url($media->pathForSize(EditorImageStorage::BODY_SIZE));
                     $this->report->imported('body_image');
                 } catch (InvalidImageException) {
                     $this->report->skipped('body_image', 'فایل تصویر معتبر نیست');

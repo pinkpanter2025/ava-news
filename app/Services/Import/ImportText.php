@@ -49,10 +49,10 @@ final class ImportText
         return trim($out);
     }
 
-    /** کلید مقایسه‌ی نام‌ها: بدون فاصله و نیم‌فاصله، ی/ک یکسان، حروف کوچک */
+    /** کلید مقایسه‌ی نام‌ها: بدون فاصله، نیم‌فاصله و اعراب (فتحه، همزه‌ی روی هاء و …)، ی/ک یکسان، حروف کوچک */
     public static function key(?string $text): string
     {
-        return mb_strtolower((string) preg_replace('/[\s\x{200C}\x{00A0}]+/u', '', self::line($text)));
+        return mb_strtolower((string) preg_replace('/[\s\x{200C}\x{00A0}\p{M}]+/u', '', self::line($text)));
     }
 
     /** تاریخ ISO (UTC با Z) یا هر قالب قابل‌خواندن ← زمان محلی برنامه؛ نامعتبر = null */

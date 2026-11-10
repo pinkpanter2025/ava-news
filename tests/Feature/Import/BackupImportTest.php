@@ -228,6 +228,20 @@ class BackupImportTest extends TestCase
             ->assertSee('واردشده از بکاپ');
     }
 
+    public function test_tags_that_differ_only_by_diacritics_or_zwnj_become_one_tag_and_never_break_the_import(): void
+    {
+        $this->makeBackup([
+            $this->article('a1', ['tags' => json_encode(['تنگهٔ هرمز', 'بودجه ۱۴۰۵'], JSON_UNESCAPED_UNICODE)]),
+            $this->article('a2', ['tags' => json_encode(['تنگه هرمز', "بودجه\u{200C}۱۴۰۵", 'ابَرالنینو', 'ابرالنینو'], JSON_UNESCAPED_UNICODE)]),
+        ], withExtras: false);
+
+        $this->assertSame(0, $this->runImport());
+
+        $this->assertSame(2, News::query()->where('title->fa', 'like', 'تیتر خبر%')->count());
+        // تنگه هرمز، بودجه ۱۴۰۵، ابرالنینو: سه برچسب (نه شش)
+        $this->assertSame(3, Tag::query()->whereIn('id', DB::table('news_tag')->select('tag_id'))->count());
+    }
+
     public function test_rerun_does_not_duplicate_anything(): void
     {
         $this->makeBackup([$this->article('a1'), $this->article('a2')]);
