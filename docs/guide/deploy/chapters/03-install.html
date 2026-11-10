@@ -1,0 +1,97 @@
+<section class="chapter" id="install">
+<h1>نصب برنامه‌های لازم روی سرور</h1>
+<p>همه‌ی دستورهای این فصل روی سرور و با کاربر <code>deploy</code> اجرا می‌شوند. اگر سؤالی مثل <code>Do you want to continue? [Y/n]</code> آمد، <code>Y</code> بزنید.</p>
+
+<h2>۱) PHP و افزونه‌ها</h2>
+<p>پروژه به PHP نسخه‌ی ۸٫۳ یا بالاتر نیاز دارد و روی ۸٫۵ آزمایش شده است؛ همان را نصب می‌کنیم. Ubuntu خودش نسخه‌ی جدید ندارد، پس مخزن معتبر PHP را اضافه می‌کنیم.</p>
+<span class="where">روی سرور</span>
+<pre class="cmd">sudo apt install -y software-properties-common curl git unzip zip ca-certificates
+sudo add-apt-repository -y ppa:ondrej/php
+sudo apt update
+sudo apt install -y php8.5-fpm php8.5-cli php8.5-mysql php8.5-mbstring php8.5-xml \
+  php8.5-curl php8.5-zip php8.5-gd php8.5-intl php8.5-bcmath php8.5-redis php8.5-sqlite3
+php -v</pre>
+<div class="note">اگر خروجی <code>php -v</code> نسخه‌ی ۸٫۵ را نشان نداد، دستور <code>sudo update-alternatives --set php /usr/bin/php8.5</code> را بزنید. دستور <code>php -m</code> باید <code>gd</code>، <code>intl</code>، <code>redis</code> و <code>pdo_mysql</code> را نشان دهد.</div>
+
+<h3>تنظیم PHP برای سایت</h3>
+<span class="where">روی سرور</span>
+<pre class="cmd">sudo sed -i 's/^;*memory_limit.*/memory_limit = 512M/' /etc/php/8.5/fpm/php.ini
+sudo sed -i 's/^;*upload_max_filesize.*/upload_max_filesize = 64M/' /etc/php/8.5/fpm/php.ini
+sudo sed -i 's/^;*post_max_size.*/post_max_size = 64M/' /etc/php/8.5/fpm/php.ini
+sudo sed -i 's/^;*expose_php.*/expose_php = Off/' /etc/php/8.5/fpm/php.ini
+sudo sed -i 's/^;*date.timezone.*/date.timezone = Asia\/Tehran/' /etc/php/8.5/fpm/php.ini</pre>
+
+<h3>اجرای PHP با کاربر deploy</h3>
+<p>اگر وب‌سرور، صف کارها و cron همه با یک کاربر کار کنند، فایل‌هایی که می‌سازند (لاگ، کش، عکس) همیشه قابل نوشتن می‌مانند و مشکل «Permission denied» پیش نمی‌آید. پس PHP-FPM را با کاربر <code>deploy</code> اجرا می‌کنیم؛ فقط سوکت آن برای Nginx باز می‌ماند.</p>
+<pre class="cmd">sudo sed -i 's/^user = .*/user = deploy/; s/^group = .*/group = deploy/' /etc/php/8.5/fpm/pool.d/www.conf
+sudo sed -i 's/^;*listen.owner = .*/listen.owner = www-data/; s/^;*listen.group = .*/listen.group = www-data/' /etc/php/8.5/fpm/pool.d/www.conf
+sudo systemctl restart php8.5-fpm</pre>
+
+<h2>۲) Composer</h2>
+<span class="where">روی سرور</span>
+<pre class="cmd">curl -sS https://getcomposer.org/installer -o /tmp/composer-setup.php
+sudo php /tmp/composer-setup.php --install-dir=/usr/local/bin --filename=composer
+composer --version</pre>
+
+<h2>۳) Node.js (برای ساخت ظاهر سایت و سرور SSR)</h2>
+<span class="where">روی سرور</span>
+<pre class="cmd">curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
+sudo apt install -y nodejs
+node -v &amp;&amp; npm -v</pre>
+
+<h2>۴) MySQL</h2>
+<span class="where">روی سرور</span>
+<pre class="cmd">sudo apt install -y mysql-server
+sudo systemctl enable --now mysql
+sudo mysql_secure_installation</pre>
+<p>در <code>mysql_secure_installation</code> به سؤال‌ها پاسخ دهید: اعتبارسنجی رمز (<code>VALIDATE PASSWORD</code>) اختیاری است؛ برای بقیه (حذف کاربر ناشناس، بستن ورود root از راه دور، حذف دیتابیس test) <code>Y</code> بزنید. دیتابیس سایت در فصل ۵ ساخته می‌شود.</p>
+
+<h2>۵) Redis</h2>
+<span class="where">روی سرور</span>
+<pre class="cmd">sudo apt install -y redis-server
+sudo sed -i 's/^# *maxmemory .*/maxmemory 512mb/; s/^# *maxmemory-policy .*/maxmemory-policy allkeys-lru/' /etc/redis/redis.conf
+sudo sed -i 's/^supervised .*/supervised systemd/; s/^bind .*/bind 127.0.0.1 -::1/' /etc/redis/redis.conf
+sudo systemctl enable --now redis-server
+redis-cli ping</pre>
+<p>خروجی باید <code>PONG</code> باشد. Redis فقط روی همین سرور (127.0.0.1) گوش می‌دهد و از بیرون در دسترس نیست.</p>
+
+<h2>۶) Nginx و Supervisor</h2>
+<span class="where">روی سرور</span>
+<pre class="cmd">sudo apt install -y nginx supervisor
+sudo systemctl enable --now nginx supervisor</pre>
+
+<h2>۷) Meilisearch (موتور جستجو)</h2>
+<p>ابتدا برنامه را نصب می‌کنیم و یک <b>کلید اصلی</b> تصادفی می‌سازیم. این کلید را فقط در همین فایل و در <code>.env</code> سایت می‌گذاریم.</p>
+<span class="where">روی سرور</span>
+<pre class="cmd">curl -L https://install.meilisearch.com | sh
+sudo mv ./meilisearch /usr/local/bin/
+sudo mkdir -p /var/lib/meilisearch
+sudo useradd -r -s /usr/sbin/nologin meili
+sudo chown -R meili:meili /var/lib/meilisearch
+openssl rand -hex 32</pre>
+<p>خروجی دستور آخر (۶۴ حرف) کلید اصلی شماست؛ آن را جایی امن یادداشت کنید. حالا سرویس را بسازید (فایل را با <code>sudo nano /etc/systemd/system/meilisearch.service</code> باز کنید، متن زیر را بچسبانید و <code>YOUR_MEILI_KEY</code> را با کلید بالا عوض کنید؛ ذخیره: <code>Ctrl+O</code>، Enter، خروج: <code>Ctrl+X</code>):</p>
+<pre class="cmd">[Unit]
+Description=Meilisearch
+After=network.target
+
+[Service]
+User=meili
+WorkingDirectory=/var/lib/meilisearch
+Environment=MEILI_ENV=production
+Environment=MEILI_MASTER_KEY=YOUR_MEILI_KEY
+Environment=MEILI_HTTP_ADDR=127.0.0.1:7700
+Environment=MEILI_DB_PATH=/var/lib/meilisearch/data
+ExecStart=/usr/local/bin/meilisearch
+Restart=always
+
+[Install]
+WantedBy=multi-user.target</pre>
+<pre class="cmd">sudo chmod 640 /etc/systemd/system/meilisearch.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now meilisearch
+curl -s http://127.0.0.1:7700/health</pre>
+<p>خروجی باید <code>{"status":"available"}</code> باشد.</p>
+<div class="note">اگر Meilisearch روی سرور شما نصب نشد (مثلاً دانلود از خارج بسته است)، موقتاً در <code>.env</code> مقدار <code>SCOUT_DRIVER=database</code> را بگذارید؛ جستجو با دیتابیس هم کار می‌کند و بعداً می‌توانید به Meilisearch برگردید.</div>
+
+<div class="warn">بعضی سرورهای داخل ایران به مخزن‌های خارجی (Ubuntu، PHP، npm، Packagist) دسترسی ندارند یا کند هستند. اگر نصب با خطای «Could not resolve / timed out» ناکام ماند، از پشتیبانی شرکت میزبان آدرس <b>مخزن آینه‌ای (Mirror)</b> داخلی را بخواهید.</div>
+</section>

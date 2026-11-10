@@ -1,0 +1,55 @@
+<section class="chapter" id="loadtest">
+<h1>تست بار روی سرور واقعی</h1>
+<p>تست بار نشان می‌دهد سایت وقتی چند نفر هم‌زمان می‌آیند چه می‌کند. آزمایش فاز ۷ روی لپ‌تاپ انجام شد و گلوگاهش خود Herd در ویندوز بود؛ پس <b>روی سرور واقعی باید تکرار شود</b> (nginx + php-fpm + Redis + Meilisearch).</p>
+
+<h2>۱) نصب k6</h2>
+<p>k6 ابزار رایگان تست بار است. آن را روی <b>رایانه‌ی خودتان یا یک سرور دیگر</b> نصب کنید، نه روی خود سرور سایت (وگرنه خودش منبع سرور را می‌خورد).</p>
+<span class="where">در PowerShell رایانه‌ی خودتان</span>
+<pre class="cmd">winget install k6 --source winget</pre>
+
+<h2>۲) اسکریپت آزمایش</h2>
+<p>فایلی به نام <code>site-load.js</code> بسازید:</p>
+<pre class="cmd">import http from 'k6/http';
+import { check, sleep } from 'k6';
+
+export const options = {
+    vus: 50,
+    duration: '2m',
+    thresholds: { http_req_failed: ['rate&lt;0.01'], http_req_duration: ['p(95)&lt;1500'] },
+};
+
+const BASE = __ENV.BASE_URL;
+const WORDS = ['اقتصاد', 'ورزش', 'تهران', 'فناوری', 'سیاست'];
+
+export default function () {
+    check(http.get(`${BASE}/`), { 'صفحه‌ی اصلی 200': (r) => r.status === 200 });
+    sleep(1 + Math.random() * 2);
+
+    // آدرس یک خبر واقعی را در EXAMPLE_NEWS_PATH بدهید (مثل /news/123/slug)
+    check(http.get(`${BASE}${__ENV.EXAMPLE_NEWS_PATH}`), { 'خبر 200': (r) => r.status === 200 });
+    sleep(1 + Math.random() * 2);
+
+    const word = WORDS[Math.floor(Math.random() * WORDS.length)];
+    check(http.get(`${BASE}/search?q=${encodeURIComponent(word)}`), { 'جستجو 200': (r) => r.status === 200 });
+    sleep(1 + Math.random() * 2);
+}</pre>
+<pre class="cmd">k6 run -e BASE_URL=https://example.ir -e EXAMPLE_NEWS_PATH=/news/123/slug site-load.js</pre>
+<div class="note">محدودیت جستجو برای هر IP (۶۰ در دقیقه) روی تست بار از یک IP اثر می‌گذارد و ممکن است خطای ۴۲۹ ببینید؛ این رفتار طبیعی محافظت سایت است، نه خرابی. تست را با هماهنگی مدیر فنی و ترجیحاً قبل از افتتاح اجرا کنید.</div>
+
+<h2>۳) نتیجه را چطور بخوانیم</h2>
+<table>
+<tr><th>مقدار</th><th>هدف</th><th>اگر بدتر بود</th></tr>
+<tr><td><code>http_req_failed</code></td><td>کمتر از ۱٪</td><td>لاگ Nginx و <code>storage/logs/laravel.log</code> را ببینید</td></tr>
+<tr><td><code>http_req_duration</code> (p95)</td><td>کمتر از ۱٫۵ ثانیه</td><td>کش کامل صفحه (<code>X-Page-Cache: HIT</code>) و Redis را بررسی کنید</td></tr>
+</table>
+<p>هنگام تست در سرور این‌ها را ببینید:</p>
+<span class="where">روی سرور</span>
+<pre class="cmd">htop
+sudo tail -f /var/log/nginx/error.log
+redis-cli info stats | grep -E "keyspace_hits|keyspace_misses"</pre>
+<ul>
+<li>اگر پردازنده پر شد: <code>pm.max_children</code> در <code>/etc/php/8.5/fpm/pool.d/www.conf</code> را متناسب با رم زیاد کنید (هر پردازش PHP حدود ۶۰ تا ۱۰۰ مگابایت رم می‌خورد).</li>
+<li>اگر <code>X-Page-Cache</code> همیشه <code>MISS</code> بود، ویژگی «کش کامل صفحه برای مهمان‌ها» را در <span class="ui">مدیریت ویژگی‌ها</span> بررسی کنید.</li>
+<li>نتیجه‌ی اندازه‌گیری را برای مقایسه با اعداد فاز ۷ در <code>docs/load-test-phase7.md</code> بنویسید.</li>
+</ul>
+</section>

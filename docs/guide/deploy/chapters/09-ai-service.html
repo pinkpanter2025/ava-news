@@ -1,0 +1,105 @@
+<section class="chapter" id="ai-service">
+<h1>سرویس هوش مصنوعی روی سرور خارجی</h1>
+<p>بازنویسی خبرها با هوش مصنوعی در یک برنامه‌ی کوچک و جدا به نام <code>ai-service</code> انجام می‌شود که باید روی یک <b>سرور خارج از ایران</b> باشد (چون به API ارائه‌دهنده‌ها دسترسی لازم است). سایت اصلی فقط به آن درخواست می‌دهد؛ اگر سرویس قطع شود، سایت عادی کار می‌کند و کارها در صف می‌مانند.</p>
+<div class="note">کلید API ارائه‌دهنده‌ها (DeepSeek، Gemini، Claude) فقط روی همین سرور خارجی می‌ماند؛ روی سایت اصلی و در گیت ذخیره نمی‌شود. مدیر کل بعداً آن را از پنل وارد می‌کند و رمزنگاری می‌شود.</div>
+
+<h2>۱) نصب پیش‌نیازها (سرور خارجی)</h2>
+<p>مثل فصل ۲ به آن سرور وصل شوید، کاربر <code>deploy</code> و دیوار آتش را بسازید، سپس:</p>
+<span class="where">روی سرور خارجی</span>
+<pre class="cmd">sudo apt update &amp;&amp; sudo apt -y upgrade
+sudo apt install -y software-properties-common curl git unzip nginx supervisor certbot python3-certbot-nginx
+sudo add-apt-repository -y ppa:ondrej/php
+sudo apt update
+sudo apt install -y php8.5-fpm php8.5-cli php8.5-curl php8.5-sqlite3
+sudo sed -i 's/^user = .*/user = deploy/; s/^group = .*/group = deploy/' /etc/php/8.5/fpm/pool.d/www.conf
+sudo sed -i 's/^;*listen.owner = .*/listen.owner = www-data/; s/^;*listen.group = .*/listen.group = www-data/' /etc/php/8.5/fpm/pool.d/www.conf
+sudo systemctl restart php8.5-fpm</pre>
+<p>سرویس فقط PHP با افزونه‌های <code>curl</code> و <code>sqlite3</code> می‌خواهد؛ Composer، Node و MySQL لازم نیست.</p>
+
+<h2>۲) گرفتن کد</h2>
+<p>پوشه‌ی <code>ai-service</code> بخشی از همان مخزن است. کلید گیت‌هاب را مثل فصل ۴ بسازید و ثبت کنید، بعد:</p>
+<span class="where">روی سرور خارجی</span>
+<pre class="cmd">sudo mkdir -p /var/www/ava-ai &amp;&amp; sudo chown deploy:deploy /var/www/ava-ai
+git clone git@github.com:YOUR_ORG/YOUR_REPO.git /var/www/ava-ai
+cd /var/www/ava-ai/ai-service
+cp .env.example .env
+chmod 600 .env
+chmod -R u+rwX storage</pre>
+
+<h2>۳) ساخت کلیدها</h2>
+<p>دو رشته‌ی تصادفی جدا بسازید و یادداشت کنید:</p>
+<span class="where">روی سرور خارجی</span>
+<pre class="cmd">openssl rand -hex 32
+openssl rand -hex 32</pre>
+<p>اولی <code>SHARED_SECRET</code> (کلید مشترک با سایت) و دومی <code>KEY_ENCRYPTION_SECRET</code> (رمزنگاری کلیدهای API ذخیره‌شده) است. فایل <code>ai-service/.env</code> را باز کنید (<code>nano .env</code>) و مقدارها را بگذارید:</p>
+<pre class="cmd">SHARED_SECRET=YOUR_SHARED_SECRET
+KEY_ENCRYPTION_SECRET=YOUR_KEY_ENCRYPTION_SECRET
+INLINE_PROCESSING=0
+# فقط IP سرور اصلی (سایت) که اجازه‌ی صدا زدن دارد
+ALLOWED_IPS=MAIN_SERVER_IP
+# ارائه‌دهنده‌های مجاز (fake برای آزمایش اولیه است؛ بعد از آزمایش می‌توانید حذفش کنید)
+ALLOWED_PROVIDERS=fake,deepseek,gemini,claude</pre>
+<div class="warn"><code>SHARED_SECRET</code> سرویس و <code>AI_SERVICE_SECRET</code> سایت باید <b>دقیقاً یکی</b> باشند و حداقل ۳۲ نویسه. با تغییر <code>KEY_ENCRYPTION_SECRET</code>، کلیدهای ذخیره‌شده خوانده نمی‌شوند و باید دوباره وارد شوند. هیچ‌کدام را در گیت یا چت ننویسید.</div>
+
+<h2>۴) Nginx با HTTPS</h2>
+<p>برای سرویس یک زیردامنه بسازید (مثلاً <code>ai.example.com</code>) که به IP همین سرور خارجی اشاره کند. فقط پوشه‌ی <code>ai-service/public</code> ریشه‌ی وب‌سرور است.</p>
+<span class="where">روی سرور خارجی</span>
+<pre class="cmd">sudo nano /etc/nginx/sites-available/ava-ai</pre>
+<pre class="cmd">server {
+    listen 80;
+    listen [::]:80;
+    server_name ai.example.com;
+    root /var/www/ava-ai/ai-service/public;
+    index index.php;
+    client_max_body_size 2m;
+
+    location / {
+        try_files $uri /index.php?$query_string;
+    }
+
+    location ~ ^/index\.php(/|$) {
+        fastcgi_pass unix:/run/php/php8.5-fpm.sock;
+        fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
+        include fastcgi_params;
+    }
+
+    location ~ /\. {
+        deny all;
+    }
+}</pre>
+<pre class="cmd">sudo ln -s /etc/nginx/sites-available/ava-ai /etc/nginx/sites-enabled/ava-ai
+sudo rm -f /etc/nginx/sites-enabled/default
+sudo nginx -t &amp;&amp; sudo systemctl reload nginx
+sudo certbot --nginx -d ai.example.com --redirect --agree-tos -m YOUR_EMAIL --no-eff-email
+sudo ufw allow OpenSSH &amp;&amp; sudo ufw allow 80/tcp &amp;&amp; sudo ufw allow 443/tcp &amp;&amp; sudo ufw --force enable</pre>
+
+<h2>۵) worker سرویس با Supervisor</h2>
+<span class="where">روی سرور خارجی</span>
+<pre class="cmd">sudo nano /etc/supervisor/conf.d/ava-ai.conf</pre>
+<pre class="cmd">[program:ava-ai-worker]
+command=php /var/www/ava-ai/ai-service/bin/worker.php
+directory=/var/www/ava-ai/ai-service
+user=deploy
+autostart=true
+autorestart=true
+stopasgroup=true
+redirect_stderr=true
+stdout_logfile=/var/www/ava-ai/ai-service/storage/worker.log</pre>
+<pre class="cmd">sudo supervisorctl reread &amp;&amp; sudo supervisorctl update
+sudo supervisorctl status
+curl -s https://ai.example.com/v1/ping</pre>
+<p>ping بدون امضا ممکن است خطای احراز هویت بدهد که طبیعی است؛ مهم این است که پاسخ برسد (نه خطای اتصال).</p>
+
+<h2>۶) وصل کردن سایت اصلی</h2>
+<p>در <code>.env</code> سایت اصلی (فصل ۵) این سه مقدار را تنظیم کنید و کش تنظیمات را تازه کنید:</p>
+<span class="where">روی سرور اصلی</span>
+<pre class="cmd">AI_SERVICE_URL=https://ai.example.com
+AI_SERVICE_SECRET=YOUR_SHARED_SECRET
+AI_SERVICE_PROVIDER=fake</pre>
+<pre class="cmd">cd /var/www/ava-news &amp;&amp; php artisan optimize &amp;&amp; php artisan queue:restart</pre>
+<ol>
+<li>در پنل: <span class="ui">ابزارها</span> ← <span class="ui">تنظیمات هوش مصنوعی</span> ← <span class="ui">تست اتصال به سرویس</span>. باید «متصل» بدهد.</li>
+<li>کلید API ارائه‌دهنده را همین‌جا (فقط با نقش مدیر کل) در بخش «کلید ارائه‌دهنده‌ها» وارد و <span class="ui">تست</span> کنید.</li>
+<li>ارائه‌دهنده و مدل را از پنل انتخاب کنید. تا وقتی همه‌چیز آزمایش نشده، سقف هزینه‌ی روزانه را پایین نگه دارید.</li>
+</ol>
+</section>

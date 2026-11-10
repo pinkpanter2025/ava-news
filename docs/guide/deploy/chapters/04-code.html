@@ -1,0 +1,50 @@
+<section class="chapter" id="code">
+<h1>گرفتن کد از گیت‌هاب</h1>
+<p>مخزن پروژه خصوصی است؛ سرور باید یک «کلید ورود فقط‌خواندنی» (Deploy Key) داشته باشد تا بتواند کد را بگیرد، بی‌آنکه رمز شخصی شما روی سرور بماند.</p>
+
+<h2>۱) ساخت کلید روی سرور</h2>
+<span class="where">روی سرور (کاربر deploy)</span>
+<pre class="cmd">ssh-keygen -t ed25519 -C "ava-news-server" -f ~/.ssh/github_deploy -N ""
+cat ~/.ssh/github_deploy.pub</pre>
+<p>خروجی دستور آخر یک خط است که با <code>ssh-ed25519</code> شروع می‌شود. همان را کپی کنید.</p>
+
+<h2>۲) ثبت کلید در گیت‌هاب</h2>
+<ol>
+<li>مخزن پروژه را در گیت‌هاب باز کنید: <span class="ui">Settings</span> ← <span class="ui">Deploy keys</span> ← <span class="ui">Add deploy key</span>.</li>
+<li>عنوان: <code>ava-news-server</code>. متن کلید را بچسبانید. تیک <span class="ui">Allow write access</span> را <b>نزنید</b> (فقط خواندن).</li>
+<li>روی <span class="ui">Add key</span> بزنید.</li>
+</ol>
+
+<h2>۳) معرفی کلید به SSH سرور</h2>
+<span class="where">روی سرور</span>
+<pre class="cmd">cat >> ~/.ssh/config &lt;&lt;'EOF'
+Host github.com
+  IdentityFile ~/.ssh/github_deploy
+  IdentitiesOnly yes
+EOF
+chmod 600 ~/.ssh/config
+ssh -T git@github.com</pre>
+<p>بار اول <code>yes</code> بزنید. پیام «Hi ...! You've successfully authenticated» یعنی درست است.</p>
+
+<h2>۴) گرفتن کد</h2>
+<span class="where">روی سرور</span>
+<pre class="cmd">sudo mkdir -p /var/www/ava-news
+sudo chown deploy:deploy /var/www/ava-news
+git clone git@github.com:YOUR_ORG/YOUR_REPO.git /var/www/ava-news
+cd /var/www/ava-news
+git log --oneline | head -3</pre>
+<p>آدرس <code>YOUR_ORG/YOUR_REPO</code> را از دکمه‌ی سبز <span class="ui">Code</span> ← <span class="ui">SSH</span> در گیت‌هاب بردارید.</p>
+
+<h2>۵) نصب وابستگی‌ها و ساخت ظاهر سایت</h2>
+<span class="where">روی سرور، داخل پوشه‌ی پروژه</span>
+<pre class="cmd">cd /var/www/ava-news
+composer install --no-dev --optimize-autoloader
+npm ci
+npm run build:ssr</pre>
+<ul>
+<li><code>--no-dev</code> ابزارهای آزمایشی را نصب نمی‌کند (سرور سبک‌تر و امن‌تر).</li>
+<li><code>npm run build:ssr</code> هم ظاهر سایت و هم بسته‌ی رندر سمت سرور (SSR) را می‌سازد. ممکن است چند دقیقه طول بکشد.</li>
+<li>اگر روی سرور ۲ گیگابایتی حافظه‌ی ساخت کم آمد، <code>sudo fallocate -l 2G /swapfile &amp;&amp; sudo chmod 600 /swapfile &amp;&amp; sudo mkswap /swapfile &amp;&amp; sudo swapon /swapfile</code> یک فایل swap می‌سازد.</li>
+</ul>
+<div class="note">این پوشه فقط کد برنامه است. عکس‌ها و فایل‌های آپلودی در <code>storage/app/public</code> هستند و جدا از کد می‌مانند؛ <code>git pull</code> هرگز آن‌ها را پاک نمی‌کند.</div>
+</section>

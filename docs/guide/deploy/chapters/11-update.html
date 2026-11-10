@@ -1,0 +1,58 @@
+<section class="chapter" id="update">
+<h1>به‌روزرسانی‌های بعدی سایت</h1>
+<p>وقتی برنامه‌نویس کد تازه‌ای در گیت‌هاب گذاشت، به‌روزرسانی سرور همیشه یک مسیر دارد: <b>کد تازه ← وابستگی‌ها ← migration ← ساخت ظاهر ← کش ← راه‌اندازی دوباره‌ی صف و SSR</b>. همه‌ی این‌ها در یک فایل آماده به نام <code>deploy.sh</code> جمع شده است.</p>
+
+<h2>۱) فایل <code>deploy.sh</code></h2>
+<p>این فایل در ریشه‌ی پروژه (کنار <code>artisan</code>) در گیت است و با <code>git pull</code> می‌آید. برای دانستن محتوایش:</p>
+<pre class="cmd">#!/usr/bin/env bash
+# به‌روزرسانی سایت روی سرور؛ هر خطا اجرا را متوقف می‌کند
+set -euo pipefail
+cd "$(dirname "$0")"
+
+echo "==> دریافت کد تازه"
+git pull --ff-only
+
+echo "==> نصب وابستگی‌های PHP"
+composer install --no-dev --optimize-autoloader --no-interaction
+
+echo "==> ساخت ظاهر سایت و SSR"
+npm ci
+npm run build:ssr
+
+echo "==> migration (فقط افزودن؛ هرگز پاک‌کننده نیست)"
+php artisan migrate --force
+
+echo "==> لینک storage و کش‌ها"
+php artisan storage:link || true
+php artisan optimize
+php artisan filament:optimize
+
+echo "==> راه‌اندازی دوباره‌ی صف و SSR"
+php artisan queue:restart
+sudo supervisorctl restart ava-ssr
+
+echo "تمام شد."</pre>
+
+<h2>۲) اجرا</h2>
+<span class="where">روی سرور</span>
+<pre class="cmd">cd /var/www/ava-news
+bash deploy.sh</pre>
+<p>برای اینکه بدون رمز بتواند <code>supervisorctl</code> را اجرا کند، یک بار این اجازه‌ی محدود را بدهید:</p>
+<pre class="cmd">echo 'deploy ALL=(root) NOPASSWD: /usr/bin/supervisorctl' | sudo tee /etc/sudoers.d/ava-supervisor
+sudo chmod 440 /etc/sudoers.d/ava-supervisor</pre>
+
+<h2>۳) پیش از هر به‌روزرسانی</h2>
+<ol>
+<li>یک <b>پشتیبان کامل</b> تازه بگیرید: <code>php artisan ava:backup --type=full</code> (یا از پنل).</li>
+<li>اگر در توضیح تغییر نوشته شده «migration سنگین» یا «جدول خبر بازسازی می‌شود»، در ساعت کم‌ترافیک انجام دهید.</li>
+<li>اگر به‌روزرسانی ظاهر سایت را عوض کرده، بعدش یک بار صفحه‌ی اصلی و یک خبر را باز کنید.</li>
+</ol>
+
+<h2>۴) اگر چیزی خراب شد</h2>
+<ul>
+<li>اگر <code>git pull</code> یا <code>composer</code> خطا داد، <code>deploy.sh</code> همان‌جا می‌ایستد و سایت با کد قبلی کار می‌کند.</li>
+<li>برای برگشت به نسخه‌ی قبلی کد: <code>git log --oneline | head</code> شناسه‌ی نسخه‌ی خوب را پیدا کنید، <code>git checkout شناسه</code> بزنید و دوباره <code>bash deploy.sh</code> (بدون <code>git pull</code>) یا فقط کش‌ها را پاک کنید. این‌کار را با مدیر فنی هماهنگ کنید.</li>
+<li>migrationهایی که اجرا شده‌اند خودشان برنمی‌گردند؛ برای همین قبل از به‌روزرسانی پشتیبان کامل می‌گیریم.</li>
+</ul>
+<div class="warn">هرگز <code>migrate:fresh</code>، <code>migrate:reset</code> یا <code>db:wipe</code> را روی سرور اجرا نکنید؛ همه‌ی خبرها و کاربران پاک می‌شوند.</div>
+</section>

@@ -1,0 +1,59 @@
+<section class="chapter" id="backup-server">
+<h1>پشتیبان‌گیری خودکار و کپی بیرون از سرور</h1>
+<p>پشتیبان‌گیری از قبل در برنامه ساخته شده و با cron (فصل ۸) خودکار کار می‌کند. این فصل فقط راستی‌آزمایی روی سرور و اضافه کردن <b>کپی بیرون از سرور</b> است؛ چون پشتیبانی که فقط روی همان سرور باشد، با خراب شدن دیسک یا حمله از بین می‌رود.</p>
+
+<h2>۱) برنامه‌ی خودکار</h2>
+<table>
+<tr><th>نوع</th><th>زمان</th><th>چند نسخه می‌ماند</th></tr>
+<tr><td>کامل (دیتابیس + همه‌ی فایل‌ها)</td><td>هر هفته، جمعه ۰۲:۳۰</td><td>۴</td></tr>
+<tr><td>فقط دیتابیس</td><td>هر شب ۰۳:۰۰</td><td>۷</td></tr>
+<tr><td>نگهداری (پاک کردن نسخه‌های قدیمی بکاپ)</td><td>هر شب ۰۴:۰۰</td><td>—</td></tr>
+</table>
+<p>فایل‌های آپلودی سایت هرگز پاک نمی‌شوند؛ فقط فایل‌های خود پشتیبان‌ها.</p>
+
+<h2>۲) آزمایش دستی</h2>
+<span class="where">روی سرور</span>
+<pre class="cmd">cd /var/www/ava-news
+php artisan ava:backup --type=full
+php artisan ava:backup-verify
+ls -lh storage/app/backups/*/ | tail</pre>
+<p>در خروجی <code>ava:backup-verify</code> باید «سالم» ببینید.</p>
+
+<h2>۳) کپی بیرون از سرور</h2>
+<p>سه راه آسان:</p>
+<ul>
+<li><b>فضای ذخیره‌ی سازگار با S3</b> (مثل سرویس‌های ابری داخلی یا خارجی): در <code>.env</code> دیسک <code>s3</code> را تنظیم کنید.</li>
+<li><b>سرور یا هاست دیگر با FTP/SFTP</b>.</li>
+<li><b>دانلود دستی هفتگی</b> از پنل روی رایانه‌ی خودتان (کمترین هزینه، ولی دستی).</li>
+</ul>
+<p>برای S3 در <code>.env</code> سرور:</p>
+<pre class="cmd">AWS_ACCESS_KEY_ID=YOUR_ACCESS_KEY
+AWS_SECRET_ACCESS_KEY=YOUR_SECRET_KEY
+AWS_DEFAULT_REGION=YOUR_REGION
+AWS_BUCKET=YOUR_BUCKET
+AWS_ENDPOINT=https://YOUR_STORAGE_ENDPOINT
+AWS_USE_PATH_STYLE_ENDPOINT=true
+
+BACKUP_OFFSITE_ENABLED=true
+BACKUP_OFFSITE_DISK=s3
+BACKUP_OFFSITE_PATH=ava-news</pre>
+<pre class="cmd">cd /var/www/ava-news
+php artisan optimize
+php artisan ava:backup --type=db</pre>
+<p>بعد از هر پشتیبان، همه‌ی فایل‌های آن (تکه‌ها، فهرست و گزارش سلامت) روی آن دیسک کپی می‌شوند. اگر کپی خطا بدهد، پشتیبان محلی خراب نمی‌شود و فقط در لاگ (<code>storage/logs/laravel.log</code>) خطا می‌ماند.</p>
+<div class="warn">کلید دسترسی ذخیره‌ساز را فقط با اجازه‌ی «نوشتن» در همان سطل بسازید و در <code>.env</code> بگذارید؛ نه در گیت و نه در چت.</div>
+
+<h2>۴) آزمایش بازگردانی</h2>
+<p>پشتیبانی که هرگز بازگردانی‌اش را امتحان نکرده‌اید قابل اعتماد نیست. هر چند ماه یک بار روی یک سرور یا رایانه‌ی آزمایشی (با دیتابیس خالی جدا) این‌ها را انجام دهید:</p>
+<ol>
+<li>فایل پشتیبان کامل را بگیرید و فصل ۶ را روی آن اجرا کنید.</li>
+<li>گزارش پایان <code>ava:restore-site</code> را بخوانید (تعداد خبر و رسانه، خبرهای بدون فایل تصویر).</li>
+<li>چند خبر را در مرورگر باز کنید و تصویرشان را ببینید.</li>
+</ol>
+
+<h2>۵) فضای دیسک</h2>
+<span class="where">روی سرور</span>
+<pre class="cmd">df -h /
+du -sh /var/www/ava-news/storage/app/*</pre>
+<p>اگر دیسک بیش از ۸۰٪ پر شد، دیسک را بزرگ‌تر کنید یا نگهداری پشتیبان‌ها را کم کنید (<code>BACKUP_KEEP_WEEKLY</code>). در پنل هم منوی <span class="ui">مدیریت فضا</span> حجم هر بخش را نشان می‌دهد.</p>
+</section>

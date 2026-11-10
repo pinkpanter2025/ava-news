@@ -1,0 +1,103 @@
+<section class="chapter" id="nginx-ssl">
+<h1>وب‌سرور Nginx و گواهی SSL</h1>
+<p>Nginx درخواست بازدیدکننده را می‌گیرد و به PHP می‌دهد. تنظیم زیر همان بلوک‌های «docs/deploy-notes.md» است: قفل اجرای کد در پوشه‌ی آپلودها، فشرده‌سازی و کش فایل‌های ثابت.</p>
+
+<h2>۱) فایل تنظیم سایت</h2>
+<span class="where">روی سرور</span>
+<pre class="cmd">sudo nano /etc/nginx/sites-available/ava-news</pre>
+<p>متن زیر را بچسبانید. <code>example.ir</code> را با دامنه‌ی خودتان عوض کنید (اگر <code>www</code> هم دارید، کنارش بنویسید).</p>
+<pre class="cmd">server {
+    listen 80;
+    listen [::]:80;
+    server_name example.ir www.example.ir;
+
+    root /var/www/ava-news/public;
+    index index.php;
+    charset utf-8;
+    client_max_body_size 64m;
+
+    # فشرده‌سازی متن
+    gzip on;
+    gzip_comp_level 5;
+    gzip_min_length 1024;
+    gzip_vary on;
+    gzip_types text/plain text/css text/xml application/xml application/json application/javascript text/javascript image/svg+xml application/rss+xml font/woff2;
+
+    # هر فایل اجرایی زیر /storage/ مستقیماً رد می‌شود (امنیت آپلودها)
+    location ~* ^/storage/.*\.(php\d?|phtml|phar|pht|phps)$ {
+        deny all;
+    }
+
+    # فقط فایل ثابت؛ بدون عبور به PHP
+    location ^~ /storage/ {
+        try_files $uri =404;
+        add_header X-Content-Type-Options "nosniff" always;
+        expires 30d;
+    }
+
+    # فایل‌های ساخته‌شده‌ی Vite نام هش‌دار دارند؛ یک سال کش
+    location ^~ /build/assets/ {
+        try_files $uri =404;
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        access_log off;
+    }
+
+    # فونت وزیرمتن (فایل خودمان)
+    location ^~ /fonts/ {
+        try_files $uri =404;
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        add_header Access-Control-Allow-Origin "*" always;
+        access_log off;
+    }
+
+    location ~* ^/(favicon\.ico|favicon\.svg|apple-touch-icon\.png)$ {
+        try_files $uri =404;
+        add_header Cache-Control "public, max-age=604800" always;
+    }
+
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    # اجرای PHP فقط برای index.php
+    location ~ ^/index\.php(/|$) {
+        fastcgi_pass unix:/run/php/php8.5-fpm.sock;
+        fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
+        include fastcgi_params;
+        fastcgi_read_timeout 120s;
+    }
+
+    # فایل‌های پنهان (مثل .env) بسته می‌ماند، به‌جز .well-known
+    location ~ /\.(?!well-known) {
+        deny all;
+    }
+}</pre>
+<p>ذخیره کنید (<code>Ctrl+O</code>، Enter، <code>Ctrl+X</code>) و فعال کنید:</p>
+<pre class="cmd">sudo ln -s /etc/nginx/sites-available/ava-news /etc/nginx/sites-enabled/ava-news
+sudo rm -f /etc/nginx/sites-enabled/default
+sudo nginx -t
+sudo systemctl reload nginx</pre>
+<p>خروجی <code>nginx -t</code> باید <code>syntax is ok</code> و <code>test is successful</code> باشد.</p>
+<div class="warn">هدرهای امنیتی (CSP، HSTS، nosniff و …) را خود برنامه می‌فرستد؛ در Nginx دوباره اضافه نکنید. برای <code>robots.txt</code> و <code>sitemap*.xml</code> و <code>rss*.xml</code> هم <code>location</code> جدا نگذارید؛ باید به PHP برسند. آدرس پنل را در <code>robots.txt</code> یا هیچ فایل عمومی ننویسید.</div>
+
+<h2>۲) بستن مسیر پشتیبان‌ها از وب</h2>
+<p>پشتیبان‌ها در <code>storage/app/backups</code> هستند و Nginx فقط پوشه‌ی <code>public</code> را نشان می‌دهد، پس از بیرون باز نیستند. با این دستور مطمئن شوید (باید ۴۰۴ بدهد):</p>
+<pre class="cmd">curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1/storage/../storage/app/backups/</pre>
+
+<h2>۳) گواهی رایگان SSL (Let's Encrypt)</h2>
+<p>پیش‌نیاز: دامنه باید به IP سرور اشاره کند (رکورد <code>A</code>؛ فصل ۱۰). تا DNS عوض نشده و به سرور نرسیده، این مرحله جواب نمی‌دهد.</p>
+<span class="where">روی سرور</span>
+<pre class="cmd">sudo apt install -y certbot python3-certbot-nginx
+sudo certbot --nginx -d example.ir -d www.example.ir --redirect --agree-tos -m YOUR_EMAIL --no-eff-email</pre>
+<ul>
+<li>certbot خودش بلوک ۴۴۳ را به فایل Nginx اضافه می‌کند و ترافیک http را به https می‌فرستد.</li>
+<li>تمدید خودکار هر ۶۰ روز با یک زمان‌بند سیستم انجام می‌شود. آزمایش: <code>sudo certbot renew --dry-run</code> (باید <code>Congratulations, all simulated renewals succeeded</code> بدهد).</li>
+</ul>
+<div class="note">اگر سرور در ایران است و Let's Encrypt از آنجا جواب نداد (به‌خاطر دسترسی)، می‌توانید گواهی را از یک سرور یا خدمات دیگر بگیرید یا از ارائه‌دهنده‌ی داخلی گواهی SSL معتبر بخرید و مسیر فایل‌های <code>fullchain.pem</code> و <code>privkey.pem</code> را در Nginx بگذارید. بدون https سایت را افتتاح نکنید.</div>
+
+<h2>۴) آزمایش</h2>
+<p>در مرورگر <code>https://example.ir</code> را باز کنید. صفحه‌ی اصلی با قفل سبز بیاید. در سرور:</p>
+<pre class="cmd">curl -I https://example.ir/ | head -12
+curl -s -o /dev/null -w "%{http_code}\n" https://example.ir/up</pre>
+<p>خط <code>X-Page-Cache</code> در هدرها (<code>HIT</code> یا <code>MISS</code>) و پاسخ <code>200</code> برای <code>/up</code> نشانه‌ی درستی‌اند.</p>
+</section>

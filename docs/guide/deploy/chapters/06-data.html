@@ -1,0 +1,73 @@
+<section class="chapter" id="data">
+<h1>انتقال داده‌ها و عکس‌ها به سرور</h1>
+<p>خبرها، دسته‌ها، کاربران، تنظیمات و همه‌ی عکس‌ها را با یک <b>پشتیبان کامل</b> از رایانه‌ی خودتان به سرور می‌بریم. دستور <code>ava:restore-site</code> همه‌ی کارها را با کنترل سلامت انجام می‌دهد.</p>
+
+<h2>۱) ساخت پشتیبان کامل روی رایانه‌ی خودتان</h2>
+<ol>
+<li>وارد پنل شوید: <span class="ui">سیستم</span> ← <span class="ui">پشتیبان‌گیری</span>.</li>
+<li>دکمه‌ی <span class="ui">پشتیبان کامل همین حالا</span> را بزنید و صبر کنید تا در فهرست بیاید.</li>
+<li>کنار آن باید «<b>سالم</b>» نوشته شود؛ اگر «خراب» بود، دوباره بسازید.</li>
+<li>با <span class="ui">دانلود</span> فایل را بگیرید. اگر پشتیبان چند تکه است (<code>part01</code>، <code>part02</code>، …) <b>همه‌ی تکه‌ها</b> را بگیرید و در یک پوشه نگه دارید.</li>
+</ol>
+<div class="note">پیش از انتقال نهایی، همه‌ی کارهای نیمه‌کاره‌ی رایانه‌ی خودتان را تمام کنید (مثلاً دانلود عکس خبرهای قدیمی با <code>ava:fetch-old-images</code>)؛ هر چه بعد از ساخت پشتیبان ثبت شود، منتقل نمی‌شود.</div>
+
+<h2>۲) فرستادن فایل به سرور با WinSCP</h2>
+<p>WinSCP یک برنامه‌ی رایگان ویندوز برای جابه‌جایی فایل با SSH است (از winscp.net نصب کنید).</p>
+<ol>
+<li>WinSCP را باز کنید. <span class="ui">File protocol</span>: <code>SFTP</code>. <span class="ui">Host name</span>: آدرس IP سرور. <span class="ui">Port</span>: ۲۲. نام کاربری <code>deploy</code> و رمز (یا کلید) را وارد و <span class="ui">Login</span> بزنید.</li>
+<li>در سمت راست (سرور) به <code>/home/deploy</code> بروید و یک پوشه‌ی تازه به نام <code>transfer</code> بسازید و وارد آن شوید.</li>
+<li>فایل (یا همه‌ی تکه‌های) پشتیبان را از سمت چپ (رایانه‌ی خودتان) بکشید و در این پوشه رها کنید. تا پایان انتقال صبر کنید.</li>
+</ol>
+<p>راه دیگر، بدون برنامه، از PowerShell رایانه‌ی خودتان:</p>
+<span class="where">در PowerShell رایانه‌ی خودتان</span>
+<pre class="cmd">scp C:\Backups\ava-news-full-*.zip deploy@SERVER_IP:/home/deploy/transfer/</pre>
+
+<h2>۳) بازگردانی روی سرور</h2>
+<span class="where">روی سرور</span>
+<pre class="cmd">cd /var/www/ava-news
+ls -lh /home/deploy/transfer/
+php artisan ava:restore-site /home/deploy/transfer/ava-news-full-YYYY-MM-DD-HH-MM-SS.zip --force</pre>
+<p>اگر پشتیبان چند تکه است، مسیر هر یک از تکه‌ها را بدهید؛ همه‌ی تکه‌ها باید کنار هم در همان پوشه باشند. دستور به ترتیب این کارها را می‌کند: بررسی سلامت همه‌ی فایل‌ها ← بازگردانی دیتابیس ← بازگردانی فایل‌ها ← <code>migrate</code> (فقط افزودن) ← لینک storage ← پاک کردن کش ← ایندکس جستجو ← ساخت دوباره‌ی نسخه‌های WebP گم‌شده (در صف).</p>
+<p>در پایان یک گزارش می‌دهد. این‌ها را بخوانید:</p>
+<ul>
+<li>تعداد خبر و رسانه (باید با رایانه‌ی خودتان بخواند)،</li>
+<li>«خبرهایی که فایل تصویرشان پیدا نشد» (باید خالی یا خیلی کم باشد)،</li>
+<li>جدول‌هایی که شمار ردیفشان با پشتیبان نمی‌خواند (باید نباشد).</li>
+</ul>
+<div class="warn">بازگردانی <b>داده‌ی فعلی دیتابیس را جایگزین می‌کند</b>. روی سرور تازه و خالی مشکلی نیست؛ بعد از افتتاح سایت هرگز آن را روی سرور زنده اجرا نکنید مگر با هماهنگی مدیر فنی.</div>
+
+<h2>۴) اگر داده‌ای برای انتقال ندارید (سایت تازه)</h2>
+<span class="where">روی سرور</span>
+<pre class="cmd">cd /var/www/ava-news
+php artisan key:generate
+php artisan migrate --force
+php artisan db:seed --force
+php artisan ava:create-admin</pre>
+<p>آخرین دستور نام، نام کاربری، ایمیل و رمز مدیر کل را از شما می‌پرسد.</p>
+
+<h2>۵) migration و هشدار مهم</h2>
+<p>بعد از بازگردانی، اگر برنامه‌ی روی سرور تغییرات تازه‌تری از پشتیبان دارد، <code>migrate</code> آن‌ها را اضافه می‌کند. وضعیت را ببینید:</p>
+<span class="where">روی سرور</span>
+<pre class="cmd">php artisan migrate:status | tail -15
+php artisan migrate --force</pre>
+<div class="warn">بعضی migrationها (مثل جستجوی سریع FULLTEXT و ستون‌های تازه‌ی جدول خبر) <b>جدول <code>news</code> را یک بار بازسازی می‌کنند</b>. روی دیتابیس بزرگ ممکن است چند دقیقه طول بکشد و در این مدت نوشتن در این جدول کند می‌شود. اگر سایت زنده است، این کار را در ساعت کم‌ترافیک (مثلاً ۴ بامداد) انجام دهید. دستورهای <code>migrate:fresh</code>، <code>migrate:reset</code> و <code>db:wipe</code> را هرگز اجرا نکنید؛ همه‌ی داده را پاک می‌کنند.</div>
+
+<h2>۶) لینک storage و دسترسی پوشه‌ها</h2>
+<p>مسیر واقعی عکس‌ها <code>storage/app/public</code> است و <code>public/storage</code> فقط یک میان‌بر به آن است.</p>
+<span class="where">روی سرور</span>
+<pre class="cmd">cd /var/www/ava-news
+php artisan storage:link
+chmod -R ug+rwX storage bootstrap/cache
+ls -l public/storage</pre>
+<p>خط آخر باید یک فلش به <code>storage/app/public</code> نشان دهد.</p>
+
+<h2>۷) کش‌های سرعت</h2>
+<span class="where">روی سرور</span>
+<pre class="cmd">cd /var/www/ava-news
+php artisan optimize
+php artisan filament:optimize
+php artisan scout:sync-index-settings
+php artisan scout:import "App\Models\News"
+php artisan queue:restart</pre>
+<div class="note">بعد از هر تغییر در <code>.env</code>، دوباره <code>php artisan optimize</code> بزنید و صف را با <code>php artisan queue:restart</code> راه بیندازید؛ بدون آن تنظیم تازه خوانده نمی‌شود.</div>
+</section>

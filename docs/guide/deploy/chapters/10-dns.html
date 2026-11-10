@@ -1,0 +1,69 @@
+<section class="chapter" id="dns">
+<h1>دامنه (DNS) و لینک‌های قدیمی bartarnews.com</h1>
+<p>DNS مثل دفترچه‌ی تلفن اینترنت است: می‌گوید دامنه‌ی شما به کدام سرور برود. تا این‌جا سایت فقط با IP کار می‌کرد.</p>
+
+<h2>۱) رکوردهای DNS دامنه‌ی سایت</h2>
+<p>در پنل مدیریت دامنه (جایی که دامنه را خریده‌اید) این رکوردها را بسازید:</p>
+<table>
+<tr><th>نوع</th><th>نام</th><th>مقدار</th></tr>
+<tr><td><code>A</code></td><td><code>@</code> (خود دامنه)</td><td>IP سرور اصلی</td></tr>
+<tr><td><code>A</code></td><td><code>www</code></td><td>IP سرور اصلی</td></tr>
+<tr><td><code>A</code></td><td><code>ai</code> (زیردامنه‌ی سرویس هوش مصنوعی)</td><td>IP سرور خارجی</td></tr>
+</table>
+<ul>
+<li>اعمال DNS از چند دقیقه تا چند ساعت طول می‌کشد. بررسی: <code>nslookup example.ir</code> (در PowerShell رایانه‌ی خودتان).</li>
+<li>برای کم شدن زمان، یک روز قبل از افتتاح <b>TTL</b> رکوردها را روی مقدار کم (۳۰۰ ثانیه) بگذارید.</li>
+<li>بعد از رسیدن DNS، گواهی SSL را بگیرید (فصل ۷، بخش ۳).</li>
+</ul>
+
+<h2>۲) لینک‌های قدیمی سایت bartarnews.com</h2>
+<p>سایت قبلی آدرس خبر را به شکل <code>/?article=شناسه</code> داشت. این لینک‌ها در گوگل و شبکه‌های اجتماعی پخش شده‌اند. برنامه‌ی جدید برای <b>خبرهای واردشده</b> این آدرس را با ریدایرکت دائمی (۳۰۱) به آدرس تازه‌ی همان خبر می‌برد؛ فقط لازم است دامنه‌ی قدیمی به این سرور برسد.</p>
+
+<h3>حالت الف (ساده‌ترین و پیشنهادی): سایت جدید روی همان bartarnews.com باشد</h3>
+<ol>
+<li>در <code>server_name</code> فایل Nginx (فصل ۷) و در دستور certbot همین دامنه را بنویسید (<code>bartarnews.com www.bartarnews.com</code>).</li>
+<li>در <code>.env</code>: <code>APP_URL=https://bartarnews.com</code>.</li>
+<li>رکورد <code>A</code> دامنه را روی IP سرور اصلی بگذارید.</li>
+</ol>
+
+<h3>حالت ب: سایت جدید دامنه‌ی تازه (مثلاً example.ir) دارد</h3>
+<p>دامنه‌ی قدیمی را هم به همین سرور اشاره دهید و یک بلوک جدا برایش بسازید: لینک‌های <code>/?article=</code> به برنامه می‌روند تا ۳۰۱ بگیرند و بقیه‌ی آدرس‌ها یک‌راست به دامنه‌ی جدید فرستاده می‌شوند:</p>
+<pre class="cmd">server {
+    listen 80;
+    listen [::]:80;
+    server_name bartarnews.com www.bartarnews.com;
+    root /var/www/ava-news/public;
+
+    # فقط صفحه‌ی اصلی با پارامتر article به برنامه برود؛ بقیه‌ی آدرس‌ها به دامنه‌ی جدید
+    location = / {
+        if ($arg_article = "") {
+            return 301 https://example.ir$request_uri;
+        }
+        try_files $uri /index.php?$query_string;
+    }
+    location ~ ^/index\.php(/|$) {
+        fastcgi_pass unix:/run/php/php8.5-fpm.sock;
+        fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
+        include fastcgi_params;
+    }
+    location / {
+        return 301 https://example.ir$request_uri;
+    }
+}</pre>
+<p>بعد: <code>sudo nginx -t &amp;&amp; sudo systemctl reload nginx</code> و گواهی دامنه‌ی قدیمی: <code>sudo certbot --nginx -d bartarnews.com -d www.bartarnews.com</code>.</p>
+<div class="note">در حالت ب، لینک قدیمی دو مرحله ریدایرکت می‌شود (اول به آدرس تازه روی دامنه‌ی قدیمی، بعد به دامنه‌ی جدید) که برای گوگل مشکلی ندارد. حالت الف تمیزتر است.</div>
+
+<h2>۳) آزمایش لینک قدیمی</h2>
+<p>یک شناسه‌ی واقعی از خبرهای واردشده بردارید (شناسه‌ی سایت قبلی) و بزنید:</p>
+<span class="where">در PowerShell رایانه‌ی خودتان</span>
+<pre class="cmd">curl.exe -I "https://bartarnews.com/?article=OLD_ARTICLE_ID"</pre>
+<p>باید <code>301</code> و هدر <code>Location</code> با آدرس <code>/news/...</code> ببینید. لینک ناشناخته هیچ ریدایرکتی نمی‌دهد و صفحه‌ی اصلی را نشان می‌دهد.</p>
+<div class="warn">این ریدایرکت فقط برای خبرهای «واردشده از بکاپ» و منتشرشده کار می‌کند. حتماً پیش از تغییر DNS یکی دو لینک قدیمی واقعی را با آدرس موقت سرور (فایل hosts) امتحان کنید.</div>
+
+<h2>۴) ثبت در موتورهای جستجو</h2>
+<ul>
+<li>نقشه‌ی سایت <code>/sitemap.xml</code> را در Google Search Console و Bing Webmaster ثبت کنید.</li>
+<li>نقشه‌ی Google News (<code>/sitemap-google-news.xml</code>) را در Publisher Center ثبت کنید.</li>
+<li>اگر آدرس دامنه عوض می‌شود، در Search Console «تغییر آدرس» را هم انجام دهید.</li>
+</ul>
+</section>

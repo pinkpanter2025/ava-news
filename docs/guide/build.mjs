@@ -1,17 +1,28 @@
-// ساخت راهنمای PDF پنل از فایل‌های HTML همین پوشه.
-// اجرا از ریشه‌ی پروژه: node docs/guide/build.mjs
+// ساخت راهنماهای PDF از فایل‌های HTML همین پوشه (راهنمای پنل و راهنمای انتشار روی سرور).
+// اجرا از ریشه‌ی پروژه: node docs/guide/build.mjs [admin|deploy]   (بدون آرگومان: admin)
 //
 // مراحل: ۱) فصل‌های chapters/*.html به ترتیب نام خوانده می‌شوند. ۲) هر فصل جدا با Chromium بی‌سر (Edge/Chrome) چاپ
 // و تعداد صفحه‌اش شمرده می‌شود؛ چون هر فصل از صفحه‌ی تازه شروع می‌شود، شماره‌ی صفحه‌ی هر فصل = مجموع صفحه‌های قبلی.
 // ۳) فهرست مطالب با همین شماره‌ها ساخته و index.html و PDF نهایی نوشته می‌شود.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const dir = dirname(fileURLToPath(import.meta.url));
-const outPdf = join(dir, 'ava-news-admin-guide.pdf');
-const tmp = join(dir, '.build');
+
+// هر راهنما پوشه‌ی فصل و جلد و فایل خروجی خودش را دارد؛ استایل (style.css) و روش ساخت مشترک است
+const guides = {
+    admin: { source: dir, out: 'ava-news-admin-guide.pdf', title: 'راهنمای کامل پنل مدیریت آوا نیوز' },
+    deploy: { source: join(dir, 'deploy'), out: 'ava-news-deploy-guide.pdf', title: 'راهنمای انتشار آوا نیوز روی سرور' },
+};
+const guideName = process.argv[2] ?? 'admin';
+const guide = guides[guideName];
+if (!guide) {
+    throw new Error(`راهنمای ناشناخته: ${guideName}؛ یکی از ${Object.keys(guides).join(' | ')} را بدهید.`);
+}
+const outPdf = join(dir, guide.out);
+const tmp = join(dir, `.build-${guideName}`);
 
 const browsers = [
     'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
@@ -50,12 +61,14 @@ function print(htmlPath, pdfPath) {
     return Math.max(...counts);
 }
 
-const css = readFileSync(join(dir, 'style.css'), 'utf8');
-const chapters = readdirSync(join(dir, 'chapters'))
+// آدرس فونت در style.css نسبت به پوشه‌ی docs/guide نوشته شده؛ برای راهنمای دیگر نسبت به پوشه‌ی خودش بازنویسی می‌شود
+const fontPath = relative(guide.source, resolve(dir, '../../public/fonts/vazirmatn/Vazirmatn-Variable.woff2')).replaceAll('\\', '/');
+const css = readFileSync(join(dir, 'style.css'), 'utf8').replace('../../public/fonts/vazirmatn/Vazirmatn-Variable.woff2', fontPath);
+const chapters = readdirSync(join(guide.source, 'chapters'))
     .filter((name) => name.endsWith('.html'))
     .sort()
     .map((name) => {
-        const html = readFileSync(join(dir, 'chapters', name), 'utf8');
+        const html = readFileSync(join(guide.source, 'chapters', name), 'utf8');
         const id = /<section[^>]*id="([^"]+)"/.exec(html)?.[1];
         const title = /<h1[^>]*>([\s\S]*?)<\/h1>/.exec(html)?.[1].replace(/<[^>]+>/g, '').trim();
         if (!id || !title) {
@@ -65,14 +78,14 @@ const chapters = readdirSync(join(dir, 'chapters'))
         return { name, id, title, html };
     });
 
-const cover = readFileSync(join(dir, 'cover.html'), 'utf8');
+const cover = readFileSync(join(guide.source, 'cover.html'), 'utf8');
 
 function document(body) {
     return `<!doctype html>
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="utf-8">
-<title>راهنمای کامل پنل مدیریت آوا نیوز</title>
+<title>${guide.title}</title>
 <style>${css}</style>
 </head>
 <body>
@@ -120,8 +133,9 @@ for (const chapter of numbered) {
 }
 
 const finalHtml = document(cover + toc(startPages) + numbered.map((chapter) => chapter.html).join('\n'));
-writeFileSync(join(dir, 'index.html'), finalHtml);
-const total = print(join(dir, 'index.html'), outPdf);
+const indexPath = join(guide.source, 'index.html');
+writeFileSync(indexPath, finalHtml);
+const total = print(indexPath, outPdf);
 rmSync(tmp, { recursive: true, force: true });
 
 console.log(`فصل‌ها: ${chapters.length} | صفحه‌ها: ${total} (پیش‌بینی ${next - 1}) | ${resolve(outPdf)}`);
@@ -130,7 +144,7 @@ if (total !== next - 1) {
 }
 
 function writeTemp(name, content) {
-    const path = join(dir, `.tmp-${name}`);
+    const path = join(guide.source, `.tmp-${name}`);
     writeFileSync(path, content);
     cleanup.push(path);
 

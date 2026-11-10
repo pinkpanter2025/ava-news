@@ -1,0 +1,1450 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>راهنمای انتشار آوا نیوز روی سرور</title>
+<style>/*
+ * استایل راهنمای PDF پنل. رنگ‌ها از docs/design/tokens.json (همان توکن‌های سایت) و فونت وزیرمتن محلی پروژه.
+ * چاپ A4، راست‌چین؛ هر فصل از صفحه‌ی تازه شروع می‌شود (شماره‌ی صفحه‌ی فهرست بر همین اساس حساب می‌شود).
+ */
+@font-face {
+    font-family: 'Vazirmatn';
+    src: url('../../../public/fonts/vazirmatn/Vazirmatn-Variable.woff2') format('woff2');
+    font-weight: 100 900;
+}
+
+:root {
+    --navy: #13213f;
+    --orange: #f27420;
+    --orange-ink: #b4500c;
+    --subtle: #f6f7f9;
+    --border: #dde1e8;
+    --ink: #13182b;
+    --muted: #5a6178;
+    --danger: #c4202b;
+}
+
+@page {
+    size: A4;
+    margin: 18mm 16mm 20mm;
+
+    @bottom-center {
+        content: counter(page, persian);
+        font: 600 10pt 'Vazirmatn', sans-serif;
+        color: #5a6178;
+    }
+}
+
+@page :first {
+    margin: 0;
+
+    @bottom-center {
+        content: none;
+    }
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html {
+    font-family: 'Vazirmatn', Tahoma, sans-serif;
+    font-size: 11pt;
+    line-height: 1.95;
+    color: var(--ink);
+    direction: rtl;
+}
+
+body {
+    margin: 0;
+}
+
+/* ---------- جلد ---------- */
+.cover {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 297mm;
+    padding: 28mm 22mm 24mm;
+    background: var(--navy);
+    color: #ffffff;
+    break-after: page;
+}
+
+.cover-brand {
+    font-size: 26pt;
+    font-weight: 800;
+}
+
+.cover-brand b {
+    color: var(--orange);
+}
+
+.cover-title {
+    margin: 0 0 8mm;
+    font-size: 34pt;
+    line-height: 1.5;
+    font-weight: 800;
+}
+
+.cover-sub {
+    margin: 0;
+    max-width: 130mm;
+    font-size: 14pt;
+    line-height: 2;
+    color: #c5ccdb;
+}
+
+.cover-bar {
+    width: 40mm;
+    height: 3mm;
+    margin: 0 0 10mm;
+    border-radius: 2mm;
+    background: var(--orange);
+}
+
+.cover-meta {
+    font-size: 11pt;
+    color: #c5ccdb;
+}
+
+/* ---------- فهرست مطالب ---------- */
+.toc-page {
+    break-after: page;
+}
+
+.toc-h {
+    margin: 0 0 8mm;
+    padding-bottom: 3mm;
+    border-bottom: 2px solid var(--orange);
+    font-size: 22pt;
+}
+
+.toc {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.toc li {
+    border-bottom: 1px dotted var(--border);
+}
+
+.toc a {
+    display: flex;
+    align-items: baseline;
+    gap: 3mm;
+    padding: 1.2mm 0;
+    color: var(--ink);
+    text-decoration: none;
+    font-size: 11.5pt;
+}
+
+.toc-n {
+    flex: none;
+    width: 8mm;
+    font-weight: 700;
+    color: var(--orange-ink);
+}
+
+.toc-t {
+    flex: 1;
+}
+
+.toc-p {
+    flex: none;
+    font-weight: 700;
+    color: var(--muted);
+}
+
+/* ---------- فصل ---------- */
+.chapter {
+    break-before: page;
+}
+
+.chapter h1 {
+    margin: 0 0 6mm;
+    padding-bottom: 3mm;
+    border-bottom: 2px solid var(--orange);
+    font-size: 21pt;
+    line-height: 1.6;
+    color: var(--navy);
+}
+
+.ch-n {
+    display: block;
+    margin-bottom: 1mm;
+    font-size: 11pt;
+    font-weight: 700;
+    color: var(--orange-ink);
+}
+
+.chapter h2 {
+    margin: 7mm 0 2mm;
+    font-size: 14pt;
+    line-height: 1.7;
+    color: var(--navy);
+    break-after: avoid;
+}
+
+.chapter h3 {
+    margin: 5mm 0 1mm;
+    font-size: 12pt;
+    color: var(--orange-ink);
+    break-after: avoid;
+}
+
+p {
+    margin: 0 0 3mm;
+}
+
+ul,
+ol {
+    margin: 0 0 3mm;
+    padding-inline-start: 7mm;
+}
+
+li {
+    margin-bottom: 1.2mm;
+}
+
+ol {
+    list-style-type: persian;
+}
+
+b,
+strong {
+    color: var(--navy);
+}
+
+code,
+.kbd {
+    padding: 0 1.5mm;
+    border: 1px solid var(--border);
+    border-radius: 1.5mm;
+    background: var(--subtle);
+    font-family: 'Vazirmatn', monospace;
+    font-size: 10pt;
+}
+
+/* دکمه یا نام فیلد پنل */
+.ui {
+    padding: 0 1.8mm;
+    border-radius: 1.5mm;
+    background: #fdeee3;
+    color: var(--orange-ink);
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+/* ---------- عکس ---------- */
+figure {
+    margin: 4mm 0 5mm;
+    break-inside: avoid;
+}
+
+figure img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border: 1px solid var(--border);
+    border-radius: 2mm;
+}
+
+figcaption {
+    margin-top: 1.5mm;
+    font-size: 9.5pt;
+    color: var(--muted);
+    text-align: center;
+}
+
+/* ---------- نکته و هشدار ---------- */
+.note,
+.warn {
+    margin: 4mm 0 5mm;
+    padding: 3mm 4mm;
+    border-inline-start: 1.5mm solid var(--orange);
+    border-radius: 2mm;
+    background: #fff5ec;
+    break-inside: avoid;
+}
+
+.warn {
+    border-inline-start-color: var(--danger);
+    background: #fdecee;
+}
+
+.note::before,
+.warn::before {
+    display: block;
+    margin-bottom: 0.5mm;
+    font-weight: 800;
+    color: var(--orange-ink);
+}
+
+.note::before {
+    content: 'نکته';
+}
+
+.warn::before {
+    content: 'هشدار';
+    color: var(--danger);
+}
+
+/* ---------- جدول ---------- */
+table {
+    width: 100%;
+    margin: 3mm 0 5mm;
+    border-collapse: collapse;
+    font-size: 10pt;
+    line-height: 1.7;
+    break-inside: avoid;
+}
+
+th,
+td {
+    padding: 1.6mm 2.4mm;
+    border: 1px solid var(--border);
+    text-align: right;
+    vertical-align: top;
+}
+
+th {
+    background: var(--subtle);
+    color: var(--navy);
+}
+
+/* ---------- جعبه‌ی دستور (راهنمای انتشار): متن انتخاب‌پذیر و قابل کپی، چپ‌به‌راست ---------- */
+pre.cmd {
+    margin: 2mm 0 4mm;
+    padding: 2.6mm 3.6mm;
+    border-radius: 2mm;
+    background: #13213f;
+    color: #e8ecf5;
+    direction: ltr;
+    text-align: left;
+    unicode-bidi: plaintext;
+    font-family: Consolas, 'Courier New', monospace;
+    font-size: 8.8pt;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    word-break: break-all;
+    break-inside: avoid;
+}
+
+pre.cmd .c {
+    color: #f6a76a;
+}
+
+/* برچسب «کجا؟» بالای دستور: روی سرور یا رایانه‌ی خودتان */
+.where {
+    display: inline-block;
+    margin: 1mm 0 0;
+    padding: 0 2.2mm;
+    border-radius: 1.5mm;
+    background: var(--subtle);
+    border: 1px solid var(--border);
+    font-size: 9.5pt;
+    font-weight: 700;
+    color: var(--muted);
+}
+</style>
+</head>
+<body>
+<section class="cover">
+    <div class="cover-brand">آوا <b>نیوز</b></div>
+    <div>
+        <div class="cover-bar"></div>
+        <h1 class="cover-title">راهنمای انتشار<br>روی سرور</h1>
+        <p class="cover-sub">
+            آموزش قدم‌به‌قدم برای مدیر پروژه‌ی تازه‌کار: از خرید سرور و نصب برنامه‌ها تا انتقال داده‌ها، گواهی SSL، سرویس هوش مصنوعی، پشتیبان‌گیری و بررسی نهایی پیش از افتتاح.
+        </p>
+    </div>
+    <div class="cover-meta">ویرایش ۱ — آبان ۱۴۰۵<br>هیچ رمز، کلید یا آدرس محرمانه‌ی پنل در این راهنما نوشته نشده است؛ مقدارهای واقعی را فقط خودتان در سرور وارد می‌کنید.</div>
+</section>
+<section class="toc-page"><h1 class="toc-h">فهرست مطالب</h1><ol class="toc">
+<li><a href="#intro"><span class="toc-n">۱</span><span class="toc-t">شروع کار: چه چیزی لازم داریم؟</span><span class="toc-p">۳</span></a></li>
+<li><a href="#ssh"><span class="toc-n">۲</span><span class="toc-t">وصل شدن به سرور و ایمن کردن آن</span><span class="toc-p">۵</span></a></li>
+<li><a href="#install"><span class="toc-n">۳</span><span class="toc-t">نصب برنامه‌های لازم روی سرور</span><span class="toc-p">۷</span></a></li>
+<li><a href="#code"><span class="toc-n">۴</span><span class="toc-t">گرفتن کد از گیت‌هاب</span><span class="toc-p">۱۱</span></a></li>
+<li><a href="#env"><span class="toc-n">۵</span><span class="toc-t">دیتابیس و فایل .env</span><span class="toc-p">۱۳</span></a></li>
+<li><a href="#data"><span class="toc-n">۶</span><span class="toc-t">انتقال داده‌ها و عکس‌ها به سرور</span><span class="toc-p">۱۷</span></a></li>
+<li><a href="#nginx-ssl"><span class="toc-n">۷</span><span class="toc-t">وب‌سرور Nginx و گواهی SSL</span><span class="toc-p">۲۰</span></a></li>
+<li><a href="#supervisor-cron"><span class="toc-n">۸</span><span class="toc-t">کارهای پس‌زمینه: Supervisor و cron</span><span class="toc-p">۲۴</span></a></li>
+<li><a href="#ai-service"><span class="toc-n">۹</span><span class="toc-t">سرویس هوش مصنوعی روی سرور خارجی</span><span class="toc-p">۲۷</span></a></li>
+<li><a href="#dns"><span class="toc-n">۱۰</span><span class="toc-t">دامنه (DNS) و لینک‌های قدیمی bartarnews.com</span><span class="toc-p">۳۱</span></a></li>
+<li><a href="#update"><span class="toc-n">۱۱</span><span class="toc-t">به‌روزرسانی‌های بعدی سایت</span><span class="toc-p">۳۴</span></a></li>
+<li><a href="#backup-server"><span class="toc-n">۱۲</span><span class="toc-t">پشتیبان‌گیری خودکار و کپی بیرون از سرور</span><span class="toc-p">۳۶</span></a></li>
+<li><a href="#loadtest"><span class="toc-n">۱۳</span><span class="toc-t">تست بار روی سرور واقعی</span><span class="toc-p">۳۸</span></a></li>
+<li><a href="#checklist"><span class="toc-n">۱۴</span><span class="toc-t">چک‌لیست نهایی پیش از افتتاح</span><span class="toc-p">۴۱</span></a></li>
+<li><a href="#troubleshooting"><span class="toc-n">۱۵</span><span class="toc-t">رفع مشکل‌های رایج</span><span class="toc-p">۴۴</span></a></li>
+<li><a href="#shared-hosting"><span class="toc-n">۱۶</span><span class="toc-t">پیوست: هاست اشتراکی (cPanel) چه چیزهایی را از کار می‌اندازد؟</span><span class="toc-p">۴۷</span></a></li>
+</ol></section><section class="chapter" id="intro">
+<h1><span class="ch-n">فصل ۱</span>شروع کار: چه چیزی لازم داریم؟</h1>
+<p>سایت آوا نیوز فقط چند فایل نیست؛ یک برنامه‌ی زنده است که همزمان چند کار می‌کند: وب‌سرور، دیتابیس، صف کارها، جستجو، زمان‌بند و سرور رندر (SSR). برای همین باید روی یک <b>سرور مجازی (VPS)</b> نصب شود که کنترل کامل آن دست خودتان است.</p>
+
+<h2>چرا هاست اشتراکی (cPanel) کافی نیست؟</h2>
+<ul>
+<li>برنامه‌های همیشه‌روشن (صف کارها، سرور SSR، جستجوی Meilisearch، Redis) روی هاست اشتراکی اجازه‌ی اجرا ندارند.</li>
+<li>سایت باید بتواند هر دقیقه زمان‌بند را اجرا کند و پشتیبان‌های بزرگ بسازد؛ هاست اشتراکی زمان و حافظه‌ی اجرا را محدود می‌کند.</li>
+<li>نسخه‌ی PHP، افزونه‌ها و تنظیمات وب‌سرور را نمی‌توانید خودتان تعیین کنید (جزئیات در پیوست آخر).</li>
+</ul>
+
+<h2>مشخصات پیشنهادی سرور</h2>
+<table>
+<tr><th>سرور</th><th>کار</th><th>حداقل</th><th>پیشنهاد</th></tr>
+<tr><td><b>اصلی (ایران)</b></td><td>سایت، پنل، دیتابیس، صف، جستجو</td><td>۲ هسته، ۴ گیگابایت رم، ۶۰ گیگابایت دیسک</td><td>۴ هسته، ۸ گیگابایت رم، ۱۰۰ گیگابایت دیسک NVMe، سیستم‌عامل Ubuntu 24.04 LTS</td></tr>
+<tr><td><b>کوچک (خارج از ایران)</b></td><td>فقط سرویس هوش مصنوعی (ai-service)</td><td>۱ هسته، ۱ گیگابایت رم، ۱۰ گیگابایت دیسک</td><td>۱ هسته، ۲ گیگابایت رم، ۲۰ گیگابایت دیسک، جایی که دسترسی به API ارائه‌دهنده‌های هوش مصنوعی آزاد باشد</td></tr>
+</table>
+<div class="note">فضای دیسک را با رشد عکس‌ها حساب کنید. پشتیبان کامل فعلی (با همه‌ی عکس‌های واردشده) حدود ۵۰۰ مگابایت است و هر پشتیبان روی همان دیسک ذخیره می‌شود. دیسک بزرگ‌تر یا یک دیسک جدا برای پشتیبان بهتر است.</div>
+
+<h2>پیش از شروع این‌ها را آماده کنید</h2>
+<ul>
+<li><b>سرور:</b> آدرس IP، نام کاربری (معمولاً <code>root</code>) و رمز اولیه‌ای که شرکت میزبانی می‌دهد.</li>
+<li><b>دامنه:</b> دسترسی به بخش DNS دامنه (جایی که دامنه را خریده‌اید).</li>
+<li><b>گیت‌هاب:</b> دسترسی مدیر به مخزن خصوصی پروژه.</li>
+<li><b>پشتیبان کامل:</b> یک فایل پشتیبان کامل تازه از پنل رایانه‌ی خودتان (فصل ۶).</li>
+<li><b>فایل <code>.env</code> رایانه‌ی خودتان:</b> فقط برای برداشتن چند مقدار (مثل <code>APP_KEY</code> و آدرس پنل). آن را در چت، ایمیل یا گیت نگذارید.</li>
+</ul>
+
+<div class="warn">در تمام این راهنما هر چیزی که با <code>example.ir</code>، <code>YOUR_...</code> یا داخل &lt; &gt; نوشته شده <b>نمونه</b> است و باید با مقدار خودتان عوض شود. رمز و کلید واقعی را جایی غیر از خود سرور ننویسید.</div>
+
+<h2>نقشه‌ی کار (به ترتیب)</h2>
+<ol>
+<li>وصل شدن به سرور و ایمن کردن آن</li>
+<li>نصب برنامه‌های لازم</li>
+<li>گرفتن کد از گیت‌هاب و ساخت پروژه</li>
+<li>ساخت دیتابیس و فایل <code>.env</code></li>
+<li>انتقال داده‌ها و عکس‌ها، migration و لینک storage</li>
+<li>وب‌سرور Nginx، گواهی SSL، Supervisor و cron</li>
+<li>سرویس هوش مصنوعی روی سرور خارجی</li>
+<li>دامنه و لینک‌های قدیمی، پشتیبان‌گیری، تست بار، چک‌لیست افتتاح</li>
+</ol>
+<div class="note">هر دستور را از جعبه‌ی تیره کپی کنید و در پنجره‌ی ترمینال بچسبانید (راست‌کلیک ← Paste). اگر خطایی دیدید، به فصل «رفع مشکل‌های رایج» بروید.</div>
+</section>
+
+<section class="chapter" id="ssh">
+<h1><span class="ch-n">فصل ۲</span>وصل شدن به سرور و ایمن کردن آن</h1>
+<p>برای کار با سرور از <b>SSH</b> استفاده می‌کنیم: یک پنجره‌ی متنی که هر چه می‌نویسید روی سرور اجرا می‌شود. ویندوز ۱۰ و ۱۱ خودش SSH دارد و چیزی نصب نمی‌خواهد.</p>
+
+<h2>۱) اولین اتصال از ویندوز</h2>
+<ol>
+<li>منوی استارت را باز کنید و <b>PowerShell</b> را اجرا کنید.</li>
+<li>این دستور را بزنید (به‌جای <code>SERVER_IP</code> آدرس IP سرور را بنویسید):</li>
+</ol>
+<span class="where">در PowerShell رایانه‌ی خودتان</span>
+<pre class="cmd">ssh root@SERVER_IP</pre>
+<ol start="3">
+<li>اولین بار می‌پرسد <code>Are you sure you want to continue connecting</code>؛ بنویسید <code>yes</code> و Enter بزنید.</li>
+<li>رمز را بنویسید (هنگام تایپ چیزی نشان داده نمی‌شود، طبیعی است) و Enter بزنید. وقتی خط فرمانی مثل <code>root@server:~#</code> دیدید وصل شده‌اید.</li>
+</ol>
+
+<h2>۲) به‌روزرسانی سرور</h2>
+<span class="where">روی سرور</span>
+<pre class="cmd">apt update &amp;&amp; apt -y upgrade
+timedatectl set-timezone Asia/Tehran</pre>
+
+<h2>۳) ساخت کاربر <code>deploy</code></h2>
+<p>کار روزمره را با کاربر root انجام نمی‌دهیم. یک کاربر عادی با دسترسی مدیریتی می‌سازیم که صاحب برنامه و همه‌ی پردازش‌های سایت هم باشد.</p>
+<span class="where">روی سرور</span>
+<pre class="cmd">adduser deploy
+usermod -aG sudo deploy</pre>
+<p>سوال‌های <code>adduser</code> را با یک رمز قوی جواب دهید (بقیه را Enter بزنید). حالا از همین‌جا خارج شوید و با کاربر تازه وصل شوید:</p>
+<pre class="cmd">exit
+ssh deploy@SERVER_IP</pre>
+
+<h2>۴) دیوار آتش (ufw)</h2>
+<p>فقط SSH و وب باید از بیرون باز باشد. دیتابیس، Redis و Meilisearch هرگز از بیرون باز نمی‌شوند.</p>
+<span class="where">روی سرور</span>
+<pre class="cmd">sudo ufw allow OpenSSH
+sudo ufw allow 80/tcp
+sudo ufw allow 443/tcp
+sudo ufw --force enable
+sudo ufw status</pre>
+
+<h2>۵) (توصیه‌شده) ورود با کلید به‌جای رمز</h2>
+<p>کلید SSH امن‌تر از رمز است و جلوی حمله‌ی حدس رمز را می‌گیرد. ابتدا روی <b>رایانه‌ی خودتان</b> کلید بسازید و به سرور بفرستید:</p>
+<span class="where">در PowerShell رایانه‌ی خودتان</span>
+<pre class="cmd">ssh-keygen -t ed25519
+type $env:USERPROFILE\.ssh\id_ed25519.pub | ssh deploy@SERVER_IP "mkdir -p ~/.ssh &amp;&amp; cat >> ~/.ssh/authorized_keys &amp;&amp; chmod 700 ~/.ssh &amp;&amp; chmod 600 ~/.ssh/authorized_keys"</pre>
+<p>یک بار از رایانه‌ی خودتان دوباره با <code>ssh deploy@SERVER_IP</code> وصل شوید؛ اگر رمز نخواست، کلید کار می‌کند. آن‌وقت ورود با رمز را ببندید:</p>
+<span class="where">روی سرور</span>
+<pre class="cmd">sudo sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication no/' /etc/ssh/sshd_config
+sudo sed -i 's/^#\?PermitRootLogin.*/PermitRootLogin no/' /etc/ssh/sshd_config
+sudo systemctl restart ssh</pre>
+<div class="warn">این مرحله را فقط وقتی انجام دهید که مطمئن شدید ورود با کلید جواب داده است. پنجره‌ی فعلی را باز نگه دارید و در یک پنجره‌ی جدید آزمایش کنید؛ وگرنه ممکن است از سرور بیرون بمانید.</div>
+</section>
+
+<section class="chapter" id="install">
+<h1><span class="ch-n">فصل ۳</span>نصب برنامه‌های لازم روی سرور</h1>
+<p>همه‌ی دستورهای این فصل روی سرور و با کاربر <code>deploy</code> اجرا می‌شوند. اگر سؤالی مثل <code>Do you want to continue? [Y/n]</code> آمد، <code>Y</code> بزنید.</p>
+
+<h2>۱) PHP و افزونه‌ها</h2>
+<p>پروژه به PHP نسخه‌ی ۸٫۳ یا بالاتر نیاز دارد و روی ۸٫۵ آزمایش شده است؛ همان را نصب می‌کنیم. Ubuntu خودش نسخه‌ی جدید ندارد، پس مخزن معتبر PHP را اضافه می‌کنیم.</p>
+<span class="where">روی سرور</span>
+<pre class="cmd">sudo apt install -y software-properties-common curl git unzip zip ca-certificates
+sudo add-apt-repository -y ppa:ondrej/php
+sudo apt update
+sudo apt install -y php8.5-fpm php8.5-cli php8.5-mysql php8.5-mbstring php8.5-xml \
+  php8.5-curl php8.5-zip php8.5-gd php8.5-intl php8.5-bcmath php8.5-redis php8.5-sqlite3
+php -v</pre>
+<div class="note">اگر خروجی <code>php -v</code> نسخه‌ی ۸٫۵ را نشان نداد، دستور <code>sudo update-alternatives --set php /usr/bin/php8.5</code> را بزنید. دستور <code>php -m</code> باید <code>gd</code>، <code>intl</code>، <code>redis</code> و <code>pdo_mysql</code> را نشان دهد.</div>
+
+<h3>تنظیم PHP برای سایت</h3>
+<span class="where">روی سرور</span>
+<pre class="cmd">sudo sed -i 's/^;*memory_limit.*/memory_limit = 512M/' /etc/php/8.5/fpm/php.ini
+sudo sed -i 's/^;*upload_max_filesize.*/upload_max_filesize = 64M/' /etc/php/8.5/fpm/php.ini
+sudo sed -i 's/^;*post_max_size.*/post_max_size = 64M/' /etc/php/8.5/fpm/php.ini
+sudo sed -i 's/^;*expose_php.*/expose_php = Off/' /etc/php/8.5/fpm/php.ini
+sudo sed -i 's/^;*date.timezone.*/date.timezone = Asia\/Tehran/' /etc/php/8.5/fpm/php.ini</pre>
+
+<h3>اجرای PHP با کاربر deploy</h3>
+<p>اگر وب‌سرور، صف کارها و cron همه با یک کاربر کار کنند، فایل‌هایی که می‌سازند (لاگ، کش، عکس) همیشه قابل نوشتن می‌مانند و مشکل «Permission denied» پیش نمی‌آید. پس PHP-FPM را با کاربر <code>deploy</code> اجرا می‌کنیم؛ فقط سوکت آن برای Nginx باز می‌ماند.</p>
+<pre class="cmd">sudo sed -i 's/^user = .*/user = deploy/; s/^group = .*/group = deploy/' /etc/php/8.5/fpm/pool.d/www.conf
+sudo sed -i 's/^;*listen.owner = .*/listen.owner = www-data/; s/^;*listen.group = .*/listen.group = www-data/' /etc/php/8.5/fpm/pool.d/www.conf
+sudo systemctl restart php8.5-fpm</pre>
+
+<h2>۲) Composer</h2>
+<span class="where">روی سرور</span>
+<pre class="cmd">curl -sS https://getcomposer.org/installer -o /tmp/composer-setup.php
+sudo php /tmp/composer-setup.php --install-dir=/usr/local/bin --filename=composer
+composer --version</pre>
+
+<h2>۳) Node.js (برای ساخت ظاهر سایت و سرور SSR)</h2>
+<span class="where">روی سرور</span>
+<pre class="cmd">curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
+sudo apt install -y nodejs
+node -v &amp;&amp; npm -v</pre>
+
+<h2>۴) MySQL</h2>
+<span class="where">روی سرور</span>
+<pre class="cmd">sudo apt install -y mysql-server
+sudo systemctl enable --now mysql
+sudo mysql_secure_installation</pre>
+<p>در <code>mysql_secure_installation</code> به سؤال‌ها پاسخ دهید: اعتبارسنجی رمز (<code>VALIDATE PASSWORD</code>) اختیاری است؛ برای بقیه (حذف کاربر ناشناس، بستن ورود root از راه دور، حذف دیتابیس test) <code>Y</code> بزنید. دیتابیس سایت در فصل ۵ ساخته می‌شود.</p>
+
+<h2>۵) Redis</h2>
+<span class="where">روی سرور</span>
+<pre class="cmd">sudo apt install -y redis-server
+sudo sed -i 's/^# *maxmemory .*/maxmemory 512mb/; s/^# *maxmemory-policy .*/maxmemory-policy allkeys-lru/' /etc/redis/redis.conf
+sudo sed -i 's/^supervised .*/supervised systemd/; s/^bind .*/bind 127.0.0.1 -::1/' /etc/redis/redis.conf
+sudo systemctl enable --now redis-server
+redis-cli ping</pre>
+<p>خروجی باید <code>PONG</code> باشد. Redis فقط روی همین سرور (127.0.0.1) گوش می‌دهد و از بیرون در دسترس نیست.</p>
+
+<h2>۶) Nginx و Supervisor</h2>
+<span class="where">روی سرور</span>
+<pre class="cmd">sudo apt install -y nginx supervisor
+sudo systemctl enable --now nginx supervisor</pre>
+
+<h2>۷) Meilisearch (موتور جستجو)</h2>
+<p>ابتدا برنامه را نصب می‌کنیم و یک <b>کلید اصلی</b> تصادفی می‌سازیم. این کلید را فقط در همین فایل و در <code>.env</code> سایت می‌گذاریم.</p>
+<span class="where">روی سرور</span>
+<pre class="cmd">curl -L https://install.meilisearch.com | sh
+sudo mv ./meilisearch /usr/local/bin/
+sudo mkdir -p /var/lib/meilisearch
+sudo useradd -r -s /usr/sbin/nologin meili
+sudo chown -R meili:meili /var/lib/meilisearch
+openssl rand -hex 32</pre>
+<p>خروجی دستور آخر (۶۴ حرف) کلید اصلی شماست؛ آن را جایی امن یادداشت کنید. حالا سرویس را بسازید (فایل را با <code>sudo nano /etc/systemd/system/meilisearch.service</code> باز کنید، متن زیر را بچسبانید و <code>YOUR_MEILI_KEY</code> را با کلید بالا عوض کنید؛ ذخیره: <code>Ctrl+O</code>، Enter، خروج: <code>Ctrl+X</code>):</p>
+<pre class="cmd">[Unit]
+Description=Meilisearch
+After=network.target
+
+[Service]
+User=meili
+WorkingDirectory=/var/lib/meilisearch
+Environment=MEILI_ENV=production
+Environment=MEILI_MASTER_KEY=YOUR_MEILI_KEY
+Environment=MEILI_HTTP_ADDR=127.0.0.1:7700
+Environment=MEILI_DB_PATH=/var/lib/meilisearch/data
+ExecStart=/usr/local/bin/meilisearch
+Restart=always
+
+[Install]
+WantedBy=multi-user.target</pre>
+<pre class="cmd">sudo chmod 640 /etc/systemd/system/meilisearch.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now meilisearch
+curl -s http://127.0.0.1:7700/health</pre>
+<p>خروجی باید <code>{"status":"available"}</code> باشد.</p>
+<div class="note">اگر Meilisearch روی سرور شما نصب نشد (مثلاً دانلود از خارج بسته است)، موقتاً در <code>.env</code> مقدار <code>SCOUT_DRIVER=database</code> را بگذارید؛ جستجو با دیتابیس هم کار می‌کند و بعداً می‌توانید به Meilisearch برگردید.</div>
+
+<div class="warn">بعضی سرورهای داخل ایران به مخزن‌های خارجی (Ubuntu، PHP، npm، Packagist) دسترسی ندارند یا کند هستند. اگر نصب با خطای «Could not resolve / timed out» ناکام ماند، از پشتیبانی شرکت میزبان آدرس <b>مخزن آینه‌ای (Mirror)</b> داخلی را بخواهید.</div>
+</section>
+
+<section class="chapter" id="code">
+<h1><span class="ch-n">فصل ۴</span>گرفتن کد از گیت‌هاب</h1>
+<p>مخزن پروژه خصوصی است؛ سرور باید یک «کلید ورود فقط‌خواندنی» (Deploy Key) داشته باشد تا بتواند کد را بگیرد، بی‌آنکه رمز شخصی شما روی سرور بماند.</p>
+
+<h2>۱) ساخت کلید روی سرور</h2>
+<span class="where">روی سرور (کاربر deploy)</span>
+<pre class="cmd">ssh-keygen -t ed25519 -C "ava-news-server" -f ~/.ssh/github_deploy -N ""
+cat ~/.ssh/github_deploy.pub</pre>
+<p>خروجی دستور آخر یک خط است که با <code>ssh-ed25519</code> شروع می‌شود. همان را کپی کنید.</p>
+
+<h2>۲) ثبت کلید در گیت‌هاب</h2>
+<ol>
+<li>مخزن پروژه را در گیت‌هاب باز کنید: <span class="ui">Settings</span> ← <span class="ui">Deploy keys</span> ← <span class="ui">Add deploy key</span>.</li>
+<li>عنوان: <code>ava-news-server</code>. متن کلید را بچسبانید. تیک <span class="ui">Allow write access</span> را <b>نزنید</b> (فقط خواندن).</li>
+<li>روی <span class="ui">Add key</span> بزنید.</li>
+</ol>
+
+<h2>۳) معرفی کلید به SSH سرور</h2>
+<span class="where">روی سرور</span>
+<pre class="cmd">cat >> ~/.ssh/config &lt;&lt;'EOF'
+Host github.com
+  IdentityFile ~/.ssh/github_deploy
+  IdentitiesOnly yes
+EOF
+chmod 600 ~/.ssh/config
+ssh -T git@github.com</pre>
+<p>بار اول <code>yes</code> بزنید. پیام «Hi ...! You've successfully authenticated» یعنی درست است.</p>
+
+<h2>۴) گرفتن کد</h2>
+<span class="where">روی سرور</span>
+<pre class="cmd">sudo mkdir -p /var/www/ava-news
+sudo chown deploy:deploy /var/www/ava-news
+git clone git@github.com:YOUR_ORG/YOUR_REPO.git /var/www/ava-news
+cd /var/www/ava-news
+git log --oneline | head -3</pre>
+<p>آدرس <code>YOUR_ORG/YOUR_REPO</code> را از دکمه‌ی سبز <span class="ui">Code</span> ← <span class="ui">SSH</span> در گیت‌هاب بردارید.</p>
+
+<h2>۵) نصب وابستگی‌ها و ساخت ظاهر سایت</h2>
+<span class="where">روی سرور، داخل پوشه‌ی پروژه</span>
+<pre class="cmd">cd /var/www/ava-news
+composer install --no-dev --optimize-autoloader
+npm ci
+npm run build:ssr</pre>
+<ul>
+<li><code>--no-dev</code> ابزارهای آزمایشی را نصب نمی‌کند (سرور سبک‌تر و امن‌تر).</li>
+<li><code>npm run build:ssr</code> هم ظاهر سایت و هم بسته‌ی رندر سمت سرور (SSR) را می‌سازد. ممکن است چند دقیقه طول بکشد.</li>
+<li>اگر روی سرور ۲ گیگابایتی حافظه‌ی ساخت کم آمد، <code>sudo fallocate -l 2G /swapfile &amp;&amp; sudo chmod 600 /swapfile &amp;&amp; sudo mkswap /swapfile &amp;&amp; sudo swapon /swapfile</code> یک فایل swap می‌سازد.</li>
+</ul>
+<div class="note">این پوشه فقط کد برنامه است. عکس‌ها و فایل‌های آپلودی در <code>storage/app/public</code> هستند و جدا از کد می‌مانند؛ <code>git pull</code> هرگز آن‌ها را پاک نمی‌کند.</div>
+</section>
+
+<section class="chapter" id="env">
+<h1><span class="ch-n">فصل ۵</span>دیتابیس و فایل <code>.env</code></h1>
+<p>فایل <code>.env</code> همه‌ی تنظیمات و رمزهای سرور را نگه می‌دارد. این فایل <b>هرگز</b> وارد گیت نمی‌شود و فقط روی خود سرور وجود دارد.</p>
+
+<h2>۱) ساخت دیتابیس و کاربر آن</h2>
+<p>یک رمز قوی و تصادفی برای دیتابیس بسازید و یادداشت کنید:</p>
+<span class="where">روی سرور</span>
+<pre class="cmd">openssl rand -base64 24</pre>
+<p>حالا وارد MySQL شوید و دیتابیس بسازید (به‌جای <code>YOUR_DB_PASSWORD</code> رمزی که ساختید را بنویسید):</p>
+<pre class="cmd">sudo mysql</pre>
+<pre class="cmd">CREATE DATABASE ava_news CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'ava_news'@'127.0.0.1' IDENTIFIED BY 'YOUR_DB_PASSWORD';
+GRANT ALL PRIVILEGES ON ava_news.* TO 'ava_news'@'127.0.0.1';
+FLUSH PRIVILEGES;
+EXIT;</pre>
+<div class="note">دیتابیس باید <b>خالی</b> باشد؛ اگر می‌خواهید داده‌های فعلی را منتقل کنید، فصل بعد خودش آن را پر می‌کند. برنامه‌های <code>mysql</code> و <code>mysqldump</code> همراه MySQL نصب شده‌اند و برای بازگردانی لازم‌اند.</div>
+
+<h2>۲) ساخت فایل <code>.env</code></h2>
+<span class="where">روی سرور، داخل پوشه‌ی پروژه</span>
+<pre class="cmd">cd /var/www/ava-news
+cp .env.example .env
+nano .env</pre>
+<p>مقدارهای زیر را به‌دقت تنظیم کنید (ذخیره: <code>Ctrl+O</code>، Enter، خروج: <code>Ctrl+X</code>). خط‌های دیگر را اگر مطمئن نیستید دست نزنید.</p>
+
+<h3>برنامه</h3>
+<pre class="cmd">APP_NAME="آوا نیوز"
+APP_ENV=production
+APP_DEBUG=false
+APP_URL=https://example.ir
+APP_LOCALE=fa
+APP_FALLBACK_LOCALE=fa
+LOG_LEVEL=warning
+# فقط اگر Nginx یا بالانسر جدایی جلوی PHP است، IP آن؛ در این راهنما خالی می‌ماند
+TRUSTED_PROXIES=</pre>
+<ul>
+<li><code>APP_KEY</code>: اگر داده‌ی فعلی را منتقل می‌کنید، <b>همان مقدار فایل <code>.env</code> رایانه‌ی خودتان</b> را بگذارید (برخی داده‌ها با آن رمز شده‌اند). اگر سایت کاملاً تازه است، بعد از ذخیره‌ی فایل دستور <code>php artisan key:generate</code> مقدار تازه می‌سازد. کلید را جایی منتشر نکنید.</li>
+<li><code>APP_DEBUG</code> روی سرور واقعی باید <b>false</b> باشد؛ وگرنه خطاها اطلاعات حساس را نشان می‌دهند.</li>
+</ul>
+
+<h3>دیتابیس</h3>
+<pre class="cmd">DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=ava_news
+DB_USERNAME=ava_news
+DB_PASSWORD=YOUR_DB_PASSWORD</pre>
+
+<h3>کش، صف و نشست (Redis)</h3>
+<pre class="cmd">CACHE_STORE=redis
+QUEUE_CONNECTION=redis
+SESSION_DRIVER=redis
+REDIS_CLIENT=phpredis
+REDIS_HOST=127.0.0.1
+REDIS_PORT=6379
+REDIS_PASSWORD=null
+REDIS_DB=0
+REDIS_CACHE_DB=1</pre>
+
+<h3>جستجو (Meilisearch)</h3>
+<pre class="cmd">SCOUT_DRIVER=meilisearch
+MEILISEARCH_HOST=http://127.0.0.1:7700
+MEILISEARCH_KEY=YOUR_MEILI_KEY</pre>
+
+<h3>پنل مدیریت، کپچا و ایمیل</h3>
+<pre class="cmd"># آدرس محرمانه‌ی پنل: همان مقدار فعلی رایانه‌ی خودتان، یا یک رشته‌ی طولانی تصادفی تازه
+ADMIN_PATH=YOUR_SECRET_ADMIN_PATH
+CAPTCHA_ENABLED=true
+EMAIL_ENABLED=false
+MAIL_MAILER=log</pre>
+<ul>
+<li>برای ساخت آدرس پنل تازه: <code>openssl rand -hex 12</code>. این آدرس مثل یک رمز است؛ در چت، گزارش و گیت ننویسید.</li>
+<li>تا وقتی سرویس ایمیل (SMTP) تنظیم نکرده‌اید <code>EMAIL_ENABLED=false</code> بماند؛ خبرنامه و ایمیل‌ها فقط در لاگ ثبت می‌شوند.</li>
+</ul>
+
+<h3>سرویس هوش مصنوعی (بعد از فصل ۹ پر می‌شود)</h3>
+<pre class="cmd">AI_SERVICE_URL=https://ai.example.com
+AI_SERVICE_SECRET=YOUR_SHARED_SECRET
+AI_SERVICE_PROVIDER=fake</pre>
+
+<h3>پشتیبان‌گیری</h3>
+<pre class="cmd">BACKUP_KEEP_DAILY=7
+BACKUP_KEEP_WEEKLY=4
+BACKUP_KEEP_SAFETY=3
+# کپی بیرون از سرور (فصل ۱۲)؛ فعلاً خاموش
+BACKUP_OFFSITE_ENABLED=false</pre>
+
+<h3>امنیت (بیشتر پیش‌فرض خوب است)</h3>
+<pre class="cmd"># HSTS در production با https خودکار روشن است؛ فقط اگر زیردامنه‌ی بدون https دارید خاموش کنید
+# SECURITY_HSTS=true
+# کوکی نشست در production خودکار Secure است؛ چیزی اضافه نکنید</pre>
+
+<h2>۳) محافظت از فایل</h2>
+<span class="where">روی سرور</span>
+<pre class="cmd">chmod 600 /var/www/ava-news/.env
+cd /var/www/ava-news &amp;&amp; php artisan about | head -20</pre>
+<div class="warn">رمزها و کلیدها فقط داخل <code>.env</code> سرور بمانند. اگر یک بار رمزی در گیت، چت یا ایمیل رفت، آن را عوض کنید (فرض کنید لو رفته است).</div>
+</section>
+
+<section class="chapter" id="data">
+<h1><span class="ch-n">فصل ۶</span>انتقال داده‌ها و عکس‌ها به سرور</h1>
+<p>خبرها، دسته‌ها، کاربران، تنظیمات و همه‌ی عکس‌ها را با یک <b>پشتیبان کامل</b> از رایانه‌ی خودتان به سرور می‌بریم. دستور <code>ava:restore-site</code> همه‌ی کارها را با کنترل سلامت انجام می‌دهد.</p>
+
+<h2>۱) ساخت پشتیبان کامل روی رایانه‌ی خودتان</h2>
+<ol>
+<li>وارد پنل شوید: <span class="ui">سیستم</span> ← <span class="ui">پشتیبان‌گیری</span>.</li>
+<li>دکمه‌ی <span class="ui">پشتیبان کامل همین حالا</span> را بزنید و صبر کنید تا در فهرست بیاید.</li>
+<li>کنار آن باید «<b>سالم</b>» نوشته شود؛ اگر «خراب» بود، دوباره بسازید.</li>
+<li>با <span class="ui">دانلود</span> فایل را بگیرید. اگر پشتیبان چند تکه است (<code>part01</code>، <code>part02</code>، …) <b>همه‌ی تکه‌ها</b> را بگیرید و در یک پوشه نگه دارید.</li>
+</ol>
+<div class="note">پیش از انتقال نهایی، همه‌ی کارهای نیمه‌کاره‌ی رایانه‌ی خودتان را تمام کنید (مثلاً دانلود عکس خبرهای قدیمی با <code>ava:fetch-old-images</code>)؛ هر چه بعد از ساخت پشتیبان ثبت شود، منتقل نمی‌شود.</div>
+
+<h2>۲) فرستادن فایل به سرور با WinSCP</h2>
+<p>WinSCP یک برنامه‌ی رایگان ویندوز برای جابه‌جایی فایل با SSH است (از winscp.net نصب کنید).</p>
+<ol>
+<li>WinSCP را باز کنید. <span class="ui">File protocol</span>: <code>SFTP</code>. <span class="ui">Host name</span>: آدرس IP سرور. <span class="ui">Port</span>: ۲۲. نام کاربری <code>deploy</code> و رمز (یا کلید) را وارد و <span class="ui">Login</span> بزنید.</li>
+<li>در سمت راست (سرور) به <code>/home/deploy</code> بروید و یک پوشه‌ی تازه به نام <code>transfer</code> بسازید و وارد آن شوید.</li>
+<li>فایل (یا همه‌ی تکه‌های) پشتیبان را از سمت چپ (رایانه‌ی خودتان) بکشید و در این پوشه رها کنید. تا پایان انتقال صبر کنید.</li>
+</ol>
+<p>راه دیگر، بدون برنامه، از PowerShell رایانه‌ی خودتان:</p>
+<span class="where">در PowerShell رایانه‌ی خودتان</span>
+<pre class="cmd">scp C:\Backups\ava-news-full-*.zip deploy@SERVER_IP:/home/deploy/transfer/</pre>
+
+<h2>۳) بازگردانی روی سرور</h2>
+<span class="where">روی سرور</span>
+<pre class="cmd">cd /var/www/ava-news
+ls -lh /home/deploy/transfer/
+php artisan ava:restore-site /home/deploy/transfer/ava-news-full-YYYY-MM-DD-HH-MM-SS.zip --force</pre>
+<p>اگر پشتیبان چند تکه است، مسیر هر یک از تکه‌ها را بدهید؛ همه‌ی تکه‌ها باید کنار هم در همان پوشه باشند. دستور به ترتیب این کارها را می‌کند: بررسی سلامت همه‌ی فایل‌ها ← بازگردانی دیتابیس ← بازگردانی فایل‌ها ← <code>migrate</code> (فقط افزودن) ← لینک storage ← پاک کردن کش ← ایندکس جستجو ← ساخت دوباره‌ی نسخه‌های WebP گم‌شده (در صف).</p>
+<p>در پایان یک گزارش می‌دهد. این‌ها را بخوانید:</p>
+<ul>
+<li>تعداد خبر و رسانه (باید با رایانه‌ی خودتان بخواند)،</li>
+<li>«خبرهایی که فایل تصویرشان پیدا نشد» (باید خالی یا خیلی کم باشد)،</li>
+<li>جدول‌هایی که شمار ردیفشان با پشتیبان نمی‌خواند (باید نباشد).</li>
+</ul>
+<div class="warn">بازگردانی <b>داده‌ی فعلی دیتابیس را جایگزین می‌کند</b>. روی سرور تازه و خالی مشکلی نیست؛ بعد از افتتاح سایت هرگز آن را روی سرور زنده اجرا نکنید مگر با هماهنگی مدیر فنی.</div>
+
+<h2>۴) اگر داده‌ای برای انتقال ندارید (سایت تازه)</h2>
+<span class="where">روی سرور</span>
+<pre class="cmd">cd /var/www/ava-news
+php artisan key:generate
+php artisan migrate --force
+php artisan db:seed --force
+php artisan ava:create-admin</pre>
+<p>آخرین دستور نام، نام کاربری، ایمیل و رمز مدیر کل را از شما می‌پرسد.</p>
+
+<h2>۵) migration و هشدار مهم</h2>
+<p>بعد از بازگردانی، اگر برنامه‌ی روی سرور تغییرات تازه‌تری از پشتیبان دارد، <code>migrate</code> آن‌ها را اضافه می‌کند. وضعیت را ببینید:</p>
+<span class="where">روی سرور</span>
+<pre class="cmd">php artisan migrate:status | tail -15
+php artisan migrate --force</pre>
+<div class="warn">بعضی migrationها (مثل جستجوی سریع FULLTEXT و ستون‌های تازه‌ی جدول خبر) <b>جدول <code>news</code> را یک بار بازسازی می‌کنند</b>. روی دیتابیس بزرگ ممکن است چند دقیقه طول بکشد و در این مدت نوشتن در این جدول کند می‌شود. اگر سایت زنده است، این کار را در ساعت کم‌ترافیک (مثلاً ۴ بامداد) انجام دهید. دستورهای <code>migrate:fresh</code>، <code>migrate:reset</code> و <code>db:wipe</code> را هرگز اجرا نکنید؛ همه‌ی داده را پاک می‌کنند.</div>
+
+<h2>۶) لینک storage و دسترسی پوشه‌ها</h2>
+<p>مسیر واقعی عکس‌ها <code>storage/app/public</code> است و <code>public/storage</code> فقط یک میان‌بر به آن است.</p>
+<span class="where">روی سرور</span>
+<pre class="cmd">cd /var/www/ava-news
+php artisan storage:link
+chmod -R ug+rwX storage bootstrap/cache
+ls -l public/storage</pre>
+<p>خط آخر باید یک فلش به <code>storage/app/public</code> نشان دهد.</p>
+
+<h2>۷) کش‌های سرعت</h2>
+<span class="where">روی سرور</span>
+<pre class="cmd">cd /var/www/ava-news
+php artisan optimize
+php artisan filament:optimize
+php artisan scout:sync-index-settings
+php artisan scout:import "App\Models\News"
+php artisan queue:restart</pre>
+<div class="note">بعد از هر تغییر در <code>.env</code>، دوباره <code>php artisan optimize</code> بزنید و صف را با <code>php artisan queue:restart</code> راه بیندازید؛ بدون آن تنظیم تازه خوانده نمی‌شود.</div>
+</section>
+
+<section class="chapter" id="nginx-ssl">
+<h1><span class="ch-n">فصل ۷</span>وب‌سرور Nginx و گواهی SSL</h1>
+<p>Nginx درخواست بازدیدکننده را می‌گیرد و به PHP می‌دهد. تنظیم زیر همان بلوک‌های «docs/deploy-notes.md» است: قفل اجرای کد در پوشه‌ی آپلودها، فشرده‌سازی و کش فایل‌های ثابت.</p>
+
+<h2>۱) فایل تنظیم سایت</h2>
+<span class="where">روی سرور</span>
+<pre class="cmd">sudo nano /etc/nginx/sites-available/ava-news</pre>
+<p>متن زیر را بچسبانید. <code>example.ir</code> را با دامنه‌ی خودتان عوض کنید (اگر <code>www</code> هم دارید، کنارش بنویسید).</p>
+<pre class="cmd">server {
+    listen 80;
+    listen [::]:80;
+    server_name example.ir www.example.ir;
+
+    root /var/www/ava-news/public;
+    index index.php;
+    charset utf-8;
+    client_max_body_size 64m;
+
+    # فشرده‌سازی متن
+    gzip on;
+    gzip_comp_level 5;
+    gzip_min_length 1024;
+    gzip_vary on;
+    gzip_types text/plain text/css text/xml application/xml application/json application/javascript text/javascript image/svg+xml application/rss+xml font/woff2;
+
+    # هر فایل اجرایی زیر /storage/ مستقیماً رد می‌شود (امنیت آپلودها)
+    location ~* ^/storage/.*\.(php\d?|phtml|phar|pht|phps)$ {
+        deny all;
+    }
+
+    # فقط فایل ثابت؛ بدون عبور به PHP
+    location ^~ /storage/ {
+        try_files $uri =404;
+        add_header X-Content-Type-Options "nosniff" always;
+        expires 30d;
+    }
+
+    # فایل‌های ساخته‌شده‌ی Vite نام هش‌دار دارند؛ یک سال کش
+    location ^~ /build/assets/ {
+        try_files $uri =404;
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        access_log off;
+    }
+
+    # فونت وزیرمتن (فایل خودمان)
+    location ^~ /fonts/ {
+        try_files $uri =404;
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        add_header Access-Control-Allow-Origin "*" always;
+        access_log off;
+    }
+
+    location ~* ^/(favicon\.ico|favicon\.svg|apple-touch-icon\.png)$ {
+        try_files $uri =404;
+        add_header Cache-Control "public, max-age=604800" always;
+    }
+
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    # اجرای PHP فقط برای index.php
+    location ~ ^/index\.php(/|$) {
+        fastcgi_pass unix:/run/php/php8.5-fpm.sock;
+        fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
+        include fastcgi_params;
+        fastcgi_read_timeout 120s;
+    }
+
+    # فایل‌های پنهان (مثل .env) بسته می‌ماند، به‌جز .well-known
+    location ~ /\.(?!well-known) {
+        deny all;
+    }
+}</pre>
+<p>ذخیره کنید (<code>Ctrl+O</code>، Enter، <code>Ctrl+X</code>) و فعال کنید:</p>
+<pre class="cmd">sudo ln -s /etc/nginx/sites-available/ava-news /etc/nginx/sites-enabled/ava-news
+sudo rm -f /etc/nginx/sites-enabled/default
+sudo nginx -t
+sudo systemctl reload nginx</pre>
+<p>خروجی <code>nginx -t</code> باید <code>syntax is ok</code> و <code>test is successful</code> باشد.</p>
+<div class="warn">هدرهای امنیتی (CSP، HSTS، nosniff و …) را خود برنامه می‌فرستد؛ در Nginx دوباره اضافه نکنید. برای <code>robots.txt</code> و <code>sitemap*.xml</code> و <code>rss*.xml</code> هم <code>location</code> جدا نگذارید؛ باید به PHP برسند. آدرس پنل را در <code>robots.txt</code> یا هیچ فایل عمومی ننویسید.</div>
+
+<h2>۲) بستن مسیر پشتیبان‌ها از وب</h2>
+<p>پشتیبان‌ها در <code>storage/app/backups</code> هستند و Nginx فقط پوشه‌ی <code>public</code> را نشان می‌دهد، پس از بیرون باز نیستند. با این دستور مطمئن شوید (باید ۴۰۴ بدهد):</p>
+<pre class="cmd">curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1/storage/../storage/app/backups/</pre>
+
+<h2>۳) گواهی رایگان SSL (Let's Encrypt)</h2>
+<p>پیش‌نیاز: دامنه باید به IP سرور اشاره کند (رکورد <code>A</code>؛ فصل ۱۰). تا DNS عوض نشده و به سرور نرسیده، این مرحله جواب نمی‌دهد.</p>
+<span class="where">روی سرور</span>
+<pre class="cmd">sudo apt install -y certbot python3-certbot-nginx
+sudo certbot --nginx -d example.ir -d www.example.ir --redirect --agree-tos -m YOUR_EMAIL --no-eff-email</pre>
+<ul>
+<li>certbot خودش بلوک ۴۴۳ را به فایل Nginx اضافه می‌کند و ترافیک http را به https می‌فرستد.</li>
+<li>تمدید خودکار هر ۶۰ روز با یک زمان‌بند سیستم انجام می‌شود. آزمایش: <code>sudo certbot renew --dry-run</code> (باید <code>Congratulations, all simulated renewals succeeded</code> بدهد).</li>
+</ul>
+<div class="note">اگر سرور در ایران است و Let's Encrypt از آنجا جواب نداد (به‌خاطر دسترسی)، می‌توانید گواهی را از یک سرور یا خدمات دیگر بگیرید یا از ارائه‌دهنده‌ی داخلی گواهی SSL معتبر بخرید و مسیر فایل‌های <code>fullchain.pem</code> و <code>privkey.pem</code> را در Nginx بگذارید. بدون https سایت را افتتاح نکنید.</div>
+
+<h2>۴) آزمایش</h2>
+<p>در مرورگر <code>https://example.ir</code> را باز کنید. صفحه‌ی اصلی با قفل سبز بیاید. در سرور:</p>
+<pre class="cmd">curl -I https://example.ir/ | head -12
+curl -s -o /dev/null -w "%{http_code}\n" https://example.ir/up</pre>
+<p>خط <code>X-Page-Cache</code> در هدرها (<code>HIT</code> یا <code>MISS</code>) و پاسخ <code>200</code> برای <code>/up</code> نشانه‌ی درستی‌اند.</p>
+</section>
+
+<section class="chapter" id="supervisor-cron">
+<h1><span class="ch-n">فصل ۸</span>کارهای پس‌زمینه: Supervisor و cron</h1>
+<p>سایت دو برنامه‌ی همیشه‌روشن و یک زمان‌بند لازم دارد. بدون آن‌ها قیمت‌ها، RSS، هوش مصنوعی، خبرنامه، ساخت تصویر و پشتیبان‌گیری کار نمی‌کنند.</p>
+<table>
+<tr><th>برنامه</th><th>کار</th><th>ابزار</th></tr>
+<tr><td><b>worker صف</b></td><td>اجرای کارهای سنگین پشت صحنه (عکس، RSS، قیمت، ایمیل، پشتیبان)</td><td>Supervisor</td></tr>
+<tr><td><b>سرور SSR</b></td><td>ساخت HTML کامل صفحه‌ها برای گوگل و سرعت اولیه</td><td>Supervisor</td></tr>
+<tr><td><b>زمان‌بند</b></td><td>هر دقیقه کارهای زمان‌بندی‌شده را سر وقت اجرا می‌کند</td><td>cron</td></tr>
+</table>
+
+<h2>۱) Supervisor</h2>
+<span class="where">روی سرور</span>
+<pre class="cmd">sudo nano /etc/supervisor/conf.d/ava-news.conf</pre>
+<p>متن زیر را بچسبانید:</p>
+<pre class="cmd">[program:ava-queue]
+process_name=%(program_name)s_%(process_num)02d
+command=php /var/www/ava-news/artisan queue:work redis --sleep=3 --tries=1 --timeout=120 --max-time=3600
+directory=/var/www/ava-news
+user=deploy
+numprocs=2
+autostart=true
+autorestart=true
+stopasgroup=true
+killasgroup=true
+stopwaitsecs=130
+redirect_stderr=true
+stdout_logfile=/var/www/ava-news/storage/logs/queue-worker.log
+
+[program:ava-ssr]
+command=php /var/www/ava-news/artisan inertia:start-ssr
+directory=/var/www/ava-news
+user=deploy
+numprocs=1
+autostart=true
+autorestart=true
+stopasgroup=true
+killasgroup=true
+redirect_stderr=true
+stdout_logfile=/var/www/ava-news/storage/logs/ssr.log</pre>
+<p>سپس:</p>
+<pre class="cmd">sudo supervisorctl reread
+sudo supervisorctl update
+sudo supervisorctl status</pre>
+<p>باید سه خط <code>RUNNING</code> ببینید (<code>ava-queue_00</code>، <code>ava-queue_01</code>، <code>ava-ssr</code>).</p>
+<ul>
+<li>اگر <code>ava-ssr</code> بالا نیامد، مطمئن شوید <code>npm run build:ssr</code> بدون خطا تمام شده و فایل <code>bootstrap/ssr/ssr.mjs</code> وجود دارد.</li>
+<li>اگر SSR بیفتد، سایت باز هم کار می‌کند (صفحه سمت مرورگر ساخته می‌شود)، ولی گوگل و سرعت اولیه آسیب می‌بینند؛ پس <code>supervisorctl status</code> را گاهی نگاه کنید.</li>
+</ul>
+
+<h2>۲) cron</h2>
+<p>فقط <b>یک خط</b> لازم است که هر دقیقه زمان‌بند لاراول را صدا بزند. بقیه‌ی زمان‌ها (قیمت هر دقیقه، RSS هر ۵ دقیقه، پشتیبان شبانه، خبرنامه) را خود برنامه تعیین می‌کند.</p>
+<span class="where">روی سرور (کاربر deploy)</span>
+<pre class="cmd">crontab -e</pre>
+<p>اگر پرسید با چه ویرایشگری، <code>nano</code> را انتخاب کنید و این خط را به آخر فایل اضافه کنید:</p>
+<pre class="cmd">* * * * * cd /var/www/ava-news &amp;&amp; php artisan schedule:run >> /dev/null 2>&amp;1</pre>
+<pre class="cmd">crontab -l
+php /var/www/ava-news/artisan schedule:list</pre>
+
+<h2>۳) کارهای زمان‌بندی‌شده</h2>
+<table>
+<tr><th>کار</th><th>زمان</th></tr>
+<tr><td>انتشار خبرهای زمان‌بندی‌شده</td><td>هر دقیقه</td></tr>
+<tr><td>دریافت قیمت‌ها</td><td>هر دقیقه (با ویژگی «دریافت خودکار قیمت»)</td></tr>
+<tr><td>خط تولید هوش مصنوعی</td><td>هر دقیقه (با ویژگی «خط تولید هوش مصنوعی»)</td></tr>
+<tr><td>دریافت RSS</td><td>هر ۵ دقیقه (با ویژگی «دریافت خودکار RSS»)</td></tr>
+<tr><td>خلاصه‌ی روزانه‌ی خبرنامه</td><td>ساعت تنظیم‌شده، یک بار در روز</td></tr>
+<tr><td>پشتیبان کامل / فقط دیتابیس / نگهداری</td><td>جمعه ۰۲:۳۰ / هر شب ۰۳:۰۰ / هر شب ۰۴:۰۰</td></tr>
+<tr><td>پاک‌سازی بازدیدهای قدیمی و پیش‌نویس‌های رهاشده</td><td>هر شب ۰۳:۳۰ و ۰۳:۴۵</td></tr>
+</table>
+
+<h2>۴) آزمایش</h2>
+<span class="where">روی سرور</span>
+<pre class="cmd">cd /var/www/ava-news
+php artisan schedule:run
+tail -n 20 storage/logs/laravel.log
+sudo supervisorctl status</pre>
+<p>در پنل: <span class="ui">ابزارها</span> ← <span class="ui">RSS</span> یک فید را «همین حالا دریافت کن» کنید و بعد از چند ثانیه ببینید آیتم‌ها آمدند؛ یعنی worker صف کار می‌کند.</p>
+</section>
+
+<section class="chapter" id="ai-service">
+<h1><span class="ch-n">فصل ۹</span>سرویس هوش مصنوعی روی سرور خارجی</h1>
+<p>بازنویسی خبرها با هوش مصنوعی در یک برنامه‌ی کوچک و جدا به نام <code>ai-service</code> انجام می‌شود که باید روی یک <b>سرور خارج از ایران</b> باشد (چون به API ارائه‌دهنده‌ها دسترسی لازم است). سایت اصلی فقط به آن درخواست می‌دهد؛ اگر سرویس قطع شود، سایت عادی کار می‌کند و کارها در صف می‌مانند.</p>
+<div class="note">کلید API ارائه‌دهنده‌ها (DeepSeek، Gemini، Claude) فقط روی همین سرور خارجی می‌ماند؛ روی سایت اصلی و در گیت ذخیره نمی‌شود. مدیر کل بعداً آن را از پنل وارد می‌کند و رمزنگاری می‌شود.</div>
+
+<h2>۱) نصب پیش‌نیازها (سرور خارجی)</h2>
+<p>مثل فصل ۲ به آن سرور وصل شوید، کاربر <code>deploy</code> و دیوار آتش را بسازید، سپس:</p>
+<span class="where">روی سرور خارجی</span>
+<pre class="cmd">sudo apt update &amp;&amp; sudo apt -y upgrade
+sudo apt install -y software-properties-common curl git unzip nginx supervisor certbot python3-certbot-nginx
+sudo add-apt-repository -y ppa:ondrej/php
+sudo apt update
+sudo apt install -y php8.5-fpm php8.5-cli php8.5-curl php8.5-sqlite3
+sudo sed -i 's/^user = .*/user = deploy/; s/^group = .*/group = deploy/' /etc/php/8.5/fpm/pool.d/www.conf
+sudo sed -i 's/^;*listen.owner = .*/listen.owner = www-data/; s/^;*listen.group = .*/listen.group = www-data/' /etc/php/8.5/fpm/pool.d/www.conf
+sudo systemctl restart php8.5-fpm</pre>
+<p>سرویس فقط PHP با افزونه‌های <code>curl</code> و <code>sqlite3</code> می‌خواهد؛ Composer، Node و MySQL لازم نیست.</p>
+
+<h2>۲) گرفتن کد</h2>
+<p>پوشه‌ی <code>ai-service</code> بخشی از همان مخزن است. کلید گیت‌هاب را مثل فصل ۴ بسازید و ثبت کنید، بعد:</p>
+<span class="where">روی سرور خارجی</span>
+<pre class="cmd">sudo mkdir -p /var/www/ava-ai &amp;&amp; sudo chown deploy:deploy /var/www/ava-ai
+git clone git@github.com:YOUR_ORG/YOUR_REPO.git /var/www/ava-ai
+cd /var/www/ava-ai/ai-service
+cp .env.example .env
+chmod 600 .env
+chmod -R u+rwX storage</pre>
+
+<h2>۳) ساخت کلیدها</h2>
+<p>دو رشته‌ی تصادفی جدا بسازید و یادداشت کنید:</p>
+<span class="where">روی سرور خارجی</span>
+<pre class="cmd">openssl rand -hex 32
+openssl rand -hex 32</pre>
+<p>اولی <code>SHARED_SECRET</code> (کلید مشترک با سایت) و دومی <code>KEY_ENCRYPTION_SECRET</code> (رمزنگاری کلیدهای API ذخیره‌شده) است. فایل <code>ai-service/.env</code> را باز کنید (<code>nano .env</code>) و مقدارها را بگذارید:</p>
+<pre class="cmd">SHARED_SECRET=YOUR_SHARED_SECRET
+KEY_ENCRYPTION_SECRET=YOUR_KEY_ENCRYPTION_SECRET
+INLINE_PROCESSING=0
+# فقط IP سرور اصلی (سایت) که اجازه‌ی صدا زدن دارد
+ALLOWED_IPS=MAIN_SERVER_IP
+# ارائه‌دهنده‌های مجاز (fake برای آزمایش اولیه است؛ بعد از آزمایش می‌توانید حذفش کنید)
+ALLOWED_PROVIDERS=fake,deepseek,gemini,claude</pre>
+<div class="warn"><code>SHARED_SECRET</code> سرویس و <code>AI_SERVICE_SECRET</code> سایت باید <b>دقیقاً یکی</b> باشند و حداقل ۳۲ نویسه. با تغییر <code>KEY_ENCRYPTION_SECRET</code>، کلیدهای ذخیره‌شده خوانده نمی‌شوند و باید دوباره وارد شوند. هیچ‌کدام را در گیت یا چت ننویسید.</div>
+
+<h2>۴) Nginx با HTTPS</h2>
+<p>برای سرویس یک زیردامنه بسازید (مثلاً <code>ai.example.com</code>) که به IP همین سرور خارجی اشاره کند. فقط پوشه‌ی <code>ai-service/public</code> ریشه‌ی وب‌سرور است.</p>
+<span class="where">روی سرور خارجی</span>
+<pre class="cmd">sudo nano /etc/nginx/sites-available/ava-ai</pre>
+<pre class="cmd">server {
+    listen 80;
+    listen [::]:80;
+    server_name ai.example.com;
+    root /var/www/ava-ai/ai-service/public;
+    index index.php;
+    client_max_body_size 2m;
+
+    location / {
+        try_files $uri /index.php?$query_string;
+    }
+
+    location ~ ^/index\.php(/|$) {
+        fastcgi_pass unix:/run/php/php8.5-fpm.sock;
+        fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
+        include fastcgi_params;
+    }
+
+    location ~ /\. {
+        deny all;
+    }
+}</pre>
+<pre class="cmd">sudo ln -s /etc/nginx/sites-available/ava-ai /etc/nginx/sites-enabled/ava-ai
+sudo rm -f /etc/nginx/sites-enabled/default
+sudo nginx -t &amp;&amp; sudo systemctl reload nginx
+sudo certbot --nginx -d ai.example.com --redirect --agree-tos -m YOUR_EMAIL --no-eff-email
+sudo ufw allow OpenSSH &amp;&amp; sudo ufw allow 80/tcp &amp;&amp; sudo ufw allow 443/tcp &amp;&amp; sudo ufw --force enable</pre>
+
+<h2>۵) worker سرویس با Supervisor</h2>
+<span class="where">روی سرور خارجی</span>
+<pre class="cmd">sudo nano /etc/supervisor/conf.d/ava-ai.conf</pre>
+<pre class="cmd">[program:ava-ai-worker]
+command=php /var/www/ava-ai/ai-service/bin/worker.php
+directory=/var/www/ava-ai/ai-service
+user=deploy
+autostart=true
+autorestart=true
+stopasgroup=true
+redirect_stderr=true
+stdout_logfile=/var/www/ava-ai/ai-service/storage/worker.log</pre>
+<pre class="cmd">sudo supervisorctl reread &amp;&amp; sudo supervisorctl update
+sudo supervisorctl status
+curl -s https://ai.example.com/v1/ping</pre>
+<p>ping بدون امضا ممکن است خطای احراز هویت بدهد که طبیعی است؛ مهم این است که پاسخ برسد (نه خطای اتصال).</p>
+
+<h2>۶) وصل کردن سایت اصلی</h2>
+<p>در <code>.env</code> سایت اصلی (فصل ۵) این سه مقدار را تنظیم کنید و کش تنظیمات را تازه کنید:</p>
+<span class="where">روی سرور اصلی</span>
+<pre class="cmd">AI_SERVICE_URL=https://ai.example.com
+AI_SERVICE_SECRET=YOUR_SHARED_SECRET
+AI_SERVICE_PROVIDER=fake</pre>
+<pre class="cmd">cd /var/www/ava-news &amp;&amp; php artisan optimize &amp;&amp; php artisan queue:restart</pre>
+<ol>
+<li>در پنل: <span class="ui">ابزارها</span> ← <span class="ui">تنظیمات هوش مصنوعی</span> ← <span class="ui">تست اتصال به سرویس</span>. باید «متصل» بدهد.</li>
+<li>کلید API ارائه‌دهنده را همین‌جا (فقط با نقش مدیر کل) در بخش «کلید ارائه‌دهنده‌ها» وارد و <span class="ui">تست</span> کنید.</li>
+<li>ارائه‌دهنده و مدل را از پنل انتخاب کنید. تا وقتی همه‌چیز آزمایش نشده، سقف هزینه‌ی روزانه را پایین نگه دارید.</li>
+</ol>
+</section>
+
+<section class="chapter" id="dns">
+<h1><span class="ch-n">فصل ۱۰</span>دامنه (DNS) و لینک‌های قدیمی bartarnews.com</h1>
+<p>DNS مثل دفترچه‌ی تلفن اینترنت است: می‌گوید دامنه‌ی شما به کدام سرور برود. تا این‌جا سایت فقط با IP کار می‌کرد.</p>
+
+<h2>۱) رکوردهای DNS دامنه‌ی سایت</h2>
+<p>در پنل مدیریت دامنه (جایی که دامنه را خریده‌اید) این رکوردها را بسازید:</p>
+<table>
+<tr><th>نوع</th><th>نام</th><th>مقدار</th></tr>
+<tr><td><code>A</code></td><td><code>@</code> (خود دامنه)</td><td>IP سرور اصلی</td></tr>
+<tr><td><code>A</code></td><td><code>www</code></td><td>IP سرور اصلی</td></tr>
+<tr><td><code>A</code></td><td><code>ai</code> (زیردامنه‌ی سرویس هوش مصنوعی)</td><td>IP سرور خارجی</td></tr>
+</table>
+<ul>
+<li>اعمال DNS از چند دقیقه تا چند ساعت طول می‌کشد. بررسی: <code>nslookup example.ir</code> (در PowerShell رایانه‌ی خودتان).</li>
+<li>برای کم شدن زمان، یک روز قبل از افتتاح <b>TTL</b> رکوردها را روی مقدار کم (۳۰۰ ثانیه) بگذارید.</li>
+<li>بعد از رسیدن DNS، گواهی SSL را بگیرید (فصل ۷، بخش ۳).</li>
+</ul>
+
+<h2>۲) لینک‌های قدیمی سایت bartarnews.com</h2>
+<p>سایت قبلی آدرس خبر را به شکل <code>/?article=شناسه</code> داشت. این لینک‌ها در گوگل و شبکه‌های اجتماعی پخش شده‌اند. برنامه‌ی جدید برای <b>خبرهای واردشده</b> این آدرس را با ریدایرکت دائمی (۳۰۱) به آدرس تازه‌ی همان خبر می‌برد؛ فقط لازم است دامنه‌ی قدیمی به این سرور برسد.</p>
+
+<h3>حالت الف (ساده‌ترین و پیشنهادی): سایت جدید روی همان bartarnews.com باشد</h3>
+<ol>
+<li>در <code>server_name</code> فایل Nginx (فصل ۷) و در دستور certbot همین دامنه را بنویسید (<code>bartarnews.com www.bartarnews.com</code>).</li>
+<li>در <code>.env</code>: <code>APP_URL=https://bartarnews.com</code>.</li>
+<li>رکورد <code>A</code> دامنه را روی IP سرور اصلی بگذارید.</li>
+</ol>
+
+<h3>حالت ب: سایت جدید دامنه‌ی تازه (مثلاً example.ir) دارد</h3>
+<p>دامنه‌ی قدیمی را هم به همین سرور اشاره دهید و یک بلوک جدا برایش بسازید: لینک‌های <code>/?article=</code> به برنامه می‌روند تا ۳۰۱ بگیرند و بقیه‌ی آدرس‌ها یک‌راست به دامنه‌ی جدید فرستاده می‌شوند:</p>
+<pre class="cmd">server {
+    listen 80;
+    listen [::]:80;
+    server_name bartarnews.com www.bartarnews.com;
+    root /var/www/ava-news/public;
+
+    # فقط صفحه‌ی اصلی با پارامتر article به برنامه برود؛ بقیه‌ی آدرس‌ها به دامنه‌ی جدید
+    location = / {
+        if ($arg_article = "") {
+            return 301 https://example.ir$request_uri;
+        }
+        try_files $uri /index.php?$query_string;
+    }
+    location ~ ^/index\.php(/|$) {
+        fastcgi_pass unix:/run/php/php8.5-fpm.sock;
+        fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
+        include fastcgi_params;
+    }
+    location / {
+        return 301 https://example.ir$request_uri;
+    }
+}</pre>
+<p>بعد: <code>sudo nginx -t &amp;&amp; sudo systemctl reload nginx</code> و گواهی دامنه‌ی قدیمی: <code>sudo certbot --nginx -d bartarnews.com -d www.bartarnews.com</code>.</p>
+<div class="note">در حالت ب، لینک قدیمی دو مرحله ریدایرکت می‌شود (اول به آدرس تازه روی دامنه‌ی قدیمی، بعد به دامنه‌ی جدید) که برای گوگل مشکلی ندارد. حالت الف تمیزتر است.</div>
+
+<h2>۳) آزمایش لینک قدیمی</h2>
+<p>یک شناسه‌ی واقعی از خبرهای واردشده بردارید (شناسه‌ی سایت قبلی) و بزنید:</p>
+<span class="where">در PowerShell رایانه‌ی خودتان</span>
+<pre class="cmd">curl.exe -I "https://bartarnews.com/?article=OLD_ARTICLE_ID"</pre>
+<p>باید <code>301</code> و هدر <code>Location</code> با آدرس <code>/news/...</code> ببینید. لینک ناشناخته هیچ ریدایرکتی نمی‌دهد و صفحه‌ی اصلی را نشان می‌دهد.</p>
+<div class="warn">این ریدایرکت فقط برای خبرهای «واردشده از بکاپ» و منتشرشده کار می‌کند. حتماً پیش از تغییر DNS یکی دو لینک قدیمی واقعی را با آدرس موقت سرور (فایل hosts) امتحان کنید.</div>
+
+<h2>۴) ثبت در موتورهای جستجو</h2>
+<ul>
+<li>نقشه‌ی سایت <code>/sitemap.xml</code> را در Google Search Console و Bing Webmaster ثبت کنید.</li>
+<li>نقشه‌ی Google News (<code>/sitemap-google-news.xml</code>) را در Publisher Center ثبت کنید.</li>
+<li>اگر آدرس دامنه عوض می‌شود، در Search Console «تغییر آدرس» را هم انجام دهید.</li>
+</ul>
+</section>
+
+<section class="chapter" id="update">
+<h1><span class="ch-n">فصل ۱۱</span>به‌روزرسانی‌های بعدی سایت</h1>
+<p>وقتی برنامه‌نویس کد تازه‌ای در گیت‌هاب گذاشت، به‌روزرسانی سرور همیشه یک مسیر دارد: <b>کد تازه ← وابستگی‌ها ← migration ← ساخت ظاهر ← کش ← راه‌اندازی دوباره‌ی صف و SSR</b>. همه‌ی این‌ها در یک فایل آماده به نام <code>deploy.sh</code> جمع شده است.</p>
+
+<h2>۱) فایل <code>deploy.sh</code></h2>
+<p>این فایل در ریشه‌ی پروژه (کنار <code>artisan</code>) در گیت است و با <code>git pull</code> می‌آید. برای دانستن محتوایش:</p>
+<pre class="cmd">#!/usr/bin/env bash
+# به‌روزرسانی سایت روی سرور؛ هر خطا اجرا را متوقف می‌کند
+set -euo pipefail
+cd "$(dirname "$0")"
+
+echo "==> دریافت کد تازه"
+git pull --ff-only
+
+echo "==> نصب وابستگی‌های PHP"
+composer install --no-dev --optimize-autoloader --no-interaction
+
+echo "==> ساخت ظاهر سایت و SSR"
+npm ci
+npm run build:ssr
+
+echo "==> migration (فقط افزودن؛ هرگز پاک‌کننده نیست)"
+php artisan migrate --force
+
+echo "==> لینک storage و کش‌ها"
+php artisan storage:link || true
+php artisan optimize
+php artisan filament:optimize
+
+echo "==> راه‌اندازی دوباره‌ی صف و SSR"
+php artisan queue:restart
+sudo supervisorctl restart ava-ssr
+
+echo "تمام شد."</pre>
+
+<h2>۲) اجرا</h2>
+<span class="where">روی سرور</span>
+<pre class="cmd">cd /var/www/ava-news
+bash deploy.sh</pre>
+<p>برای اینکه بدون رمز بتواند <code>supervisorctl</code> را اجرا کند، یک بار این اجازه‌ی محدود را بدهید:</p>
+<pre class="cmd">echo 'deploy ALL=(root) NOPASSWD: /usr/bin/supervisorctl' | sudo tee /etc/sudoers.d/ava-supervisor
+sudo chmod 440 /etc/sudoers.d/ava-supervisor</pre>
+
+<h2>۳) پیش از هر به‌روزرسانی</h2>
+<ol>
+<li>یک <b>پشتیبان کامل</b> تازه بگیرید: <code>php artisan ava:backup --type=full</code> (یا از پنل).</li>
+<li>اگر در توضیح تغییر نوشته شده «migration سنگین» یا «جدول خبر بازسازی می‌شود»، در ساعت کم‌ترافیک انجام دهید.</li>
+<li>اگر به‌روزرسانی ظاهر سایت را عوض کرده، بعدش یک بار صفحه‌ی اصلی و یک خبر را باز کنید.</li>
+</ol>
+
+<h2>۴) اگر چیزی خراب شد</h2>
+<ul>
+<li>اگر <code>git pull</code> یا <code>composer</code> خطا داد، <code>deploy.sh</code> همان‌جا می‌ایستد و سایت با کد قبلی کار می‌کند.</li>
+<li>برای برگشت به نسخه‌ی قبلی کد: <code>git log --oneline | head</code> شناسه‌ی نسخه‌ی خوب را پیدا کنید، <code>git checkout شناسه</code> بزنید و دوباره <code>bash deploy.sh</code> (بدون <code>git pull</code>) یا فقط کش‌ها را پاک کنید. این‌کار را با مدیر فنی هماهنگ کنید.</li>
+<li>migrationهایی که اجرا شده‌اند خودشان برنمی‌گردند؛ برای همین قبل از به‌روزرسانی پشتیبان کامل می‌گیریم.</li>
+</ul>
+<div class="warn">هرگز <code>migrate:fresh</code>، <code>migrate:reset</code> یا <code>db:wipe</code> را روی سرور اجرا نکنید؛ همه‌ی خبرها و کاربران پاک می‌شوند.</div>
+</section>
+
+<section class="chapter" id="backup-server">
+<h1><span class="ch-n">فصل ۱۲</span>پشتیبان‌گیری خودکار و کپی بیرون از سرور</h1>
+<p>پشتیبان‌گیری از قبل در برنامه ساخته شده و با cron (فصل ۸) خودکار کار می‌کند. این فصل فقط راستی‌آزمایی روی سرور و اضافه کردن <b>کپی بیرون از سرور</b> است؛ چون پشتیبانی که فقط روی همان سرور باشد، با خراب شدن دیسک یا حمله از بین می‌رود.</p>
+
+<h2>۱) برنامه‌ی خودکار</h2>
+<table>
+<tr><th>نوع</th><th>زمان</th><th>چند نسخه می‌ماند</th></tr>
+<tr><td>کامل (دیتابیس + همه‌ی فایل‌ها)</td><td>هر هفته، جمعه ۰۲:۳۰</td><td>۴</td></tr>
+<tr><td>فقط دیتابیس</td><td>هر شب ۰۳:۰۰</td><td>۷</td></tr>
+<tr><td>نگهداری (پاک کردن نسخه‌های قدیمی بکاپ)</td><td>هر شب ۰۴:۰۰</td><td>—</td></tr>
+</table>
+<p>فایل‌های آپلودی سایت هرگز پاک نمی‌شوند؛ فقط فایل‌های خود پشتیبان‌ها.</p>
+
+<h2>۲) آزمایش دستی</h2>
+<span class="where">روی سرور</span>
+<pre class="cmd">cd /var/www/ava-news
+php artisan ava:backup --type=full
+php artisan ava:backup-verify
+ls -lh storage/app/backups/*/ | tail</pre>
+<p>در خروجی <code>ava:backup-verify</code> باید «سالم» ببینید.</p>
+
+<h2>۳) کپی بیرون از سرور</h2>
+<p>سه راه آسان:</p>
+<ul>
+<li><b>فضای ذخیره‌ی سازگار با S3</b> (مثل سرویس‌های ابری داخلی یا خارجی): در <code>.env</code> دیسک <code>s3</code> را تنظیم کنید.</li>
+<li><b>سرور یا هاست دیگر با FTP/SFTP</b>.</li>
+<li><b>دانلود دستی هفتگی</b> از پنل روی رایانه‌ی خودتان (کمترین هزینه، ولی دستی).</li>
+</ul>
+<p>برای S3 در <code>.env</code> سرور:</p>
+<pre class="cmd">AWS_ACCESS_KEY_ID=YOUR_ACCESS_KEY
+AWS_SECRET_ACCESS_KEY=YOUR_SECRET_KEY
+AWS_DEFAULT_REGION=YOUR_REGION
+AWS_BUCKET=YOUR_BUCKET
+AWS_ENDPOINT=https://YOUR_STORAGE_ENDPOINT
+AWS_USE_PATH_STYLE_ENDPOINT=true
+
+BACKUP_OFFSITE_ENABLED=true
+BACKUP_OFFSITE_DISK=s3
+BACKUP_OFFSITE_PATH=ava-news</pre>
+<pre class="cmd">cd /var/www/ava-news
+php artisan optimize
+php artisan ava:backup --type=db</pre>
+<p>بعد از هر پشتیبان، همه‌ی فایل‌های آن (تکه‌ها، فهرست و گزارش سلامت) روی آن دیسک کپی می‌شوند. اگر کپی خطا بدهد، پشتیبان محلی خراب نمی‌شود و فقط در لاگ (<code>storage/logs/laravel.log</code>) خطا می‌ماند.</p>
+<div class="warn">کلید دسترسی ذخیره‌ساز را فقط با اجازه‌ی «نوشتن» در همان سطل بسازید و در <code>.env</code> بگذارید؛ نه در گیت و نه در چت.</div>
+
+<h2>۴) آزمایش بازگردانی</h2>
+<p>پشتیبانی که هرگز بازگردانی‌اش را امتحان نکرده‌اید قابل اعتماد نیست. هر چند ماه یک بار روی یک سرور یا رایانه‌ی آزمایشی (با دیتابیس خالی جدا) این‌ها را انجام دهید:</p>
+<ol>
+<li>فایل پشتیبان کامل را بگیرید و فصل ۶ را روی آن اجرا کنید.</li>
+<li>گزارش پایان <code>ava:restore-site</code> را بخوانید (تعداد خبر و رسانه، خبرهای بدون فایل تصویر).</li>
+<li>چند خبر را در مرورگر باز کنید و تصویرشان را ببینید.</li>
+</ol>
+
+<h2>۵) فضای دیسک</h2>
+<span class="where">روی سرور</span>
+<pre class="cmd">df -h /
+du -sh /var/www/ava-news/storage/app/*</pre>
+<p>اگر دیسک بیش از ۸۰٪ پر شد، دیسک را بزرگ‌تر کنید یا نگهداری پشتیبان‌ها را کم کنید (<code>BACKUP_KEEP_WEEKLY</code>). در پنل هم منوی <span class="ui">مدیریت فضا</span> حجم هر بخش را نشان می‌دهد.</p>
+</section>
+
+<section class="chapter" id="loadtest">
+<h1><span class="ch-n">فصل ۱۳</span>تست بار روی سرور واقعی</h1>
+<p>تست بار نشان می‌دهد سایت وقتی چند نفر هم‌زمان می‌آیند چه می‌کند. آزمایش فاز ۷ روی لپ‌تاپ انجام شد و گلوگاهش خود Herd در ویندوز بود؛ پس <b>روی سرور واقعی باید تکرار شود</b> (nginx + php-fpm + Redis + Meilisearch).</p>
+
+<h2>۱) نصب k6</h2>
+<p>k6 ابزار رایگان تست بار است. آن را روی <b>رایانه‌ی خودتان یا یک سرور دیگر</b> نصب کنید، نه روی خود سرور سایت (وگرنه خودش منبع سرور را می‌خورد).</p>
+<span class="where">در PowerShell رایانه‌ی خودتان</span>
+<pre class="cmd">winget install k6 --source winget</pre>
+
+<h2>۲) اسکریپت آزمایش</h2>
+<p>فایلی به نام <code>site-load.js</code> بسازید:</p>
+<pre class="cmd">import http from 'k6/http';
+import { check, sleep } from 'k6';
+
+export const options = {
+    vus: 50,
+    duration: '2m',
+    thresholds: { http_req_failed: ['rate&lt;0.01'], http_req_duration: ['p(95)&lt;1500'] },
+};
+
+const BASE = __ENV.BASE_URL;
+const WORDS = ['اقتصاد', 'ورزش', 'تهران', 'فناوری', 'سیاست'];
+
+export default function () {
+    check(http.get(`${BASE}/`), { 'صفحه‌ی اصلی 200': (r) => r.status === 200 });
+    sleep(1 + Math.random() * 2);
+
+    // آدرس یک خبر واقعی را در EXAMPLE_NEWS_PATH بدهید (مثل /news/123/slug)
+    check(http.get(`${BASE}${__ENV.EXAMPLE_NEWS_PATH}`), { 'خبر 200': (r) => r.status === 200 });
+    sleep(1 + Math.random() * 2);
+
+    const word = WORDS[Math.floor(Math.random() * WORDS.length)];
+    check(http.get(`${BASE}/search?q=${encodeURIComponent(word)}`), { 'جستجو 200': (r) => r.status === 200 });
+    sleep(1 + Math.random() * 2);
+}</pre>
+<pre class="cmd">k6 run -e BASE_URL=https://example.ir -e EXAMPLE_NEWS_PATH=/news/123/slug site-load.js</pre>
+<div class="note">محدودیت جستجو برای هر IP (۶۰ در دقیقه) روی تست بار از یک IP اثر می‌گذارد و ممکن است خطای ۴۲۹ ببینید؛ این رفتار طبیعی محافظت سایت است، نه خرابی. تست را با هماهنگی مدیر فنی و ترجیحاً قبل از افتتاح اجرا کنید.</div>
+
+<h2>۳) نتیجه را چطور بخوانیم</h2>
+<table>
+<tr><th>مقدار</th><th>هدف</th><th>اگر بدتر بود</th></tr>
+<tr><td><code>http_req_failed</code></td><td>کمتر از ۱٪</td><td>لاگ Nginx و <code>storage/logs/laravel.log</code> را ببینید</td></tr>
+<tr><td><code>http_req_duration</code> (p95)</td><td>کمتر از ۱٫۵ ثانیه</td><td>کش کامل صفحه (<code>X-Page-Cache: HIT</code>) و Redis را بررسی کنید</td></tr>
+</table>
+<p>هنگام تست در سرور این‌ها را ببینید:</p>
+<span class="where">روی سرور</span>
+<pre class="cmd">htop
+sudo tail -f /var/log/nginx/error.log
+redis-cli info stats | grep -E "keyspace_hits|keyspace_misses"</pre>
+<ul>
+<li>اگر پردازنده پر شد: <code>pm.max_children</code> در <code>/etc/php/8.5/fpm/pool.d/www.conf</code> را متناسب با رم زیاد کنید (هر پردازش PHP حدود ۶۰ تا ۱۰۰ مگابایت رم می‌خورد).</li>
+<li>اگر <code>X-Page-Cache</code> همیشه <code>MISS</code> بود، ویژگی «کش کامل صفحه برای مهمان‌ها» را در <span class="ui">مدیریت ویژگی‌ها</span> بررسی کنید.</li>
+<li>نتیجه‌ی اندازه‌گیری را برای مقایسه با اعداد فاز ۷ در <code>docs/load-test-phase7.md</code> بنویسید.</li>
+</ul>
+</section>
+
+<section class="chapter" id="checklist">
+<h1><span class="ch-n">فصل ۱۴</span>چک‌لیست نهایی پیش از افتتاح</h1>
+<p>پیش از اینکه آدرس سایت را به مردم بدهید یا DNS اصلی را عوض کنید، همه‌ی موارد را یکی‌یکی تیک بزنید. هر مورد یک آزمایش ساده دارد.</p>
+
+<h2>امنیت</h2>
+<table>
+<tr><th>مورد</th><th>چطور آزمایش کنم؟</th></tr>
+<tr><td>☐ <code>APP_ENV=production</code> و <code>APP_DEBUG=false</code></td><td><code>grep -E "^APP_(ENV|DEBUG)" .env</code></td></tr>
+<tr><td>☐ <code>LOG_LEVEL=warning</code></td><td><code>grep LOG_LEVEL .env</code></td></tr>
+<tr><td>☐ فایل <code>.env</code> فقط برای صاحبش خواندنی است</td><td><code>ls -l .env</code> باید <code>-rw-------</code> باشد</td></tr>
+<tr><td>☐ آدرس پنل محرمانه و طولانی است و جایی منتشر نشده</td><td>پنل با آدرس <code>/admin</code> باز نمی‌شود (۴۰۴)</td></tr>
+<tr><td>☐ سایت با https باز می‌شود و http به https می‌رود</td><td><code>curl -I http://example.ir</code> باید ۳۰۱ بدهد</td></tr>
+<tr><td>☐ HSTS و هدرهای امنیتی فعال است (از خود برنامه)</td><td><code>curl -I https://example.ir</code> هدر <code>Strict-Transport-Security</code> دارد</td></tr>
+<tr><td>☐ ورود دومرحله‌ای برای مدیران روشن است</td><td>با یک مدیر وارد پنل شوید؛ کد دوم خواسته شود</td></tr>
+<tr><td>☐ رمزهای ضعیف کارکنان عوض شود (حداقل ۱۲ نویسه، حرف و عدد)</td><td>به کارکنان خبر بدهید؛ در ورود بعدی باید عوض کنند</td></tr>
+<tr><td>☐ فقط پورت‌های ۲۲، ۸۰ و ۴۴۳ از بیرون باز است</td><td><code>sudo ufw status</code></td></tr>
+<tr><td>☐ ورود root با SSH بسته و ورود با رمز بسته (در صورت استفاده از کلید)</td><td><code>sudo sshd -T | grep -E "permitrootlogin|passwordauthentication"</code></td></tr>
+<tr><td>☐ کلیدها و رمزها در گیت نیست</td><td><code>git ls-files | grep -E "^\.env$"</code> نباید چیزی بدهد</td></tr>
+<tr><td>☐ کپچای داخلی روشن است</td><td><code>CAPTCHA_ENABLED=true</code>؛ فرم تماس را امتحان کنید</td></tr>
+</table>
+
+<h2>عملکرد سایت</h2>
+<table>
+<tr><th>مورد</th><th>چطور آزمایش کنم؟</th></tr>
+<tr><td>☐ صفحه‌ی اصلی، یک دسته، یک خبر و جستجو درست باز می‌شوند، با عکس</td><td>در مرورگر، فارسی و <code>/en</code></td></tr>
+<tr><td>☐ سه فرایند <code>RUNNING</code> است</td><td><code>sudo supervisorctl status</code></td></tr>
+<tr><td>☐ cron کار می‌کند</td><td><code>crontab -l</code> و <code>php artisan schedule:list</code></td></tr>
+<tr><td>☐ کش Redis و جستجوی Meilisearch جواب می‌دهند</td><td><code>redis-cli ping</code> و <code>curl http://127.0.0.1:7700/health</code></td></tr>
+<tr><td>☐ نقشه‌ی سایت، <code>robots.txt</code> و RSS باز می‌شوند</td><td><code>/sitemap.xml</code>، <code>/robots.txt</code>، <code>/rss.xml</code></td></tr>
+<tr><td>☐ هدر کش صفحه <code>X-Page-Cache</code> دیده می‌شود</td><td><code>curl -I https://example.ir/</code> دو بار</td></tr>
+<tr><td>☐ ریدایرکت لینک‌های قدیمی bartarnews.com کار می‌کند</td><td>فصل ۱۰، بخش ۳</td></tr>
+<tr><td>☐ فایل اجرایی در پوشه‌ی آپلودها اجرا نمی‌شود</td><td>یک فایل <code>t.php</code> در <code>storage/app/public</code> بگذارید؛ باز کردنش باید ۴۰۳ بدهد؛ بعد پاکش کنید</td></tr>
+<tr><td>☐ تست بار روی سرور انجام شده و نتیجه ثبت شده</td><td>فصل ۱۳</td></tr>
+</table>
+
+<h2>داده و پشتیبان</h2>
+<table>
+<tr><th>مورد</th><th>چطور آزمایش کنم؟</th></tr>
+<tr><td>☐ تعداد خبر و رسانه‌ی سرور با رایانه‌ی خودتان برابر است</td><td>گزارش <code>ava:restore-site</code> و صفحه‌ی داشبورد</td></tr>
+<tr><td>☐ یک پشتیبان کامل روی سرور ساخته و «سالم» شده</td><td><code>php artisan ava:backup-verify</code></td></tr>
+<tr><td>☐ کپی بیرون از سرور روشن و آزمایش شده</td><td>فصل ۱۲</td></tr>
+<tr><td>☐ بازگردانی روی یک سرور آزمایشی امتحان شده</td><td>فصل ۱۲، بخش ۴</td></tr>
+<tr><td>☐ ایمیل (اگر لازم است) تنظیم و آزمایش شده</td><td>فرم «فراموشی رمز» یا خبرنامه؛ تا آن موقع <code>EMAIL_ENABLED=false</code></td></tr>
+</table>
+
+<h2>سرویس هوش مصنوعی</h2>
+<table>
+<tr><th>مورد</th><th>چطور آزمایش کنم؟</th></tr>
+<tr><td>☐ «تست اتصال به سرویس» در پنل موفق است</td><td>پنل ← تنظیمات هوش مصنوعی</td></tr>
+<tr><td>☐ <code>ALLOWED_IPS</code> فقط IP سایت اصلی است</td><td>فایل <code>ai-service/.env</code></td></tr>
+<tr><td>☐ سقف هزینه‌ی روزانه‌ی هوش مصنوعی تنظیم شده</td><td>پنل ← تنظیمات هوش مصنوعی</td></tr>
+</table>
+<div class="warn">اگر حتی یک مورد امنیتی تیک نخورد، سایت را افتتاح نکنید.</div>
+</section>
+
+<section class="chapter" id="troubleshooting">
+<h1><span class="ch-n">فصل ۱۵</span>رفع مشکل‌های رایج</h1>
+<p>برای پیدا کردن دلیل خطا اول لاگ‌ها را ببینید؛ بیشتر مشکل‌ها همان‌جا نوشته شده‌اند:</p>
+<span class="where">روی سرور</span>
+<pre class="cmd">tail -n 50 /var/www/ava-news/storage/logs/laravel.log
+sudo tail -n 30 /var/log/nginx/error.log
+sudo tail -n 30 /var/log/php8.5-fpm.log
+sudo supervisorctl status</pre>
+
+<table>
+<tr><th>مشکل</th><th>دلیل معمول</th><th>راه‌حل</th></tr>
+<tr><td><b>۵۰۲ Bad Gateway</b></td><td>PHP-FPM بالا نیست یا نام سوکت در Nginx اشتباه است</td><td><code>sudo systemctl status php8.5-fpm</code>؛ <code>ls /run/php/</code> و نام سوکت را در Nginx درست کنید؛ <code>sudo systemctl restart php8.5-fpm nginx</code></td></tr>
+<tr><td><b>۵۰۰ و صفحه‌ی سفید</b></td><td>خطای برنامه (<code>APP_DEBUG=false</code> جزئیات را پنهان می‌کند)</td><td>آخرین خطا را در <code>laravel.log</code> بخوانید؛ بعد از تغییر <code>.env</code> دستور <code>php artisan optimize</code> بزنید</td></tr>
+<tr><td><b>Permission denied</b> (لاگ، کش، آپلود)</td><td>مالک فایل‌ها کاربر دیگری است (مثلاً root)</td><td><code>sudo chown -R deploy:deploy /var/www/ava-news</code> و <code>chmod -R ug+rwX storage bootstrap/cache</code>؛ هرگز دستورهای <code>php artisan</code> را با <code>sudo</code> اجرا نکنید</td></tr>
+<tr><td><b>عکس‌ها دیده نمی‌شوند (۴۰۴)</b></td><td>لینک storage ساخته نشده یا فایل‌ها منتقل نشده‌اند</td><td><code>php artisan storage:link</code>؛ <code>ls public/storage</code>؛ گزارش بازگردانی را برای «تصویر پیدا نشد» بخوانید</td></tr>
+<tr><td><b>عکس‌ها بزرگ یا بدون نسخه‌ی WebP</b></td><td>worker صف کار نمی‌کند</td><td><code>sudo supervisorctl status</code>؛ <code>php artisan queue:restart</code>؛ <code>php artisan ava:regenerate-images --only-missing</code></td></tr>
+<tr><td><b>تغییر در پنل در سایت دیده نمی‌شود</b></td><td>کش صفحه یا کش تنظیمات</td><td>پنل ← مدیریت فضا ← «پاک کردن کش برنامه»؛ یا <code>php artisan optimize:clear &amp;&amp; php artisan optimize</code></td></tr>
+<tr><td><b>صف کار نمی‌کند (RSS، قیمت، ایمیل)</b></td><td>worker متوقف شده یا cron نیست</td><td><code>sudo supervisorctl restart ava-queue:*</code>؛ <code>crontab -l</code>؛ <code>php artisan queue:failed</code></td></tr>
+<tr><td><b>تنظیم تازه‌ی <code>.env</code> اثر ندارد</b></td><td>تنظیمات کش‌شده یا worker قدیمی</td><td><code>php artisan optimize &amp;&amp; php artisan queue:restart</code></td></tr>
+<tr><td><b>SSR کار نمی‌کند</b></td><td>بسته‌ی SSR ساخته نشده یا Node در دسترس Supervisor نیست</td><td><code>ls bootstrap/ssr/ssr.mjs</code>؛ <code>npm run build:ssr</code>؛ <code>which node</code>؛ <code>sudo supervisorctl restart ava-ssr</code>؛ لاگ: <code>storage/logs/ssr.log</code></td></tr>
+<tr><td><b>جستجو نتیجه نمی‌دهد</b></td><td>ایندکس Meilisearch خالی است یا سرویس خاموش</td><td><code>curl http://127.0.0.1:7700/health</code>؛ <code>php artisan scout:import "App\Models\News"</code>؛ موقتاً <code>SCOUT_DRIVER=database</code></td></tr>
+<tr><td><b>ورود به پنل ممکن نیست / «۴۰۴»</b></td><td>آدرس پنل (<code>ADMIN_PATH</code>) با مقداری که می‌زنید یکی نیست</td><td>مقدار <code>ADMIN_PATH</code> را در <code>.env</code> سرور ببینید؛ بعد <code>php artisan optimize</code></td></tr>
+<tr><td><b>مدیر کد دومرحله‌ای را از دست داده</b></td><td>گوشی عوض شده یا گم شده</td><td>مدیر کل دیگر می‌تواند ورود دومرحله‌ی آن مدیر را از «کاربران» بردارد (راهنمای پنل، فصل کاربران)</td></tr>
+<tr><td><b>خطای اتصال به دیتابیس</b></td><td>رمز یا نام کاربر در <code>.env</code> اشتباه است</td><td><code>mysql -u ava_news -p -h 127.0.0.1 ava_news</code> را امتحان کنید؛ رمز را در <code>.env</code> و MySQL یکی کنید</td></tr>
+<tr><td><b>گواهی SSL تمدید نشد</b></td><td>DNS یا پورت ۸۰ بسته است</td><td><code>sudo certbot renew --dry-run</code> و <code>sudo ufw status</code></td></tr>
+<tr><td><b>سرویس هوش مصنوعی «در دسترس نیست»</b></td><td>آدرس، کلید مشترک یا IP مجاز اشتباه است</td><td>در سایت <code>AI_SERVICE_URL</code> و <code>AI_SERVICE_SECRET</code>؛ در سرویس <code>ALLOWED_IPS</code> و <code>SHARED_SECRET</code>؛ لاگ <code>ai-service/storage</code></td></tr>
+<tr><td><b>دیسک پر شده</b></td><td>پشتیبان‌ها و لاگ‌ها</td><td><code>du -sh /var/www/ava-news/storage/*</code>؛ نگهداری پشتیبان را کم کنید؛ دیسک را بزرگ‌تر کنید</td></tr>
+</table>
+
+<div class="note">اگر نمی‌توانید مشکل را حل کنید، خروجی <code>tail -n 50 storage/logs/laravel.log</code> را (بعد از پاک کردن هر رمز و آدرس محرمانه از آن) برای مدیر فنی بفرستید. لاگ را کامل و بدون سانسور در جای عمومی نگذارید.</div>
+</section>
+
+<section class="chapter" id="shared-hosting">
+<h1><span class="ch-n">فصل ۱۶</span>پیوست: هاست اشتراکی (cPanel) چه چیزهایی را از کار می‌اندازد؟</h1>
+<p>اگر ناچارید روی هاست اشتراکی شروع کنید، این جدول نشان می‌دهد چه بخش‌هایی کار نمی‌کند یا ناقص است. توصیه‌ی ما <b>سرور مجازی</b> است؛ این پیوست فقط برای آگاهی است.</p>
+
+<table>
+<tr><th>قابلیت</th><th>روی هاست اشتراکی</th><th>اثر روی سایت</th></tr>
+<tr><td>worker صف دائمی (Supervisor)</td><td>معمولاً نمی‌شود؛ فقط cron هر دقیقه</td><td>RSS، قیمت، ساخت تصویر و خبرنامه با تأخیر و بی‌ثبات؛ پشتیبان بزرگ ممکن است نیمه‌کاره بماند</td></tr>
+<tr><td>سرور SSR (Node همیشه‌روشن)</td><td>ممکن نیست یا محدود است</td><td>سایت بدون SSR کار می‌کند ولی HTML کامل برای گوگل ساخته نمی‌شود و سرعت اولیه افت می‌کند</td></tr>
+<tr><td>Redis</td><td>معمولاً نیست</td><td>کش و نشست روی دیتابیس می‌رود؛ زیر ترافیک کندتر است</td></tr>
+<tr><td>Meilisearch</td><td>نمی‌شود نصب کرد</td><td>فقط جستجوی دیتابیس (<code>SCOUT_DRIVER=database</code>)؛ کیفیت و سرعت کمتر</td></tr>
+<tr><td>نسخه‌ی PHP و افزونه‌ها (gd، intl، redis، …)</td><td>محدود به انتخاب هاست</td><td>اگر PHP کمتر از ۸٫۳ یا افزونه‌ی <code>gd</code>/<code>intl</code> نباشد، برنامه اجرا نمی‌شود</td></tr>
+<tr><td>محدودیت زمان و حافظه‌ی اجرا</td><td>معمولاً ۳۰ تا ۶۰ ثانیه و ۲۵۶ مگابایت</td><td>پشتیبان کامل، بازگردانی و ساخت تصویر از روی عکس‌های بزرگ قطع می‌شوند</td></tr>
+<tr><td>تنظیم Nginx (قفل اجرای کد در آپلودها، فشرده‌سازی، هدرها)</td><td>هاست Apache با <code>.htaccess</code> است</td><td>قفل آپلودها با فایل <code>.htaccess</code> داخل پروژه انجام می‌شود، به شرط اجازه‌ی <code>AllowOverride</code> هاست</td></tr>
+<tr><td>دسترسی SSH و اجرای <code>artisan</code>، <code>composer</code>، <code>npm</code></td><td>بیشتر هاست‌ها SSH ندارند یا محدود می‌دهند</td><td>بدون SSH نمی‌توانید بازگردانی، migration و به‌روزرسانی را انجام دهید</td></tr>
+<tr><td>برنامه‌های <code>mysql</code> و <code>mysqldump</code> در PATH</td><td>اغلب در دسترس نیست</td><td>پشتیبان‌گیری و بازگردانی دیتابیس کار نمی‌کند</td></tr>
+<tr><td>ریشه‌ی سایت روی پوشه‌ی <code>public</code></td><td>معمولاً <code>public_html</code> است</td><td>باید ریشه را به <code>public</code> تغییر داد وگرنه <code>.env</code> و کد از وب در دسترس می‌شود (خطر امنیتی جدی)</td></tr>
+<tr><td>سرویس هوش مصنوعی جدا (سرور خارجی)</td><td>جدا از هاست است</td><td>روی هاست اشتراکی ایرانی هم همان سرور خارجی لازم است</td></tr>
+<tr><td>اشتراک منابع با سایت‌های دیگر</td><td>بله</td><td>سرعت و پایداری قابل پیش‌بینی نیست و اگر سایت دیگری سرور را کند کند، سایت شما هم کند می‌شود</td></tr>
+</table>
+
+<div class="warn">روی هاست اشتراکی <b>ریشه‌ی سایت باید حتماً پوشه‌ی <code>public</code> پروژه باشد</b>. اگر کل پروژه داخل <code>public_html</code> گذاشته شود، فایل <code>.env</code> با رمزها از بیرون قابل دانلود می‌شود.</div>
+
+<h2>جمع‌بندی</h2>
+<ul>
+<li>برای یک سایت خبری که کش، صف، جستجو و SSR می‌خواهد، یک VPS کوچک (۲ هسته و ۴ گیگابایت رم) هم از هاست اشتراکی بهتر و قابل پیش‌بینی‌تر است.</li>
+<li>اگر هاست اشتراکی تنها گزینه است، پیش از خرید از پشتیبانی بپرسید: نسخه‌ی PHP، دسترسی SSH، افزونه‌ها، امکان تغییر ریشه‌ی سایت و حد زمان اجرا. بدون SSH و PHP ۸٫۳ ادامه ندهید.</li>
+</ul>
+</section>
+
+</body>
+</html>

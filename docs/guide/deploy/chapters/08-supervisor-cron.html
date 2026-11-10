@@ -1,0 +1,78 @@
+<section class="chapter" id="supervisor-cron">
+<h1>کارهای پس‌زمینه: Supervisor و cron</h1>
+<p>سایت دو برنامه‌ی همیشه‌روشن و یک زمان‌بند لازم دارد. بدون آن‌ها قیمت‌ها، RSS، هوش مصنوعی، خبرنامه، ساخت تصویر و پشتیبان‌گیری کار نمی‌کنند.</p>
+<table>
+<tr><th>برنامه</th><th>کار</th><th>ابزار</th></tr>
+<tr><td><b>worker صف</b></td><td>اجرای کارهای سنگین پشت صحنه (عکس، RSS، قیمت، ایمیل، پشتیبان)</td><td>Supervisor</td></tr>
+<tr><td><b>سرور SSR</b></td><td>ساخت HTML کامل صفحه‌ها برای گوگل و سرعت اولیه</td><td>Supervisor</td></tr>
+<tr><td><b>زمان‌بند</b></td><td>هر دقیقه کارهای زمان‌بندی‌شده را سر وقت اجرا می‌کند</td><td>cron</td></tr>
+</table>
+
+<h2>۱) Supervisor</h2>
+<span class="where">روی سرور</span>
+<pre class="cmd">sudo nano /etc/supervisor/conf.d/ava-news.conf</pre>
+<p>متن زیر را بچسبانید:</p>
+<pre class="cmd">[program:ava-queue]
+process_name=%(program_name)s_%(process_num)02d
+command=php /var/www/ava-news/artisan queue:work redis --sleep=3 --tries=1 --timeout=120 --max-time=3600
+directory=/var/www/ava-news
+user=deploy
+numprocs=2
+autostart=true
+autorestart=true
+stopasgroup=true
+killasgroup=true
+stopwaitsecs=130
+redirect_stderr=true
+stdout_logfile=/var/www/ava-news/storage/logs/queue-worker.log
+
+[program:ava-ssr]
+command=php /var/www/ava-news/artisan inertia:start-ssr
+directory=/var/www/ava-news
+user=deploy
+numprocs=1
+autostart=true
+autorestart=true
+stopasgroup=true
+killasgroup=true
+redirect_stderr=true
+stdout_logfile=/var/www/ava-news/storage/logs/ssr.log</pre>
+<p>سپس:</p>
+<pre class="cmd">sudo supervisorctl reread
+sudo supervisorctl update
+sudo supervisorctl status</pre>
+<p>باید سه خط <code>RUNNING</code> ببینید (<code>ava-queue_00</code>، <code>ava-queue_01</code>، <code>ava-ssr</code>).</p>
+<ul>
+<li>اگر <code>ava-ssr</code> بالا نیامد، مطمئن شوید <code>npm run build:ssr</code> بدون خطا تمام شده و فایل <code>bootstrap/ssr/ssr.mjs</code> وجود دارد.</li>
+<li>اگر SSR بیفتد، سایت باز هم کار می‌کند (صفحه سمت مرورگر ساخته می‌شود)، ولی گوگل و سرعت اولیه آسیب می‌بینند؛ پس <code>supervisorctl status</code> را گاهی نگاه کنید.</li>
+</ul>
+
+<h2>۲) cron</h2>
+<p>فقط <b>یک خط</b> لازم است که هر دقیقه زمان‌بند لاراول را صدا بزند. بقیه‌ی زمان‌ها (قیمت هر دقیقه، RSS هر ۵ دقیقه، پشتیبان شبانه، خبرنامه) را خود برنامه تعیین می‌کند.</p>
+<span class="where">روی سرور (کاربر deploy)</span>
+<pre class="cmd">crontab -e</pre>
+<p>اگر پرسید با چه ویرایشگری، <code>nano</code> را انتخاب کنید و این خط را به آخر فایل اضافه کنید:</p>
+<pre class="cmd">* * * * * cd /var/www/ava-news &amp;&amp; php artisan schedule:run >> /dev/null 2>&amp;1</pre>
+<pre class="cmd">crontab -l
+php /var/www/ava-news/artisan schedule:list</pre>
+
+<h2>۳) کارهای زمان‌بندی‌شده</h2>
+<table>
+<tr><th>کار</th><th>زمان</th></tr>
+<tr><td>انتشار خبرهای زمان‌بندی‌شده</td><td>هر دقیقه</td></tr>
+<tr><td>دریافت قیمت‌ها</td><td>هر دقیقه (با ویژگی «دریافت خودکار قیمت»)</td></tr>
+<tr><td>خط تولید هوش مصنوعی</td><td>هر دقیقه (با ویژگی «خط تولید هوش مصنوعی»)</td></tr>
+<tr><td>دریافت RSS</td><td>هر ۵ دقیقه (با ویژگی «دریافت خودکار RSS»)</td></tr>
+<tr><td>خلاصه‌ی روزانه‌ی خبرنامه</td><td>ساعت تنظیم‌شده، یک بار در روز</td></tr>
+<tr><td>پشتیبان کامل / فقط دیتابیس / نگهداری</td><td>جمعه ۰۲:۳۰ / هر شب ۰۳:۰۰ / هر شب ۰۴:۰۰</td></tr>
+<tr><td>پاک‌سازی بازدیدهای قدیمی و پیش‌نویس‌های رهاشده</td><td>هر شب ۰۳:۳۰ و ۰۳:۴۵</td></tr>
+</table>
+
+<h2>۴) آزمایش</h2>
+<span class="where">روی سرور</span>
+<pre class="cmd">cd /var/www/ava-news
+php artisan schedule:run
+tail -n 20 storage/logs/laravel.log
+sudo supervisorctl status</pre>
+<p>در پنل: <span class="ui">ابزارها</span> ← <span class="ui">RSS</span> یک فید را «همین حالا دریافت کن» کنید و بعد از چند ثانیه ببینید آیتم‌ها آمدند؛ یعنی worker صف کار می‌کند.</p>
+</section>

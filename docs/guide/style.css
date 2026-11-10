@@ -308,3 +308,38 @@ th {
     background: var(--subtle);
     color: var(--navy);
 }
+
+/* ---------- جعبه‌ی دستور (راهنمای انتشار): متن انتخاب‌پذیر و قابل کپی، چپ‌به‌راست ---------- */
+pre.cmd {
+    margin: 2mm 0 4mm;
+    padding: 2.6mm 3.6mm;
+    border-radius: 2mm;
+    background: #13213f;
+    color: #e8ecf5;
+    direction: ltr;
+    text-align: left;
+    unicode-bidi: plaintext;
+    font-family: Consolas, 'Courier New', monospace;
+    font-size: 8.8pt;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    word-break: break-all;
+    break-inside: avoid;
+}
+
+pre.cmd .c {
+    color: #f6a76a;
+}
+
+/* برچسب «کجا؟» بالای دستور: روی سرور یا رایانه‌ی خودتان */
+.where {
+    display: inline-block;
+    margin: 1mm 0 0;
+    padding: 0 2.2mm;
+    border-radius: 1.5mm;
+    background: var(--subtle);
+    border: 1px solid var(--border);
+    font-size: 9.5pt;
+    font-weight: 700;
+    color: var(--muted);
+}

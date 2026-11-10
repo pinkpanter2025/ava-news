@@ -1,0 +1,51 @@
+<section class="chapter" id="ssh">
+<h1>وصل شدن به سرور و ایمن کردن آن</h1>
+<p>برای کار با سرور از <b>SSH</b> استفاده می‌کنیم: یک پنجره‌ی متنی که هر چه می‌نویسید روی سرور اجرا می‌شود. ویندوز ۱۰ و ۱۱ خودش SSH دارد و چیزی نصب نمی‌خواهد.</p>
+
+<h2>۱) اولین اتصال از ویندوز</h2>
+<ol>
+<li>منوی استارت را باز کنید و <b>PowerShell</b> را اجرا کنید.</li>
+<li>این دستور را بزنید (به‌جای <code>SERVER_IP</code> آدرس IP سرور را بنویسید):</li>
+</ol>
+<span class="where">در PowerShell رایانه‌ی خودتان</span>
+<pre class="cmd">ssh root@SERVER_IP</pre>
+<ol start="3">
+<li>اولین بار می‌پرسد <code>Are you sure you want to continue connecting</code>؛ بنویسید <code>yes</code> و Enter بزنید.</li>
+<li>رمز را بنویسید (هنگام تایپ چیزی نشان داده نمی‌شود، طبیعی است) و Enter بزنید. وقتی خط فرمانی مثل <code>root@server:~#</code> دیدید وصل شده‌اید.</li>
+</ol>
+
+<h2>۲) به‌روزرسانی سرور</h2>
+<span class="where">روی سرور</span>
+<pre class="cmd">apt update &amp;&amp; apt -y upgrade
+timedatectl set-timezone Asia/Tehran</pre>
+
+<h2>۳) ساخت کاربر <code>deploy</code></h2>
+<p>کار روزمره را با کاربر root انجام نمی‌دهیم. یک کاربر عادی با دسترسی مدیریتی می‌سازیم که صاحب برنامه و همه‌ی پردازش‌های سایت هم باشد.</p>
+<span class="where">روی سرور</span>
+<pre class="cmd">adduser deploy
+usermod -aG sudo deploy</pre>
+<p>سوال‌های <code>adduser</code> را با یک رمز قوی جواب دهید (بقیه را Enter بزنید). حالا از همین‌جا خارج شوید و با کاربر تازه وصل شوید:</p>
+<pre class="cmd">exit
+ssh deploy@SERVER_IP</pre>
+
+<h2>۴) دیوار آتش (ufw)</h2>
+<p>فقط SSH و وب باید از بیرون باز باشد. دیتابیس، Redis و Meilisearch هرگز از بیرون باز نمی‌شوند.</p>
+<span class="where">روی سرور</span>
+<pre class="cmd">sudo ufw allow OpenSSH
+sudo ufw allow 80/tcp
+sudo ufw allow 443/tcp
+sudo ufw --force enable
+sudo ufw status</pre>
+
+<h2>۵) (توصیه‌شده) ورود با کلید به‌جای رمز</h2>
+<p>کلید SSH امن‌تر از رمز است و جلوی حمله‌ی حدس رمز را می‌گیرد. ابتدا روی <b>رایانه‌ی خودتان</b> کلید بسازید و به سرور بفرستید:</p>
+<span class="where">در PowerShell رایانه‌ی خودتان</span>
+<pre class="cmd">ssh-keygen -t ed25519
+type $env:USERPROFILE\.ssh\id_ed25519.pub | ssh deploy@SERVER_IP "mkdir -p ~/.ssh &amp;&amp; cat >> ~/.ssh/authorized_keys &amp;&amp; chmod 700 ~/.ssh &amp;&amp; chmod 600 ~/.ssh/authorized_keys"</pre>
+<p>یک بار از رایانه‌ی خودتان دوباره با <code>ssh deploy@SERVER_IP</code> وصل شوید؛ اگر رمز نخواست، کلید کار می‌کند. آن‌وقت ورود با رمز را ببندید:</p>
+<span class="where">روی سرور</span>
+<pre class="cmd">sudo sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication no/' /etc/ssh/sshd_config
+sudo sed -i 's/^#\?PermitRootLogin.*/PermitRootLogin no/' /etc/ssh/sshd_config
+sudo systemctl restart ssh</pre>
+<div class="warn">این مرحله را فقط وقتی انجام دهید که مطمئن شدید ورود با کلید جواب داده است. پنجره‌ی فعلی را باز نگه دارید و در یک پنجره‌ی جدید آزمایش کنید؛ وگرنه ممکن است از سرور بیرون بمانید.</div>
+</section>

@@ -1,0 +1,54 @@
+<section class="chapter" id="checklist">
+<h1>چک‌لیست نهایی پیش از افتتاح</h1>
+<p>پیش از اینکه آدرس سایت را به مردم بدهید یا DNS اصلی را عوض کنید، همه‌ی موارد را یکی‌یکی تیک بزنید. هر مورد یک آزمایش ساده دارد.</p>
+
+<h2>امنیت</h2>
+<table>
+<tr><th>مورد</th><th>چطور آزمایش کنم؟</th></tr>
+<tr><td>☐ <code>APP_ENV=production</code> و <code>APP_DEBUG=false</code></td><td><code>grep -E "^APP_(ENV|DEBUG)" .env</code></td></tr>
+<tr><td>☐ <code>LOG_LEVEL=warning</code></td><td><code>grep LOG_LEVEL .env</code></td></tr>
+<tr><td>☐ فایل <code>.env</code> فقط برای صاحبش خواندنی است</td><td><code>ls -l .env</code> باید <code>-rw-------</code> باشد</td></tr>
+<tr><td>☐ آدرس پنل محرمانه و طولانی است و جایی منتشر نشده</td><td>پنل با آدرس <code>/admin</code> باز نمی‌شود (۴۰۴)</td></tr>
+<tr><td>☐ سایت با https باز می‌شود و http به https می‌رود</td><td><code>curl -I http://example.ir</code> باید ۳۰۱ بدهد</td></tr>
+<tr><td>☐ HSTS و هدرهای امنیتی فعال است (از خود برنامه)</td><td><code>curl -I https://example.ir</code> هدر <code>Strict-Transport-Security</code> دارد</td></tr>
+<tr><td>☐ ورود دومرحله‌ای برای مدیران روشن است</td><td>با یک مدیر وارد پنل شوید؛ کد دوم خواسته شود</td></tr>
+<tr><td>☐ رمزهای ضعیف کارکنان عوض شود (حداقل ۱۲ نویسه، حرف و عدد)</td><td>به کارکنان خبر بدهید؛ در ورود بعدی باید عوض کنند</td></tr>
+<tr><td>☐ فقط پورت‌های ۲۲، ۸۰ و ۴۴۳ از بیرون باز است</td><td><code>sudo ufw status</code></td></tr>
+<tr><td>☐ ورود root با SSH بسته و ورود با رمز بسته (در صورت استفاده از کلید)</td><td><code>sudo sshd -T | grep -E "permitrootlogin|passwordauthentication"</code></td></tr>
+<tr><td>☐ کلیدها و رمزها در گیت نیست</td><td><code>git ls-files | grep -E "^\.env$"</code> نباید چیزی بدهد</td></tr>
+<tr><td>☐ کپچای داخلی روشن است</td><td><code>CAPTCHA_ENABLED=true</code>؛ فرم تماس را امتحان کنید</td></tr>
+</table>
+
+<h2>عملکرد سایت</h2>
+<table>
+<tr><th>مورد</th><th>چطور آزمایش کنم؟</th></tr>
+<tr><td>☐ صفحه‌ی اصلی، یک دسته، یک خبر و جستجو درست باز می‌شوند، با عکس</td><td>در مرورگر، فارسی و <code>/en</code></td></tr>
+<tr><td>☐ سه فرایند <code>RUNNING</code> است</td><td><code>sudo supervisorctl status</code></td></tr>
+<tr><td>☐ cron کار می‌کند</td><td><code>crontab -l</code> و <code>php artisan schedule:list</code></td></tr>
+<tr><td>☐ کش Redis و جستجوی Meilisearch جواب می‌دهند</td><td><code>redis-cli ping</code> و <code>curl http://127.0.0.1:7700/health</code></td></tr>
+<tr><td>☐ نقشه‌ی سایت، <code>robots.txt</code> و RSS باز می‌شوند</td><td><code>/sitemap.xml</code>، <code>/robots.txt</code>، <code>/rss.xml</code></td></tr>
+<tr><td>☐ هدر کش صفحه <code>X-Page-Cache</code> دیده می‌شود</td><td><code>curl -I https://example.ir/</code> دو بار</td></tr>
+<tr><td>☐ ریدایرکت لینک‌های قدیمی bartarnews.com کار می‌کند</td><td>فصل ۱۰، بخش ۳</td></tr>
+<tr><td>☐ فایل اجرایی در پوشه‌ی آپلودها اجرا نمی‌شود</td><td>یک فایل <code>t.php</code> در <code>storage/app/public</code> بگذارید؛ باز کردنش باید ۴۰۳ بدهد؛ بعد پاکش کنید</td></tr>
+<tr><td>☐ تست بار روی سرور انجام شده و نتیجه ثبت شده</td><td>فصل ۱۳</td></tr>
+</table>
+
+<h2>داده و پشتیبان</h2>
+<table>
+<tr><th>مورد</th><th>چطور آزمایش کنم؟</th></tr>
+<tr><td>☐ تعداد خبر و رسانه‌ی سرور با رایانه‌ی خودتان برابر است</td><td>گزارش <code>ava:restore-site</code> و صفحه‌ی داشبورد</td></tr>
+<tr><td>☐ یک پشتیبان کامل روی سرور ساخته و «سالم» شده</td><td><code>php artisan ava:backup-verify</code></td></tr>
+<tr><td>☐ کپی بیرون از سرور روشن و آزمایش شده</td><td>فصل ۱۲</td></tr>
+<tr><td>☐ بازگردانی روی یک سرور آزمایشی امتحان شده</td><td>فصل ۱۲، بخش ۴</td></tr>
+<tr><td>☐ ایمیل (اگر لازم است) تنظیم و آزمایش شده</td><td>فرم «فراموشی رمز» یا خبرنامه؛ تا آن موقع <code>EMAIL_ENABLED=false</code></td></tr>
+</table>
+
+<h2>سرویس هوش مصنوعی</h2>
+<table>
+<tr><th>مورد</th><th>چطور آزمایش کنم؟</th></tr>
+<tr><td>☐ «تست اتصال به سرویس» در پنل موفق است</td><td>پنل ← تنظیمات هوش مصنوعی</td></tr>
+<tr><td>☐ <code>ALLOWED_IPS</code> فقط IP سایت اصلی است</td><td>فایل <code>ai-service/.env</code></td></tr>
+<tr><td>☐ سقف هزینه‌ی روزانه‌ی هوش مصنوعی تنظیم شده</td><td>پنل ← تنظیمات هوش مصنوعی</td></tr>
+</table>
+<div class="warn">اگر حتی یک مورد امنیتی تیک نخورد، سایت را افتتاح نکنید.</div>
+</section>

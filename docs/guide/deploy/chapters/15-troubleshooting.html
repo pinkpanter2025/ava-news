@@ -1,0 +1,31 @@
+<section class="chapter" id="troubleshooting">
+<h1>رفع مشکل‌های رایج</h1>
+<p>برای پیدا کردن دلیل خطا اول لاگ‌ها را ببینید؛ بیشتر مشکل‌ها همان‌جا نوشته شده‌اند:</p>
+<span class="where">روی سرور</span>
+<pre class="cmd">tail -n 50 /var/www/ava-news/storage/logs/laravel.log
+sudo tail -n 30 /var/log/nginx/error.log
+sudo tail -n 30 /var/log/php8.5-fpm.log
+sudo supervisorctl status</pre>
+
+<table>
+<tr><th>مشکل</th><th>دلیل معمول</th><th>راه‌حل</th></tr>
+<tr><td><b>۵۰۲ Bad Gateway</b></td><td>PHP-FPM بالا نیست یا نام سوکت در Nginx اشتباه است</td><td><code>sudo systemctl status php8.5-fpm</code>؛ <code>ls /run/php/</code> و نام سوکت را در Nginx درست کنید؛ <code>sudo systemctl restart php8.5-fpm nginx</code></td></tr>
+<tr><td><b>۵۰۰ و صفحه‌ی سفید</b></td><td>خطای برنامه (<code>APP_DEBUG=false</code> جزئیات را پنهان می‌کند)</td><td>آخرین خطا را در <code>laravel.log</code> بخوانید؛ بعد از تغییر <code>.env</code> دستور <code>php artisan optimize</code> بزنید</td></tr>
+<tr><td><b>Permission denied</b> (لاگ، کش، آپلود)</td><td>مالک فایل‌ها کاربر دیگری است (مثلاً root)</td><td><code>sudo chown -R deploy:deploy /var/www/ava-news</code> و <code>chmod -R ug+rwX storage bootstrap/cache</code>؛ هرگز دستورهای <code>php artisan</code> را با <code>sudo</code> اجرا نکنید</td></tr>
+<tr><td><b>عکس‌ها دیده نمی‌شوند (۴۰۴)</b></td><td>لینک storage ساخته نشده یا فایل‌ها منتقل نشده‌اند</td><td><code>php artisan storage:link</code>؛ <code>ls public/storage</code>؛ گزارش بازگردانی را برای «تصویر پیدا نشد» بخوانید</td></tr>
+<tr><td><b>عکس‌ها بزرگ یا بدون نسخه‌ی WebP</b></td><td>worker صف کار نمی‌کند</td><td><code>sudo supervisorctl status</code>؛ <code>php artisan queue:restart</code>؛ <code>php artisan ava:regenerate-images --only-missing</code></td></tr>
+<tr><td><b>تغییر در پنل در سایت دیده نمی‌شود</b></td><td>کش صفحه یا کش تنظیمات</td><td>پنل ← مدیریت فضا ← «پاک کردن کش برنامه»؛ یا <code>php artisan optimize:clear &amp;&amp; php artisan optimize</code></td></tr>
+<tr><td><b>صف کار نمی‌کند (RSS، قیمت، ایمیل)</b></td><td>worker متوقف شده یا cron نیست</td><td><code>sudo supervisorctl restart ava-queue:*</code>؛ <code>crontab -l</code>؛ <code>php artisan queue:failed</code></td></tr>
+<tr><td><b>تنظیم تازه‌ی <code>.env</code> اثر ندارد</b></td><td>تنظیمات کش‌شده یا worker قدیمی</td><td><code>php artisan optimize &amp;&amp; php artisan queue:restart</code></td></tr>
+<tr><td><b>SSR کار نمی‌کند</b></td><td>بسته‌ی SSR ساخته نشده یا Node در دسترس Supervisor نیست</td><td><code>ls bootstrap/ssr/ssr.mjs</code>؛ <code>npm run build:ssr</code>؛ <code>which node</code>؛ <code>sudo supervisorctl restart ava-ssr</code>؛ لاگ: <code>storage/logs/ssr.log</code></td></tr>
+<tr><td><b>جستجو نتیجه نمی‌دهد</b></td><td>ایندکس Meilisearch خالی است یا سرویس خاموش</td><td><code>curl http://127.0.0.1:7700/health</code>؛ <code>php artisan scout:import "App\Models\News"</code>؛ موقتاً <code>SCOUT_DRIVER=database</code></td></tr>
+<tr><td><b>ورود به پنل ممکن نیست / «۴۰۴»</b></td><td>آدرس پنل (<code>ADMIN_PATH</code>) با مقداری که می‌زنید یکی نیست</td><td>مقدار <code>ADMIN_PATH</code> را در <code>.env</code> سرور ببینید؛ بعد <code>php artisan optimize</code></td></tr>
+<tr><td><b>مدیر کد دومرحله‌ای را از دست داده</b></td><td>گوشی عوض شده یا گم شده</td><td>مدیر کل دیگر می‌تواند ورود دومرحله‌ی آن مدیر را از «کاربران» بردارد (راهنمای پنل، فصل کاربران)</td></tr>
+<tr><td><b>خطای اتصال به دیتابیس</b></td><td>رمز یا نام کاربر در <code>.env</code> اشتباه است</td><td><code>mysql -u ava_news -p -h 127.0.0.1 ava_news</code> را امتحان کنید؛ رمز را در <code>.env</code> و MySQL یکی کنید</td></tr>
+<tr><td><b>گواهی SSL تمدید نشد</b></td><td>DNS یا پورت ۸۰ بسته است</td><td><code>sudo certbot renew --dry-run</code> و <code>sudo ufw status</code></td></tr>
+<tr><td><b>سرویس هوش مصنوعی «در دسترس نیست»</b></td><td>آدرس، کلید مشترک یا IP مجاز اشتباه است</td><td>در سایت <code>AI_SERVICE_URL</code> و <code>AI_SERVICE_SECRET</code>؛ در سرویس <code>ALLOWED_IPS</code> و <code>SHARED_SECRET</code>؛ لاگ <code>ai-service/storage</code></td></tr>
+<tr><td><b>دیسک پر شده</b></td><td>پشتیبان‌ها و لاگ‌ها</td><td><code>du -sh /var/www/ava-news/storage/*</code>؛ نگهداری پشتیبان را کم کنید؛ دیسک را بزرگ‌تر کنید</td></tr>
+</table>
+
+<div class="note">اگر نمی‌توانید مشکل را حل کنید، خروجی <code>tail -n 50 storage/logs/laravel.log</code> را (بعد از پاک کردن هر رمز و آدرس محرمانه از آن) برای مدیر فنی بفرستید. لاگ را کامل و بدون سانسور در جای عمومی نگذارید.</div>
+</section>

@@ -1,0 +1,97 @@
+<section class="chapter" id="env">
+<h1>دیتابیس و فایل <code>.env</code></h1>
+<p>فایل <code>.env</code> همه‌ی تنظیمات و رمزهای سرور را نگه می‌دارد. این فایل <b>هرگز</b> وارد گیت نمی‌شود و فقط روی خود سرور وجود دارد.</p>
+
+<h2>۱) ساخت دیتابیس و کاربر آن</h2>
+<p>یک رمز قوی و تصادفی برای دیتابیس بسازید و یادداشت کنید:</p>
+<span class="where">روی سرور</span>
+<pre class="cmd">openssl rand -base64 24</pre>
+<p>حالا وارد MySQL شوید و دیتابیس بسازید (به‌جای <code>YOUR_DB_PASSWORD</code> رمزی که ساختید را بنویسید):</p>
+<pre class="cmd">sudo mysql</pre>
+<pre class="cmd">CREATE DATABASE ava_news CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'ava_news'@'127.0.0.1' IDENTIFIED BY 'YOUR_DB_PASSWORD';
+GRANT ALL PRIVILEGES ON ava_news.* TO 'ava_news'@'127.0.0.1';
+FLUSH PRIVILEGES;
+EXIT;</pre>
+<div class="note">دیتابیس باید <b>خالی</b> باشد؛ اگر می‌خواهید داده‌های فعلی را منتقل کنید، فصل بعد خودش آن را پر می‌کند. برنامه‌های <code>mysql</code> و <code>mysqldump</code> همراه MySQL نصب شده‌اند و برای بازگردانی لازم‌اند.</div>
+
+<h2>۲) ساخت فایل <code>.env</code></h2>
+<span class="where">روی سرور، داخل پوشه‌ی پروژه</span>
+<pre class="cmd">cd /var/www/ava-news
+cp .env.example .env
+nano .env</pre>
+<p>مقدارهای زیر را به‌دقت تنظیم کنید (ذخیره: <code>Ctrl+O</code>، Enter، خروج: <code>Ctrl+X</code>). خط‌های دیگر را اگر مطمئن نیستید دست نزنید.</p>
+
+<h3>برنامه</h3>
+<pre class="cmd">APP_NAME="آوا نیوز"
+APP_ENV=production
+APP_DEBUG=false
+APP_URL=https://example.ir
+APP_LOCALE=fa
+APP_FALLBACK_LOCALE=fa
+LOG_LEVEL=warning
+# فقط اگر Nginx یا بالانسر جدایی جلوی PHP است، IP آن؛ در این راهنما خالی می‌ماند
+TRUSTED_PROXIES=</pre>
+<ul>
+<li><code>APP_KEY</code>: اگر داده‌ی فعلی را منتقل می‌کنید، <b>همان مقدار فایل <code>.env</code> رایانه‌ی خودتان</b> را بگذارید (برخی داده‌ها با آن رمز شده‌اند). اگر سایت کاملاً تازه است، بعد از ذخیره‌ی فایل دستور <code>php artisan key:generate</code> مقدار تازه می‌سازد. کلید را جایی منتشر نکنید.</li>
+<li><code>APP_DEBUG</code> روی سرور واقعی باید <b>false</b> باشد؛ وگرنه خطاها اطلاعات حساس را نشان می‌دهند.</li>
+</ul>
+
+<h3>دیتابیس</h3>
+<pre class="cmd">DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=ava_news
+DB_USERNAME=ava_news
+DB_PASSWORD=YOUR_DB_PASSWORD</pre>
+
+<h3>کش، صف و نشست (Redis)</h3>
+<pre class="cmd">CACHE_STORE=redis
+QUEUE_CONNECTION=redis
+SESSION_DRIVER=redis
+REDIS_CLIENT=phpredis
+REDIS_HOST=127.0.0.1
+REDIS_PORT=6379
+REDIS_PASSWORD=null
+REDIS_DB=0
+REDIS_CACHE_DB=1</pre>
+
+<h3>جستجو (Meilisearch)</h3>
+<pre class="cmd">SCOUT_DRIVER=meilisearch
+MEILISEARCH_HOST=http://127.0.0.1:7700
+MEILISEARCH_KEY=YOUR_MEILI_KEY</pre>
+
+<h3>پنل مدیریت، کپچا و ایمیل</h3>
+<pre class="cmd"># آدرس محرمانه‌ی پنل: همان مقدار فعلی رایانه‌ی خودتان، یا یک رشته‌ی طولانی تصادفی تازه
+ADMIN_PATH=YOUR_SECRET_ADMIN_PATH
+CAPTCHA_ENABLED=true
+EMAIL_ENABLED=false
+MAIL_MAILER=log</pre>
+<ul>
+<li>برای ساخت آدرس پنل تازه: <code>openssl rand -hex 12</code>. این آدرس مثل یک رمز است؛ در چت، گزارش و گیت ننویسید.</li>
+<li>تا وقتی سرویس ایمیل (SMTP) تنظیم نکرده‌اید <code>EMAIL_ENABLED=false</code> بماند؛ خبرنامه و ایمیل‌ها فقط در لاگ ثبت می‌شوند.</li>
+</ul>
+
+<h3>سرویس هوش مصنوعی (بعد از فصل ۹ پر می‌شود)</h3>
+<pre class="cmd">AI_SERVICE_URL=https://ai.example.com
+AI_SERVICE_SECRET=YOUR_SHARED_SECRET
+AI_SERVICE_PROVIDER=fake</pre>
+
+<h3>پشتیبان‌گیری</h3>
+<pre class="cmd">BACKUP_KEEP_DAILY=7
+BACKUP_KEEP_WEEKLY=4
+BACKUP_KEEP_SAFETY=3
+# کپی بیرون از سرور (فصل ۱۲)؛ فعلاً خاموش
+BACKUP_OFFSITE_ENABLED=false</pre>
+
+<h3>امنیت (بیشتر پیش‌فرض خوب است)</h3>
+<pre class="cmd"># HSTS در production با https خودکار روشن است؛ فقط اگر زیردامنه‌ی بدون https دارید خاموش کنید
+# SECURITY_HSTS=true
+# کوکی نشست در production خودکار Secure است؛ چیزی اضافه نکنید</pre>
+
+<h2>۳) محافظت از فایل</h2>
+<span class="where">روی سرور</span>
+<pre class="cmd">chmod 600 /var/www/ava-news/.env
+cd /var/www/ava-news &amp;&amp; php artisan about | head -20</pre>
+<div class="warn">رمزها و کلیدها فقط داخل <code>.env</code> سرور بمانند. اگر یک بار رمزی در گیت، چت یا ایمیل رفت، آن را عوض کنید (فرض کنید لو رفته است).</div>
+</section>
