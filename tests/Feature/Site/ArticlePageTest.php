@@ -222,6 +222,30 @@ class ArticlePageTest extends TestCase
         $this->get($this->path())->assertInertia(fn (Assert $page) => $page->where('poll', null));
     }
 
+    public function test_poll_of_unpublished_or_deleted_news_rejects_votes(): void
+    {
+        [$poll, $option] = $this->makePoll();
+
+        foreach ([NewsStatus::Draft, NewsStatus::Pending, NewsStatus::Scheduled, NewsStatus::Rejected] as $status) {
+            $this->news->forceFill(['status' => $status->value])->saveQuietly();
+            $this->post('/polls/'.$poll->id.'/vote', ['option' => $option->id])->assertNotFound();
+        }
+
+        // زمان‌بندی‌شده برای آینده هم هنوز منتشر نیست
+        $this->news->forceFill(['status' => NewsStatus::Published->value, 'published_at' => now()->addHour()])->saveQuietly();
+        $this->post('/polls/'.$poll->id.'/vote', ['option' => $option->id])->assertNotFound();
+
+        $this->news->forceFill(['published_at' => now()->subHour()])->saveQuietly();
+        $this->news->delete();
+        $this->post('/polls/'.$poll->id.'/vote', ['option' => $option->id])->assertNotFound();
+        $this->assertSame(0, $option->fresh()?->votes_count);
+
+        // خبر دوباره منتشر و دیدنی: رأی پذیرفته می‌شود
+        $this->news->restore();
+        $this->post('/polls/'.$poll->id.'/vote', ['option' => $option->id])->assertSessionHasNoErrors();
+        $this->assertSame(1, $option->fresh()?->votes_count);
+    }
+
     public function test_category_news_appears_in_related_and_page_queries_are_stable(): void
     {
         $category = Category::query()->findOrFail($this->news->category_id);

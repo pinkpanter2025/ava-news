@@ -24,6 +24,10 @@ class PollVoteController extends Controller
             ->whereKey($poll)->where('is_active', true)
             ->where(fn ($query) => $query->whereNull('starts_at')->orWhere('starts_at', '<=', now()))
             ->where(fn ($query) => $query->whereNull('ends_at')->orWhere('ends_at', '>', now()))
+            // نظرسنجی متصل به خبر فقط وقتی رأی می‌گیرد که خبرش در سایت منتشر و دیدنی باشد
+            // (پیش‌نویس، زمان‌بندی‌شده، ازانتشارخارج‌شده یا حذف‌شده: ۴۰۴، مثل خود صفحه‌ی خبر)
+            ->where(fn ($query) => $query->whereNull('news_id')
+                ->orWhereHas('news', fn ($news) => $news->withoutTrashed()->published()))
             ->firstOrFail();
 
         $data = $request->validate(['option' => ['required', 'integer']]);
