@@ -67,7 +67,7 @@ class SitemapBuilder
 
         return $this->cached("news:{$page}", function () use ($page): string {
             $rows = $this->newsQuery()
-                ->select(['id', 'slug_fa', 'slug_en', 'en_enabled', 'published_at', 'updated_at'])
+                ->select(['id', 'slug_fa', 'slug_en', 'en_enabled', 'published_at', 'content_updated_at'])
                 ->orderByDesc('id')
                 ->forPage($page, self::NEWS_PER_PAGE)
                 ->get();
@@ -76,7 +76,7 @@ class SitemapBuilder
             foreach ($rows as $news) {
                 $fa = url('/news/'.$news->id.'/'.rawurlencode((string) $news->getAttribute('slug_fa')));
                 $en = $this->hasEnglish($news) ? url('/en/news/'.$news->id.'/'.rawurlencode((string) $news->getAttribute('slug_en'))) : null;
-                $entries[] = [$fa, $en, $news->updated_at ?? $news->published_at];
+                $entries[] = [$fa, $en, $news->content_updated_at ?? $news->published_at];
             }
 
             return $this->urlset($entries);

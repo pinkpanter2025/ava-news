@@ -37,6 +37,9 @@ class ArticlePageData
 
     private const MOST_VIEWED_LIMIT = 3;
 
+    /** «به‌روزرسانی» فقط وقتی نشان داده می‌شود که ویرایش محتوایی بیش از این مدت بعد از انتشار باشد */
+    private const UPDATE_GRACE_MINUTES = 10;
+
     private const MOST_VIEWED_DAYS = 7;
 
     public function __construct(
@@ -134,8 +137,9 @@ class ArticlePageData
                 'breadcrumb' => $this->breadcrumb($news, $locale),
                 'author' => $this->author($news->author, $locale),
                 'published' => $this->dateTime($news->published_at, $locale),
-                'updated' => $news->updated_at !== null && $news->published_at !== null && $news->updated_at->gt($news->published_at->addMinutes(5))
-                    ? $this->dateTime($news->updated_at, $locale) : null,
+                // فقط بعد از «ویرایش محتوایی» خبر منتشرشده (نه بازدید یا وضعیت) و بیش از ۱۰ دقیقه بعد از انتشار؛ با ویژگی news_updated_at
+                'updated' => $this->features->isEnabled('news_updated_at') && $this->hasContentUpdate($news)
+                    ? $this->dateTime($news->content_updated_at, $locale) : null,
                 'views' => $locale === 'fa' ? PersianFormat::number($news->views_count) : number_format($news->views_count),
                 'reading_time' => $locale === 'fa' ? PersianFormat::number($news->reading_time) : (string) $news->reading_time,
                 'tags' => $news->tags->map(fn (Tag $tag): array => [
@@ -346,6 +350,14 @@ class ArticlePageData
     }
 
     /** مقدار ترجمه‌شده؛ اگر نسخه‌ی زبان خالی بود به فارسی برمی‌گردد */
+    /** آیا خبر بعد از انتشار ویرایش محتوایی شده و فاصله‌اش از انتشار بیش از ۱۰ دقیقه است؟ */
+    private function hasContentUpdate(News $news): bool
+    {
+        return $news->content_updated_at !== null
+            && $news->published_at !== null
+            && $news->content_updated_at->gt($news->published_at->copy()->addMinutes(self::UPDATE_GRACE_MINUTES));
+    }
+
     private function text(News|Category|Poll|PollOption $model, string $field, string $locale): string
     {
         $value = (string) $model->getTranslation($field, $locale, false);

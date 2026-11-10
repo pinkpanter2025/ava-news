@@ -117,7 +117,7 @@ export default function NewsShow({
                                     {article.published}
                                 </span>
                             ) : null}
-                            {features.last_updated && article.updated ? (
+                            {features.news_updated_at && article.updated ? (
                                 <span className="s-metaitem">
                                     {t('article.updated')}: {article.updated}
                                 </span>

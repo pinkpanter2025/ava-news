@@ -463,6 +463,11 @@ class BackupImporter
         // زمان‌های منبع (ساخت و ویرایش) حفظ می‌شود؛ به‌روزرسانی مستقیم تا رویدادی دوباره اجرا نشود
         $stamps = array_filter(['created_at' => $createdAt, 'updated_at' => ImportText::date((string) ($row['updated_at'] ?? '')) ?? $createdAt]);
         $extra = ((int) ($row['is_featured'] ?? 0)) === 1 ? ['is_featured' => true] : [];
+        // ویرایش محتوایی منبع (برای «به‌روزرسانی: …» در صفحه‌ی خبر): فقط اگر بیش از ۱۰ دقیقه بعد از انتشار باشد
+        $sourceUpdated = ImportText::date((string) ($row['updated_at'] ?? ''));
+        if ($sourceStatus === 'published' && $sourceUpdated !== null && $publishedAt !== null && $sourceUpdated->gt($publishedAt->addMinutes(10))) {
+            $extra['content_updated_at'] = $sourceUpdated;
+        }
         if ($stamps !== [] || $extra !== []) {
             News::query()->whereKey($newsId)->toBase()->update($stamps + $extra);
         }

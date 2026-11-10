@@ -174,11 +174,11 @@ class SiteCache
     }
 
     /**
-     * پاک کردن کش مربوط به یک ویژگی سایت؛ فعلاً فقط دو کلید اعضا که خروجی صفحه‌ها (هدر، خبر) را عوض می‌کنند.
+     * پاک کردن کش مربوط به یک ویژگی سایت؛ کلیدهایی که خروجی صفحه‌ها (هدر، خبر) را عوض می‌کنند: اعضا و زمان به‌روزرسانی خبر.
      */
     public function forgetForFeature(string $key): void
     {
-        if (in_array($key, ['member_registration', 'member_login'], true)) {
+        if (in_array($key, ['member_registration', 'member_login', 'news_updated_at'], true)) {
             $this->forgetMenus();
             $this->forgetNews();
         }

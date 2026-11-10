@@ -33,6 +33,7 @@ class FeatureSeeder extends Seeder
         'social_links' => 'شبکه‌های اجتماعی',
         'ads' => 'تبلیغات',
         'last_updated' => 'زمان آخرین به‌روزرسانی',
+        'news_updated_at' => 'نمایش زمان به‌روزرسانی خبر',
         'member_registration' => 'ثبت‌نام اعضا',
         'member_login' => 'ورود اعضا',
         'auto_prices' => 'دریافت خودکار قیمت',

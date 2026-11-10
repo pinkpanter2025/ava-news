@@ -80,7 +80,8 @@ class StructuredData
             ...($kicker === '' ? [] : ['alternativeHeadline' => Str::limit($kicker, self::HEADLINE_LIMIT, '')]),
             'inLanguage' => $locale,
             'datePublished' => $news->published_at?->toIso8601String(),
-            'dateModified' => ($news->updated_at ?? $news->published_at)?->toIso8601String(),
+            // آخرین ویرایش محتوایی؛ بدون آن، خود تاریخ انتشار (نه updated_at که با بازدید و وضعیت هم عوض می‌شود)
+            'dateModified' => ($news->content_updated_at !== null && $news->published_at !== null && $news->content_updated_at->gt($news->published_at) ? $news->content_updated_at : $news->published_at)?->toIso8601String(),
             'author' => $this->author($article, $locale),
             'publisher' => $this->organization($locale, withContext: false),
         ];

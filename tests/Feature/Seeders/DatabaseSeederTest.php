@@ -46,7 +46,7 @@ class DatabaseSeederTest extends TestCase
 
         // اطمینان از اینکه اجرای اول واقعاً داده ساخته است
         $this->assertSame(5, $afterFirstRun['roles']);
-        $this->assertSame(33, $afterFirstRun['features']);
+        $this->assertSame(34, $afterFirstRun['features']);
         $this->assertSame(5, $afterFirstRun['price_items']);
         $this->assertSame(2, $afterFirstRun['pages']);
         $this->assertSame(3, $afterFirstRun['menus']);
@@ -85,7 +85,7 @@ class DatabaseSeederTest extends TestCase
         $this->assertFalse(app(FeatureService::class)->isEnabled('comments'));
         $this->assertNull(app(SettingService::class)->get('slider_count'));
         // فقط دو ردیف migration اعضا هست؛ بقیه‌ی ویژگی‌ها را seeder می‌سازد
-        $this->assertSame(['member_registration' => true, 'member_login' => true, 'auto_prices' => true, 'auto_rss' => true, 'ai_pipeline' => true, 'daily_digest' => true, 'structured_data' => true, 'sitemap' => true, 'site_rss' => true, 'page_cache' => true], Cache::get(FeatureService::CACHE_KEY));
+        $this->assertSame(['member_registration' => true, 'member_login' => true, 'auto_prices' => true, 'auto_rss' => true, 'ai_pipeline' => true, 'daily_digest' => true, 'structured_data' => true, 'sitemap' => true, 'site_rss' => true, 'page_cache' => true, 'news_updated_at' => true], Cache::get(FeatureService::CACHE_KEY));
 
         // seeder با WithoutModelEvents اجرا می‌شود، پس رویدادهای مدل کش را پاک نمی‌کنند
         $this->seed();

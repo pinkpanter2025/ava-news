@@ -56,6 +56,28 @@ class NewsObserver
         $this->refreshSeoScore($news);
         $this->redirectChangedSlugs($news);
         $this->addToSliderWhenPublished($news);
+        $this->markContentUpdated($news);
+    }
+
+    /**
+     * زمان «ویرایش محتوایی» خبر منتشرشده (برای «به‌روزرسانی: …» در صفحه و dateModified اسکیما).
+     * فقط وقتی خبر از قبل منتشرشده بوده و همین ذخیره تیتر، روتیتر، لید، متن یا تصویر شاخص را عوض کرده؛ تغییر وضعیت (انتشار)،
+     * بازدید و بقیه‌ی فیلدها حساب نمی‌شوند. toBase(): بدون رویداد و بدون updated_at (حلقه نسازد).
+     */
+    private function markContentUpdated(News $news): void
+    {
+        if ($news->wasRecentlyCreated || $news->status !== NewsStatus::Published || $news->getOriginal('status') !== NewsStatus::Published) {
+            return;
+        }
+
+        if (! $news->wasChanged(['title', 'kicker', 'lead', 'body', 'featured_media_id'])) {
+            return;
+        }
+
+        $now = now();
+        News::query()->whereKey($news->getKey())->toBase()->update(['content_updated_at' => $now]);
+        $news->setAttribute('content_updated_at', $now);
+        $news->syncOriginalAttribute('content_updated_at');
     }
 
     /**

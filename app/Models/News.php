@@ -37,6 +37,7 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property int $category_id
  * @property int|null $featured_media_id
  * @property CarbonInterface|null $published_at
+ * @property CarbonInterface|null $content_updated_at
  * @property int $reading_time
  * @property bool $en_enabled
  * @property int|null $seo_score امتیاز سئوی نسخه فارسی (۰ تا ۱۰۰)
@@ -138,6 +139,7 @@ class News extends Model
             'seo_issues' => 'array',
             'breaking_until' => 'datetime',
             'published_at' => 'datetime',
+            'content_updated_at' => 'datetime',
             'views_count' => 'integer',
             'reading_time' => 'integer',
             'is_auto_generated' => 'boolean',
