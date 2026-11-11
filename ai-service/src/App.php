@@ -9,6 +9,7 @@ use AvaAi\Providers\DeepSeekProvider;
 use AvaAi\Providers\FakeProvider;
 use AvaAi\Providers\GeminiProvider;
 use AvaAi\Providers\HttpProvider;
+use AvaAi\Providers\OpenAiCompatibleProvider;
 use AvaAi\Providers\Provider;
 use AvaAi\Providers\ProviderException;
 
@@ -24,6 +25,9 @@ final class App
     private array $providers;
 
     private KeyVault $vault;
+
+    /** @var (callable(string): list<string>)|null */
+    private $resolver = null;
 
     public function __construct(
         private readonly Config $config,
@@ -48,9 +52,74 @@ final class App
     /** @return list<string> ارائه‌دهنده‌های مجاز (از env؛ پیش‌فرض همه) */
     public function allowedProviders(): array
     {
-        $configured = array_filter(array_map('trim', explode(',', $this->config->get('ALLOWED_PROVIDERS', 'fake,deepseek,gemini,claude'))));
+        $configured = array_filter(array_map('trim', explode(',', $this->config->get('ALLOWED_PROVIDERS', 'fake,deepseek,gemini,claude,custom'))));
 
         return array_values(array_filter(array_keys($this->providers), fn (string $name): bool => in_array($name, $configured, true)));
+    }
+
+    /** آماده‌ها طبق ALLOWED_PROVIDERS؛ ارائه‌دهنده‌ی سفارشی (custom-xxxx) فقط اگر «custom» در همان فهرست باشد */
+    private function isAllowed(string $name): bool
+    {
+        if (OpenAiCompatibleProvider::isCustomName($name)) {
+            return in_array('custom', array_map('trim', explode(',', $this->config->get('ALLOWED_PROVIDERS', 'fake,deepseek,gemini,claude,custom'))), true);
+        }
+
+        return in_array($name, $this->allowedProviders(), true);
+    }
+
+    /** @var (callable(string, array<string, string>, array<string, mixed>): array<string, mixed>)|null */
+    private $transport = null;
+
+    /** برای آزمایش: جای درخواست واقعی به ارائه‌دهنده‌ی سفارشی */
+    public function useTransport(callable $transport): void
+    {
+        $this->transport = $transport;
+    }
+
+    /** برای آزمایش: ترجمه‌ی DNS جایگزین (آدرس‌های سفارشی بدون شبکه) */
+    public function useDnsResolver(callable $resolver): void
+    {
+        $this->resolver = $resolver;
+    }
+
+    /**
+     * ارائه‌دهنده‌ی آماده یا سفارشی (با تنظیم داده‌شده).
+     *
+     * @param  array<string, mixed>  $spec
+     */
+    private function providerFor(string $name, array $spec = []): ?Provider
+    {
+        if (OpenAiCompatibleProvider::isCustomName($name)) {
+            return new OpenAiCompatibleProvider($this->config, $this->vault, $name, $spec, $this->resolver, $this->transport);
+        }
+
+        return $this->providers[$name] ?? null;
+    }
+
+    /**
+     * تنظیم ارسالی سایت برای ارائه‌دهنده‌ی سفارشی را به شکل امن و محدود برمی‌گرداند (null اگر نامعتبر).
+     *
+     * @return array<string, mixed>|null
+     */
+    private function cleanSpec(mixed $raw): ?array
+    {
+        if (! is_array($raw) || ! is_string($raw['base_url'] ?? null)) {
+            return null;
+        }
+
+        $headers = [];
+        foreach (is_array($raw['extra_headers'] ?? null) ? $raw['extra_headers'] : [] as $name => $value) {
+            is_string($name) && is_string($value) && $headers[$name] = $value;
+        }
+
+        return [
+            'base_url' => (string) $raw['base_url'],
+            'auth_type' => ($raw['auth_type'] ?? '') === 'header' ? 'header' : 'bearer',
+            'auth_header' => is_string($raw['auth_header'] ?? null) ? $raw['auth_header'] : null,
+            'extra_headers' => $headers,
+            'timeout' => max(5, min(300, (int) ($raw['timeout'] ?? 90))),
+            'thinking' => is_bool($raw['thinking'] ?? null) ? $raw['thinking'] : null,
+        ];
     }
 
     /**
@@ -93,7 +162,7 @@ final class App
             return $this->keyStatuses();
         }
 
-        if (preg_match('#^/v1/keys/([a-z]+)(/test)?$#', $path, $match) === 1) {
+        if (preg_match('#^/v1/keys/([a-z0-9-]+)(/test)?$#', $path, $match) === 1) {
             return $this->keyAction($method, $match[1], isset($match[2]), $body);
         }
 
@@ -140,6 +209,13 @@ final class App
             }
         }
 
+        // ارائه‌دهنده‌های سفارشی که کلیدشان ثبت شده (وضعیت بدون افشای کلید)
+        if (in_array('custom', array_map('trim', explode(',', $this->config->get('ALLOWED_PROVIDERS', 'fake,deepseek,gemini,claude,custom'))), true)) {
+            foreach ($this->store->keyProviders() as $name) {
+                OpenAiCompatibleProvider::isCustomName($name) && $statuses[$name] = $this->vault->status($name, '');
+            }
+        }
+
         return [200, ['providers' => $statuses, 'encryption' => $this->vault->available()]];
     }
 
@@ -150,15 +226,21 @@ final class App
      */
     private function keyAction(string $method, string $name, bool $test, string $body): array
     {
-        $provider = $this->providers[$name] ?? null;
-        if (! $provider instanceof HttpProvider || ! in_array($name, $this->allowedProviders(), true)) {
-            return [404, ['error' => 'provider_not_found']];
-        }
-
         $data = json_decode($body, true);
         $data = is_array($data) ? $data : [];
 
+        $spec = $this->cleanSpec($data['custom'] ?? null);
+        $provider = $this->isAllowed($name) ? $this->providerFor($name, $spec ?? []) : null;
+        if (! $provider instanceof HttpProvider) {
+            return [404, ['error' => 'provider_not_found']];
+        }
+
         if ($test && $method === 'POST') {
+            // ارائه‌دهنده‌ی سفارشی بدون تنظیم اتصال قابل آزمایش نیست
+            if (OpenAiCompatibleProvider::isCustomName($name) && $spec === null) {
+                return [422, ['error' => 'custom_spec_required']];
+            }
+
             return $this->testProvider($provider, (string) ($data['model'] ?? ''));
         }
 
@@ -219,9 +301,28 @@ final class App
         $provider = (string) ($data['provider'] ?? '');
         $model = trim((string) ($data['model'] ?? ''));
 
-        if (! in_array($provider, $this->allowedProviders(), true)) {
+        if (! $this->isAllowed($provider)) {
             return [422, ['error' => 'provider_not_allowed']];
         }
+
+        // ارائه‌دهنده‌ی سفارشی: تنظیم اتصال سنجیده و (چون ممکن است هدر محرمانه داشته باشد) رمزنگاری‌شده در صف نگه داشته می‌شود
+        $sealed = null;
+        if (OpenAiCompatibleProvider::isCustomName($provider)) {
+            $spec = $this->cleanSpec($data['custom'] ?? null);
+            if ($spec === null) {
+                return [422, ['error' => 'custom_spec_required']];
+            }
+            if (! $this->vault->available()) {
+                return [409, ['error' => 'key_encryption_not_configured']];
+            }
+            try {
+                UrlSafety::assertSafeHttpsBase($spec['base_url'], $this->resolver);
+            } catch (\InvalidArgumentException) {
+                return [422, ['error' => 'unsafe_base_url']];
+            }
+            $sealed = $this->vault->seal(json_encode($spec, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
+        }
+
         if ($model === '' || preg_match('/^[A-Za-z0-9._:-]{1,80}$/', $model) !== 1) {
             return [422, ['error' => 'invalid_model']];
         }
@@ -229,7 +330,7 @@ final class App
             return [422, ['error' => 'source_required']];
         }
 
-        $id = $this->store->create($provider, $model, ['source' => $data['source'], 'categories' => is_array($data['categories'] ?? null) ? $data['categories'] : [], 'instructions' => is_string($data['instructions'] ?? null) ? $data['instructions'] : '', 'task' => ($data['task'] ?? '') === Processor::TASK_SEO ? Processor::TASK_SEO : Processor::TASK_REWRITE, 'locale' => ($data['locale'] ?? '') === 'en' ? 'en' : 'fa']);
+        $id = $this->store->create($provider, $model, ['source' => $data['source'], 'categories' => is_array($data['categories'] ?? null) ? $data['categories'] : [], 'instructions' => is_string($data['instructions'] ?? null) ? $data['instructions'] : '', 'task' => ($data['task'] ?? '') === Processor::TASK_SEO ? Processor::TASK_SEO : Processor::TASK_REWRITE, 'locale' => ($data['locale'] ?? '') === 'en' ? 'en' : 'fa', 'custom_sealed' => $sealed]);
 
         // حالت درون‌خطی فقط برای توسعه‌ی ساده (fake): بدون worker جدا
         if ($this->config->bool('INLINE_PROCESSING')) {
@@ -273,13 +374,21 @@ final class App
         $id = (string) $job['id'];
 
         try {
-            $provider = $this->providers[(string) $job['provider']] ?? null;
-            if ($provider === null) {
+            $payload = json_decode((string) $job['payload'], true);
+            $payload = is_array($payload) ? $payload : [];
+
+            $spec = [];
+            if (is_string($payload['custom_sealed'] ?? null)) {
+                $opened = $this->vault->open($payload['custom_sealed']);
+                $spec = $opened === null ? [] : (json_decode($opened, true) ?: []);
+            }
+
+            $provider = $this->providerFor((string) $job['provider'], is_array($spec) ? $spec : []);
+            if ($provider === null || (OpenAiCompatibleProvider::isCustomName((string) $job['provider']) && $spec === [])) {
                 throw new ProviderException('ارائه‌دهنده ناشناخته است.');
             }
 
-            $payload = json_decode((string) $job['payload'], true);
-            $output = $this->processor->process($provider, (string) $job['model'], is_array($payload) ? $payload : []);
+            $output = $this->processor->process($provider, (string) $job['model'], $payload);
             $this->store->complete($id, $output['result'], $output['tokens_in'], $output['tokens_out']);
         } catch (ProviderException $exception) {
             $this->store->fail($id, $exception->getMessage());

@@ -28,6 +28,22 @@ abstract class HttpProvider implements Provider
         return $this->key() !== '';
     }
 
+    /** زمان‌بندی درخواست (ثانیه)؛ ارائه‌دهنده‌ی سفارشی مقدار خودش را دارد */
+    protected function timeout(): int
+    {
+        return $this->config->int('HTTP_TIMEOUT', 90);
+    }
+
+    /**
+     * گزینه‌های اضافه‌ی curl برای یک آدرس (ارائه‌دهنده‌ی سفارشی IP بررسی‌شده را پین می‌کند).
+     *
+     * @return array<int, mixed>
+     */
+    protected function extraCurlOptions(string $url): array
+    {
+        return [];
+    }
+
     /** کلید پنل (رمزنگاری‌شده) اولویت دارد؛ وگرنه متغیر env */
     protected function key(): string
     {
@@ -59,9 +75,9 @@ abstract class HttpProvider implements Provider
             CURLOPT_HTTPHEADER => $lines,
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_CONNECTTIMEOUT => 10,
-            CURLOPT_TIMEOUT => $this->config->int('HTTP_TIMEOUT', 90),
+            CURLOPT_TIMEOUT => $this->timeout(),
             CURLOPT_FOLLOWLOCATION => false,
-        ]);
+        ] + $this->extraCurlOptions($url));
 
         $body = curl_exec($curl);
         $status = (int) curl_getinfo($curl, CURLINFO_HTTP_CODE);

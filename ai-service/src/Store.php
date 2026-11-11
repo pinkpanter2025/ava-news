@@ -136,6 +136,14 @@ final class Store
         return is_array($row) ? ['ciphertext' => (string) $row['ciphertext'], 'last4' => (string) $row['last4']] : null;
     }
 
+    /** @return list<string> نام ارائه‌دهنده‌هایی که کلیدی برایشان ذخیره شده */
+    public function keyProviders(): array
+    {
+        $rows = $this->pdo->query('SELECT provider FROM provider_keys ORDER BY provider');
+
+        return $rows === false ? [] : array_values(array_map('strval', $rows->fetchAll(PDO::FETCH_COLUMN)));
+    }
+
     public function keyDelete(string $provider): bool
     {
         $statement = $this->pdo->prepare('DELETE FROM provider_keys WHERE provider = ?');

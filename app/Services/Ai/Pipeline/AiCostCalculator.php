@@ -2,6 +2,7 @@
 
 namespace App\Services\Ai\Pipeline;
 
+use App\Models\AiModel;
 use App\Services\SettingService;
 
 /**
@@ -18,7 +19,13 @@ class AiCostCalculator
     public function priceOf(string $model): array
     {
         $stored = $this->settings->get('ai_prices');
-        $entry = is_array($stored) && is_array($stored[$model] ?? null) ? $stored[$model] : (array) config('automation.ai.prices.'.$model, []);
+        if (is_array($stored) && is_array($stored[$model] ?? null)) {
+            $entry = $stored[$model];
+        } else {
+            // بعد از قیمت صریحِ ai_prices، قیمت ردیف مدل در فهرست مدل‌ها و آخر مقدار پیش‌فرض config
+            $row = AiModel::query()->where('model', $model)->orderByDesc('is_active')->first();
+            $entry = $row !== null ? ['in' => $row->price_in, 'out' => $row->price_out] : (array) config('automation.ai.prices.'.$model, []);
+        }
 
         return ['in' => max(0.0, (float) ($entry['in'] ?? 0)), 'out' => max(0.0, (float) ($entry['out'] ?? 0))];
     }

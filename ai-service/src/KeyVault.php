@@ -37,6 +37,27 @@ final class KeyVault
         return $this->store->keyDelete($provider);
     }
 
+    /** رمزنگاری یک متن کوتاه (مثلاً تنظیم ارائه‌دهنده‌ی سفارشی با هدرهای اضافه) برای ماندن در صف کارها */
+    public function seal(string $plain): string
+    {
+        $nonce = random_bytes(SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
+
+        return base64_encode($nonce.sodium_crypto_secretbox($plain, $nonce, $this->secret()));
+    }
+
+    /** @return string|null null اگر خراب است یا کلید رمزنگاری عوض شده */
+    public function open(string $sealed): ?string
+    {
+        $raw = base64_decode($sealed, true);
+        if ($raw === false || strlen($raw) <= SODIUM_CRYPTO_SECRETBOX_NONCEBYTES || ! $this->available()) {
+            return null;
+        }
+
+        $plain = sodium_crypto_secretbox_open(substr($raw, SODIUM_CRYPTO_SECRETBOX_NONCEBYTES), substr($raw, 0, SODIUM_CRYPTO_SECRETBOX_NONCEBYTES), $this->secret());
+
+        return $plain === false ? null : $plain;
+    }
+
     /** کلید رمزگشایی‌شده‌ی پنل؛ null اگر نیست یا رمزگشایی ممکن نیست (مثلاً تغییر KEY_ENCRYPTION_SECRET) */
     public function find(string $provider): ?string
     {

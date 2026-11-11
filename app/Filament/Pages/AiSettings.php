@@ -2,8 +2,10 @@
 
 namespace App\Filament\Pages;
 
+use App\Models\AiModel;
 use App\Models\RssItem;
 use App\Models\User;
+use App\Services\Ai\AiCatalog;
 use App\Services\Ai\AiPrompts;
 use App\Services\Ai\AiReadiness;
 use App\Services\Ai\Pipeline\AiCostCalculator;
@@ -446,13 +448,13 @@ class AiSettings extends Page
     /** @return array<string, string> */
     public static function providerOptions(): array
     {
-        return ['fake' => 'آزمایشی (fake)', 'deepseek' => 'DeepSeek', 'gemini' => 'Gemini', 'claude' => 'Claude'];
+        return AiCatalog::providers();
     }
 
     /** @return list<string> */
     public static function models(string $provider): array
     {
-        return array_values(array_map('strval', (array) config('automation.ai.models.'.$provider, [])));
+        return AiCatalog::models($provider);
     }
 
     public static function activeProvider(): string
@@ -507,6 +509,15 @@ class AiSettings extends Page
         $prices = is_array($prices) ? $prices : [];
         $prices[$state['model']] = ['in' => round((float) $state['price_in'], 4), 'out' => round((float) $state['price_out'], 4)];
         $settings->set('ai_prices', $prices);
+
+        // قیمت منبع واحد فهرست مدل‌هاست؛ همین‌جا هم اگر عوض شد، ردیف مدل تازه می‌شود
+        $row = AiCatalog::find($state['provider'], $state['model']);
+        if ($row !== null) {
+            $row->price_in = (string) round((float) $state['price_in'], 4);
+            $row->price_out = (string) round((float) $state['price_out'], 4);
+            // بدون رویداد: ورودی ai_prices همین مدل باید بماند (رویداد فقط برای ویرایش از فهرست مدل‌ها ورودی قدیمی را پاک می‌کند)
+            AiModel::withoutEvents(fn () => $row->save());
+        }
 
         $settings->set(self::BUDGET_KEY, round((float) $state['budget'], 2));
         $versions = app(PromptVersions::class);

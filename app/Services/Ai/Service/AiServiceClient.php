@@ -2,6 +2,7 @@
 
 namespace App\Services\Ai\Service;
 
+use App\Services\Ai\AiCatalog;
 use AvaAi\Signer;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
@@ -77,7 +78,12 @@ class AiServiceClient
      */
     public function testKey(string $provider, string $model): array
     {
-        $data = $this->request('POST', '/v1/keys/'.$provider.'/test', ['model' => $model]);
+        $payload = ['model' => $model];
+        // ارائه‌دهنده‌ی سفارشی: تنظیم اتصال (آدرس، احراز هویت، هدرها) همراه درخواست امضاشده می‌رود
+        $spec = AiCatalog::spec($provider, $model);
+        $spec !== null && $payload['custom'] = $spec;
+
+        $data = $this->request('POST', '/v1/keys/'.$provider.'/test', $payload);
 
         return ['ok' => (bool) ($data['ok'] ?? false), 'error' => isset($data['error']) ? (string) $data['error'] : null];
     }
@@ -91,6 +97,9 @@ class AiServiceClient
      */
     public function submit(array $payload): string
     {
+        $spec = AiCatalog::spec((string) ($payload['provider'] ?? ''), (string) ($payload['model'] ?? ''));
+        $spec !== null && $payload['custom'] = $spec;
+
         $data = $this->request('POST', '/v1/jobs', $payload);
         $id = $data['id'] ?? null;
 
