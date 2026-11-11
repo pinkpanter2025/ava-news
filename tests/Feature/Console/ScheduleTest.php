@@ -19,6 +19,7 @@ class ScheduleTest extends TestCase
         'ava:send-daily-digest' => '0 * * * *',
         'ava:backup --type=full' => '* * * * *',
         'ava:backup --type=db' => '* * * * *',
+        'ava:backup --type=diff' => '* * * * *',
         'ava:backup-clean' => '0 4 * * *',
         'ava:prune-page-visits' => '30 3 * * *',
         'ava:prune-drafts' => '45 3 * * *',

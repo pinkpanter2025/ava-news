@@ -69,6 +69,9 @@
         <div style="display:flex;flex-wrap:wrap;gap:.5rem;">
             <x-filament::button wire:click="backupNow('full')" wire:loading.attr="disabled">پشتیبان کامل همین حالا</x-filament::button>
             <x-filament::button wire:click="backupNow('db')" wire:loading.attr="disabled" color="gray">فقط دیتابیس همین حالا</x-filament::button>
+            @if ($this->scheduleMode() === 'weekly_diff')
+                <x-filament::button wire:click="backupNow('diff')" wire:loading.attr="disabled" color="gray">تغییرات همین حالا</x-filament::button>
+            @endif
         </div>
 
         <fieldset wire:poll.15s style="border:1px solid rgba(128,128,128,.3);border-radius:.5rem;padding:.75rem 1rem;">

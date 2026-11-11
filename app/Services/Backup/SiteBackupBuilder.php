@@ -44,6 +44,7 @@ class SiteBackupBuilder
         private readonly DatabaseDumper $dumper,
         private readonly BackupVerifier $verifier,
         private readonly OffsiteCopier $offsite,
+        private readonly BackupCatalog $catalog,
     ) {}
 
     /**
@@ -57,6 +58,15 @@ class SiteBackupBuilder
             throw new RuntimeException('Unknown backup type.');
         }
 
+        // تغییرات به یک «کامل» سالم پایه نیاز دارد؛ اگر نبود، همین الان یک کامل ساخته می‌شود (زنجیره از همان شروع می‌شود)
+        $base = null;
+        if ($type === self::TYPE_DIFF) {
+            $base = $this->latestFull();
+            if ($base === null) {
+                return $this->build(self::TYPE_FULL);
+            }
+        }
+
         $name = 'ava-news-'.$type.'-'.now()->format('Y-m-d-H-i-s');
         $work = storage_path('app/backup-temp/'.$name);
         File::ensureDirectoryExists($work);
@@ -67,9 +77,15 @@ class SiteBackupBuilder
 
             $tables = $this->tableCounts();
             $files = $type === self::TYPE_DB ? [] : $this->collectFiles();
+            $extra = [];
+
+            // تغییرات: فقط فایل‌های تازه یا تغییرکرده نسبت به فهرست checksum «کامل» پایه؛ دیتابیس همیشه کامل و فشرده است
+            if ($base !== null) {
+                [$files, $extra] = $this->differential($files, $base);
+            }
 
             $plan = $this->plan($files, (int) filesize($dumpPath));
-            $manifest = $this->manifest($name, $type, $dumpPath, $tables, $plan);
+            $manifest = $this->manifest($name, $type, $dumpPath, $tables, $plan) + $extra;
             $parts = $this->writeParts($name, $work, $dumpPath, $plan, $manifest);
 
             $this->store($name, $parts, $manifest, $work);
@@ -86,6 +102,55 @@ class SiteBackupBuilder
         $this->offsite->copy($name);
 
         return $name;
+    }
+
+    /** جدیدترین «کامل» غیرخراب (پایه‌ی تغییرات) */
+    private function latestFull(): ?string
+    {
+        foreach ($this->catalog->all() as $set) {
+            if ($set['type'] === self::TYPE_FULL && ! $set['legacy'] && $set['health'] !== BackupCatalog::DAMAGED) {
+                return $set['name'];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * فایل‌های تازه یا تغییرکرده نسبت به «کامل» پایه (مقایسه‌ی sha256 و حجم).
+     *
+     * @param  list<array{abs: string, path: string, size: int}>  $files
+     * @return array{0: list<array{abs: string, path: string, size: int}>, 1: array<string, mixed>}
+     */
+    private function differential(array $files, string $base): array
+    {
+        $baseManifest = $this->catalog->manifest($base) ?? [];
+        $index = [];
+        foreach ((array) ($baseManifest['files'] ?? []) as $entry) {
+            $index[(string) $entry['path']] = ['size' => (int) $entry['size'], 'sha256' => (string) $entry['sha256']];
+        }
+
+        $changed = [];
+        $seen = [];
+        foreach ($files as $file) {
+            $seen[$file['path']] = true;
+            $known = $index[$file['path']] ?? null;
+
+            if ($known === null || $known['size'] !== $file['size'] || $known['sha256'] !== hash_file('sha256', $file['abs'])) {
+                $changed[] = $file;
+            }
+        }
+
+        $deleted = array_values(array_diff(array_keys($index), array_keys($seen)));
+
+        return [$changed, [
+            'base' => $base,
+            'base_files' => count($index),
+            'total_files' => count($files),
+            'unchanged_files' => count($files) - count($changed),
+            // فایل‌هایی که بعد از کامل پایه پاک شده‌اند (فقط اطلاع؛ بازگردانی هرگز فایلی را پاک نمی‌کند)
+            'deleted' => array_slice($deleted, 0, 5000),
+        ]];
     }
 
     /**
@@ -267,7 +332,7 @@ class SiteBackupBuilder
             'parts' => $manifest['parts'],
             'counts' => $manifest['counts'],
             'database' => ['name' => $manifest['database']['name'], 'size' => $manifest['database']['size']],
-        ], JSON_UNESCAPED_UNICODE));
+        ] + (isset($manifest['base']) ? ['base' => $manifest['base']] : []), JSON_UNESCAPED_UNICODE));
     }
 
     private function discardPartial(string $name): void

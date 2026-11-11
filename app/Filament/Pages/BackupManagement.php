@@ -79,7 +79,10 @@ class BackupManagement extends Page
     private function formState(): array
     {
         // رمز و کلید SFTP هرگز در فرم پر نمی‌شود؛ فقط «تنظیم شده» نمایش داده می‌شود
-        return app(BackupSchedule::class)->all() + ['sftp_secrets' => ['password' => null, 'private_key' => null, 'passphrase' => null]];
+        $all = app(BackupSchedule::class)->all();
+
+        // «روز فول» در حالت تغییرات یک مقدار جداست (با CheckboxList روزهای هفته هم‌مسیر نباشد تا هنگام پنهان بودن آن حذف نشود)
+        return $all + ['full_day' => $all['full']['weekdays'][0], 'sftp_secrets' => ['password' => null, 'private_key' => null, 'passphrase' => null]];
     }
 
     public function showTab(string $tab): void
@@ -123,7 +126,7 @@ class BackupManagement extends Page
                     TextInput::make("{$key}.time")->label('ساعت اجرا (به‌وقت سرور)')->type('time')->required(),
                     // فول هفتگی در حالت تغییرات: یک روز مشخص
                     ...($key === SiteBackupBuilder::TYPE_FULL ? [
-                        Select::make("{$key}.weekdays.0")->label('روز هفته‌ی فول')->options(BackupSchedule::WEEKDAYS)->native(false)->required()->visible($weeklyDiff),
+                        Select::make('full_day')->label('روز هفته‌ی فول')->options(BackupSchedule::WEEKDAYS)->native(false)->required()->visible($weeklyDiff),
                     ] : []),
                     CheckboxList::make("{$key}.weekdays")->label('روزهای هفته')->options(BackupSchedule::WEEKDAYS)->columns(4)->columnSpanFull()
                         ->visible(fn (Get $get): bool => ! $isDiff && $get("{$key}.frequency") === BackupSchedule::WEEKLY && ($key !== SiteBackupBuilder::TYPE_FULL || $get('mode') !== BackupSchedule::MODE_WEEKLY_DIFF)),
@@ -209,6 +212,11 @@ class BackupManagement extends Page
         }
         unset($state['sftp_secrets']);
 
+        if (($state['mode'] ?? null) === BackupSchedule::MODE_WEEKLY_DIFF && isset($state['full_day'])) {
+            $state['full']['weekdays'] = [(int) $state['full_day']];
+        }
+        unset($state['full_day']);
+
         $saved = app(BackupSchedule::class)->save($state);
         $this->form->fill($this->formState());
 
@@ -267,6 +275,12 @@ class BackupManagement extends Page
         }
         activity('backups')->causedBy(Filament::auth()->user())->event('sftp_secrets_cleared')->log('حذف رمز و کلید SFTP');
         Notification::make()->success()->title('رمز و کلید SFTP حذف شد')->send();
+    }
+
+    /** حالت فعال پشتیبان‌گیری (simple یا weekly_diff) */
+    public function scheduleMode(): string
+    {
+        return app(BackupSchedule::class)->mode();
     }
 
     /** هشدار تغییر اثرانگشت SFTP (برای صفحه) */
@@ -413,7 +427,7 @@ class BackupManagement extends Page
     {
         abort_unless(self::canAccess(), 403);
 
-        $type = $type === SiteBackupBuilder::TYPE_DB ? SiteBackupBuilder::TYPE_DB : SiteBackupBuilder::TYPE_FULL;
+        $type = in_array($type, [SiteBackupBuilder::TYPE_DB, SiteBackupBuilder::TYPE_DIFF], true) ? $type : SiteBackupBuilder::TYPE_FULL;
 
         RunBackupJob::dispatch($this->currentUserId(), $type);
 

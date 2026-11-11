@@ -70,18 +70,44 @@ class SiteRestorer
             throw new RuntimeException('فهرست پشتیبان پیدا نشد.');
         }
 
+        // «تغییرات»: اول کامل پایه (همه‌ی فایل‌ها)، بعد دیتابیس و فایل‌های همین تغییرات روی آن. checksum هر دو پیش‌تر سنجیده شده.
+        $files = ['restored' => 0, 'skipped_same' => 0, 'failed' => [], 'bytes' => 0];
+        $baseName = (string) ($manifest['base'] ?? '');
+        $withFiles = (array) ($manifest['files'] ?? []) !== [];
+
+        if ($baseName !== '') {
+            $baseSet = $this->catalog->find($baseName);
+            $baseManifest = $this->catalog->manifest($baseName);
+            if ($baseSet === null || $baseManifest === null) {
+                throw new RuntimeException('پشتیبان کامل پایه پیدا نشد.');
+            }
+
+            $say('بازگردانی فایل‌های کامل پایه ('.count((array) $baseManifest['files']).' فایل)...');
+            $files = $this->mergeFileResults($files, $this->restoreFiles($baseName, $baseSet['parts'], $baseManifest, $root));
+            $withFiles = $withFiles || (array) ($baseManifest['files'] ?? []) !== [];
+        }
+
         $say('بازگردانی دیتابیس...');
         $this->database->restore($this->catalog->partPath($name, $set['parts'][0]));
 
-        $files = ['restored' => 0, 'skipped_same' => 0, 'failed' => [], 'bytes' => 0];
         if ((array) ($manifest['files'] ?? []) !== []) {
             $say('بازگردانی فایل‌ها ('.count($manifest['files']).' فایل)...');
-            $files = $this->restoreFiles($name, $set['parts'], $manifest, $root);
+            $files = $this->mergeFileResults($files, $this->restoreFiles($name, $set['parts'], $manifest, $root));
         }
 
         $say('کارهای بعد از بازگردانی...');
 
-        return $this->finish($name, (string) $set['type'], $started, $files, (array) ($manifest['database']['tables'] ?? []), $root, withFiles: (array) ($manifest['files'] ?? []) !== []);
+        return $this->finish($name, (string) $set['type'], $started, $files, (array) ($manifest['database']['tables'] ?? []), $root, withFiles: $withFiles);
+    }
+
+    /**
+     * @param  array{restored: int, skipped_same: int, failed: list<string>, bytes: int}  $a
+     * @param  array{restored: int, skipped_same: int, failed: list<string>, bytes: int}  $b
+     * @return array{restored: int, skipped_same: int, failed: list<string>, bytes: int}
+     */
+    private function mergeFileResults(array $a, array $b): array
+    {
+        return ['restored' => $a['restored'] + $b['restored'], 'skipped_same' => $a['skipped_same'] + $b['skipped_same'], 'failed' => [...$a['failed'], ...$b['failed']], 'bytes' => $a['bytes'] + $b['bytes']];
     }
 
     /**

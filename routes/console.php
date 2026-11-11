@@ -39,6 +39,7 @@ Schedule::command('ava:fetch-rss')->everyFiveMinutes()->withoutOverlapping();
 $backupSchedule = (array) config('ava-backup.schedule');
 Schedule::command('ava:backup --type=full')->everyMinute()->when(fn (): bool => app(BackupSchedule::class)->isDue('full', now()))->withoutOverlapping(180);
 Schedule::command('ava:backup --type=db')->everyMinute()->when(fn (): bool => app(BackupSchedule::class)->isDue('db', now()))->withoutOverlapping(60);
+Schedule::command('ava:backup --type=diff')->everyMinute()->when(fn (): bool => app(BackupSchedule::class)->isDue('diff', now()))->withoutOverlapping(120);
 Schedule::command('ava:backup-clean')->dailyAt((string) $backupSchedule['clean_at'])->withoutOverlapping();
 // خلاصه‌ی روزانه‌ی خبرنامه: هر ساعت اجرا می‌شود ولی فقط در ساعت تنظیم‌شده (پیش‌فرض ۲۰) و یک‌بار در روز می‌فرستد
 Schedule::command('ava:send-daily-digest')->hourly()->withoutOverlapping();

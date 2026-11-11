@@ -90,6 +90,17 @@ class BackupVerifier
 
         $problems = array_merge($problems, $this->verifyDump($manifest, $zips[1] ?? null, $deep));
 
+        // تغییرات به کامل پایه‌اش وابسته است: پایه باید باشد و خودش سالم (checksum همه‌ی فایل‌هایش) باشد
+        $baseName = (string) ($manifest['base'] ?? '');
+        if ($baseName !== '') {
+            $base = $this->catalog->find($baseName);
+            if ($base === null) {
+                $problems[] = 'پشتیبان کامل پایه («'.$baseName.'») پیدا نشد؛ این تغییرات بدون آن قابل بازگردانی نیست.';
+            } elseif ($this->verify($baseName, $deep)['status'] !== BackupCatalog::HEALTHY) {
+                $problems[] = 'پشتیبان کامل پایه («'.$baseName.'») خراب است.';
+            }
+        }
+
         $checked = 0;
         foreach ((array) ($manifest['files'] ?? []) as $file) {
             $checked++;

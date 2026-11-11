@@ -13,15 +13,15 @@ use Throwable;
  */
 class BackupCommand extends Command
 {
-    protected $signature = 'ava:backup {--type=full : full یا db (فقط دیتابیس)}';
+    protected $signature = 'ava:backup {--type=full : full، db (فقط دیتابیس) یا diff (تغییرات نسبت به آخرین کامل)}';
 
     protected $description = 'Create a full (database + uploaded files) or database-only backup with manifest and health check';
 
     public function handle(SiteBackupBuilder $builder, BackupCatalog $catalog): int
     {
         $type = (string) $this->option('type');
-        if (! in_array($type, [SiteBackupBuilder::TYPE_FULL, SiteBackupBuilder::TYPE_DB], true)) {
-            $this->error('نوع باید full یا db باشد.');
+        if (! in_array($type, [SiteBackupBuilder::TYPE_FULL, SiteBackupBuilder::TYPE_DB, SiteBackupBuilder::TYPE_DIFF], true)) {
+            $this->error('نوع باید full، db یا diff باشد.');
 
             return self::INVALID;
         }
