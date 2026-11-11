@@ -218,6 +218,13 @@ class NewsTable
                 ->label('واردشده از بکاپ')
                 ->toggle()
                 ->query(fn (Builder $query): Builder => $query->whereIn('news.id', ImportMapEntry::query()->select('target_id')->where('entity', 'news'))),
+            // خبر بدون عکس شاخص در هر وضعیتی، یا عکسی که رکوردش گم است یا حجم/ابعادش صفر است (خراب)
+            Filter::make('image_problem')
+                ->label('بدون عکس / عکس خراب')
+                ->toggle()
+                ->query(fn (Builder $query): Builder => $query->where(fn (Builder $inner) => $inner
+                    ->whereNull('news.featured_media_id')
+                    ->orWhereDoesntHave('featuredMedia', fn (Builder $media) => $media->where('size', '>', 0)->where('width', '>', 0)->where('height', '>', 0)))),
             Filter::make('needs_image')
                 ->label('نیاز به آپلود تصویر')
                 ->toggle()
