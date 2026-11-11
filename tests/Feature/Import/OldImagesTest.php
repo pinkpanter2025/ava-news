@@ -166,6 +166,21 @@ class OldImagesTest extends TestCase
         Http::assertSentCount(1);
     }
 
+    public function test_oversized_image_is_shrunk_to_4000_pixels_instead_of_being_rejected(): void
+    {
+        // ۵۰۰۰×۱۰۰ فقط ۰٫۵ مگاپیکسل است ولی ضلعش از ۴۰۰۰ بیشتر است؛ باید رد نشود و کوچک شود
+        Http::fake(['bartarnews.com/*' => Http::response($this->jpeg(5000, 100), 200)]);
+        $news = $this->importedNews('big00001');
+        $this->makeSource([['id' => 'big00001', 'image' => '/uploads/images/big.jpg', 'status' => 'pending']]);
+        $this->plan();
+
+        $this->assertSame('done', app(OldImageFetcher::class)->fetch($this->entry('big00001')));
+
+        $media = Media::query()->findOrFail($news->refresh()->featured_media_id);
+        $this->assertLessThanOrEqual(4000, (int) $media->width);
+        $this->assertGreaterThan(0, (int) $media->width);
+    }
+
     public function test_only_published_in_source_goes_back_to_published_others_keep_their_state(): void
     {
         Http::fake(['bartarnews.com/*' => Http::response($this->jpeg(), 200)]);

@@ -39,8 +39,11 @@ class OldImageFetcher
 
     private const ALLOWED_MIMES = ['image/jpeg', 'image/png', 'image/webp'];
 
-    /** سقف مگاپیکسل (عرض × ارتفاع) برای ساخت نسخه‌ها */
-    private const MAX_PIXELS = 40_000_000;
+    /** بزرگ‌تر از این (عرض × ارتفاع) حتی برای کوچک‌کردن هم امن نیست و رد می‌شود (مصرف حافظه‌ی GD) */
+    private const MAX_PIXELS = 200_000_000;
+
+    /** هر ضلع عکس بزرگ‌تر از این، قبل از پردازش به همین اندازه کوچک می‌شود */
+    private const MAX_SIDE = 4000;
 
     public function __construct(
         private readonly ImageProcessor $images,
@@ -217,14 +220,26 @@ class OldImageFetcher
             return null;
         }
 
-        $tmp = tempnam(sys_get_temp_dir(), 'avaold');
-        if ($tmp === false || file_put_contents($tmp, $body) === false) {
-            return null;
+        $previousLimit = ini_get('memory_limit');
+        // کوچک‌کردن و تبدیل چند اندازه‌ی WebP از یک عکس بزرگ به حافظه‌ی بیشتری نیاز دارد؛ فقط در همین عملیات و بعد برمی‌گردد
+        ini_set('memory_limit', '1024M');
+
+        // عکس بزرگ رد نمی‌شود؛ پیش از پردازش به حداکثر ۴۰۰۰ پیکسل (در هر ضلع) کوچک می‌شود
+        if (max($size[0], $size[1]) > self::MAX_SIDE) {
+            $body = $this->shrink($body, $size[0], $size[1], (string) $mime);
+            if ($body === null) {
+                ini_set('memory_limit', (string) $previousLimit);
+
+                return null;
+            }
         }
 
-        $previousLimit = ini_get('memory_limit');
-        // تبدیل چند اندازه‌ی WebP از یک عکس بزرگ (حداکثر ۴۰ مگاپیکسل) به حافظه‌ی بیشتری نیاز دارد؛ فقط در همین عملیات و بعد برمی‌گردد
-        ini_set('memory_limit', '1024M');
+        $tmp = tempnam(sys_get_temp_dir(), 'avaold');
+        if ($tmp === false || file_put_contents($tmp, $body) === false) {
+            ini_set('memory_limit', (string) $previousLimit);
+
+            return null;
+        }
 
         try {
             $media = $this->images->process($tmp, $this->systemUserId(), (int) config('ava-import.old_site.max_bytes'));
@@ -240,6 +255,33 @@ class OldImageFetcher
         }
 
         return (int) $media->getKey();
+    }
+
+    /** عکس را با حفظ نسبت به حداکثر MAX_SIDE پیکسل در هر ضلع کوچک می‌کند؛ null اگر خواندن یا نوشتن نشد */
+    private function shrink(string $body, int $width, int $height, string $mime): ?string
+    {
+        $source = @imagecreatefromstring($body);
+        if ($source === false) {
+            return null;
+        }
+
+        $ratio = self::MAX_SIDE / max($width, $height);
+        $scaled = imagescale($source, max(1, (int) round($width * $ratio)), max(1, (int) round($height * $ratio)), IMG_BICUBIC);
+        unset($source);
+        if ($scaled === false) {
+            return null;
+        }
+
+        ob_start();
+        $written = match ($mime) {
+            'image/png' => imagepng($scaled, null, 6),
+            'image/webp' => imagewebp($scaled, null, 90),
+            default => imagejpeg($scaled, null, 90),
+        };
+        $output = (string) ob_get_clean();
+        unset($scaled);
+
+        return $written && $output !== '' ? $output : null;
     }
 
     private function systemUserId(): ?int
