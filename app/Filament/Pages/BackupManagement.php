@@ -16,6 +16,8 @@ use App\Services\Backup\SiteBackupBuilder;
 use App\Services\System\StorageReport;
 use App\Support\PersianFormat;
 use BackedEnum;
+use Carbon\CarbonImmutable;
+use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Select;
@@ -78,16 +80,15 @@ class BackupManagement extends Page
     /** @return array<string, mixed> */
     private function formState(): array
     {
-        // رمز و کلید SFTP هرگز در فرم پر نمی‌شود؛ فقط «تنظیم شده» نمایش داده می‌شود
         $all = app(BackupSchedule::class)->all();
 
         // «روز فول» در حالت تغییرات یک مقدار جداست (با CheckboxList روزهای هفته هم‌مسیر نباشد تا هنگام پنهان بودن آن حذف نشود)
-        return $all + ['full_day' => $all['full']['weekdays'][0], 'sftp_secrets' => ['password' => null, 'private_key' => null, 'passphrase' => null]];
+        return $all + ['full_day' => $all['full']['weekdays'][0]];
     }
 
     public function showTab(string $tab): void
     {
-        $this->tab = $tab === 'schedule' ? 'schedule' : 'backups';
+        $this->tab = in_array($tab, ['schedule', 'destinations'], true) ? $tab : 'backups';
     }
 
     public function form(Schema $schema): Schema
@@ -134,55 +135,189 @@ class BackupManagement extends Page
                         ->helperText('در ماهی که این روز را ندارد، آخرین روز همان ماه اجرا می‌شود.')
                         ->visible(fn (Get $get): bool => ! $isDiff && $get("{$key}.frequency") === BackupSchedule::MONTHLY && ($key !== SiteBackupBuilder::TYPE_FULL || $get('mode') !== BackupSchedule::MODE_WEEKLY_DIFF)),
                     ...($isDiff ? [] : $this->keepFields($key)),
-                    // «کپی به این مقصد» برای همین نوع پشتیبان؛ فقط روی مقصدِ روشن اثر دارد
-                    Toggle::make("{$key}.offsite.s3")->label('کپی به S3'),
-                    Toggle::make("{$key}.offsite.ftp")->label('کپی به FTP'),
-                    Toggle::make("{$key}.offsite.sftp")->label('کپی به SFTP'),
                 ]);
         }
-
-        $sections[] = Section::make('مقصدهای بیرونی (خارج از این سرور)')
-            ->description('هر مقصد جدا روشن/خاموش می‌شود و نگهداری جدا دارد. این‌که کدام نوع پشتیبان به کدام مقصد برود را تیک «کپی به …» در هر نوع تعیین می‌کند.')
-            ->schema([
-                Text::make(fn (): string => collect(BackupSchedule::DESTINATIONS)->map(fn (string $label, string $name): string => $label.': '.(OffsiteCopier::driversInstalled()[$name] ? 'پکیج نصب است' : 'پکیج نصب نیست'))->implode(' — '))->columnSpanFull(),
-                $this->destinationSection('s3', 'S3 (اتصال از AWS_* در env سرور)'),
-                $this->destinationSection('ftp', 'FTP (اتصال از FTP_* در env سرور)'),
-                $this->destinationSection('sftp', 'SFTP (سرور دیگر با SSH)', sftp: true),
-            ]);
 
         return $schema->components($sections)->statePath('data');
     }
 
-    /** @return Section بخش یک مقصد بیرونی */
-    private function destinationSection(string $key, string $title, bool $sftp = false): Section
+    /** @return list<array{key: string, label: string, enabled: bool, targets: string, last: string, last_ok: ?bool, driver: bool}> فهرست جمع‌وجور مقصدهای افزوده‌شده */
+    public function destinationList(): array
     {
-        $statePath = "destinations.{$key}";
-        $secrets = app(SftpSecrets::class);
+        $schedule = app(BackupSchedule::class);
+        $sets = app(BackupCatalog::class)->all();
+        $rows = [];
 
-        return Section::make($title)->columns(2)->collapsible()->schema([
-            Toggle::make("{$statePath}.enabled")->label('روشن')->columnSpanFull(),
-            ...($sftp ? [
-                TextInput::make("{$statePath}.host")->label('میزبان (نام یا IP)')->maxLength(253)->extraInputAttributes(['dir' => 'ltr']),
-                TextInput::make("{$statePath}.port")->label('پورت')->numeric()->integer()->minValue(1)->maxValue(65535)->default(22),
-                TextInput::make("{$statePath}.username")->label('نام کاربری')->maxLength(64)->extraInputAttributes(['dir' => 'ltr', 'autocomplete' => 'off']),
-                Select::make("{$statePath}.auth_type")->label('ورود با')->options(['password' => 'رمز', 'key' => 'کلید خصوصی'])->native(false)->live(),
-                TextInput::make('sftp_secrets.password')->label('رمز')->password()->revealable()->maxLength(400)->dehydrated()
-                    ->placeholder(fn (): string => $secrets->get('password') !== null ? 'تنظیم شده؛ برای تغییر مقدار تازه بنویسید' : '')
-                    ->extraInputAttributes(['autocomplete' => 'new-password', 'dir' => 'ltr'])
-                    ->visible(fn (Get $get): bool => $get("{$statePath}.auth_type") !== 'key'),
-                Textarea::make('sftp_secrets.private_key')->label('کلید خصوصی (OpenSSH یا PEM)')->rows(4)->maxLength(10000)->dehydrated()
-                    ->placeholder(fn (): string => $secrets->get('private_key') !== null ? 'تنظیم شده؛ برای تغییر کلید تازه را بچسبانید' : '')
-                    ->extraInputAttributes(['autocomplete' => 'off', 'dir' => 'ltr'])
-                    ->visible(fn (Get $get): bool => $get("{$statePath}.auth_type") === 'key'),
-                TextInput::make('sftp_secrets.passphrase')->label('رمز کلید خصوصی (اگر دارد)')->password()->revealable()->maxLength(400)->dehydrated()
-                    ->placeholder(fn (): string => $secrets->get('passphrase') !== null ? 'تنظیم شده' : '')
-                    ->extraInputAttributes(['autocomplete' => 'new-password', 'dir' => 'ltr'])
-                    ->visible(fn (Get $get): bool => $get("{$statePath}.auth_type") === 'key'),
-                Text::make(fn (): string => 'اثرانگشت کلید سرور: '.(app(BackupSchedule::class)->destination('sftp')['host_fingerprint'] ?: 'هنوز ذخیره نشده (با «تست اتصال» بار اول ذخیره می‌شود)'))->columnSpanFull(),
-            ] : []),
-            TextInput::make("{$statePath}.path")->label($sftp ? 'مسیر روی سرور' : 'پوشه در مقصد')->maxLength(200)->extraInputAttributes(['dir' => 'ltr'])->helperText('فقط حرف انگلیسی، عدد و - _ . /'),
-            ...$this->keepFields($statePath, 'نگهداری روی این مقصد'),
+        foreach ($schedule->destinations() as $key => $destination) {
+            if (! $destination['added']) {
+                continue;
+            }
+
+            // آخرین پشتیبانی که برای این مقصد نتیجه‌ای ثبت کرده
+            $last = null;
+            foreach ($sets as $set) {
+                if (isset($set['offsite'][$key])) {
+                    $last = $set['offsite'][$key];
+
+                    break;
+                }
+            }
+
+            $types = [];
+            foreach (['full' => 'کامل', 'db' => 'دیتابیس', 'diff' => 'تغییرات'] as $type => $label) {
+                ($schedule->job($type)['offsite'][$key] ?? false) && $types[] = $label;
+            }
+
+            $rows[] = [
+                'key' => $key,
+                'label' => BackupSchedule::DESTINATIONS[$key],
+                'enabled' => (bool) $destination['enabled'],
+                'targets' => $types === [] ? 'هیچ نوعی تیک نخورده' : implode('، ', $types),
+                'last' => $last === null ? 'هنوز ارسالی نشده' : ($last['ok'] ? 'موفق' : 'ناموفق').($last['at'] !== '' ? ' — '.PersianFormat::ago(CarbonImmutable::parse($last['at'])) : ''),
+                'last_ok' => $last === null ? null : $last['ok'],
+                'driver' => OffsiteCopier::driversInstalled()[$key],
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * نوع‌هایی که هنوز افزوده نشده‌اند (برای «افزودن مقصد»).
+     *
+     * @return array<string, string>
+     */
+    public function availableDestinationTypes(): array
+    {
+        $destinations = app(BackupSchedule::class)->destinations();
+
+        return array_filter(BackupSchedule::DESTINATIONS, fn (string $label, string $key): bool => ! $destinations[$key]['added'], ARRAY_FILTER_USE_BOTH);
+    }
+
+    /**
+     * افزودن یا ویرایش یک مقصد: اول «نوع اتصال» و فقط فیلدهای همان نوع؛ تیک‌های «کپی این نوع پشتیبان به این مقصد» هم داخل همین فرم است.
+     */
+    public function editDestinationAction(): Action
+    {
+        return Action::make('editDestination')
+            ->modalHeading(fn (array $arguments): string => isset($arguments['destination']) ? 'ویرایش مقصد '.BackupSchedule::DESTINATIONS[$arguments['destination']] : 'افزودن مقصد')
+            ->modalSubmitActionLabel('ذخیره')
+            ->fillForm(fn (array $arguments): array => $this->destinationFormState($arguments['destination'] ?? null))
+            ->schema(fn (array $arguments): array => $this->destinationFields(isset($arguments['destination'])))
+            ->action(function (array $data, array $arguments): void {
+                abort_unless(self::canAccess(), 403);
+
+                $this->saveDestination((string) ($arguments['destination'] ?? $data['type']), $data);
+            });
+    }
+
+    /** @return array<string, mixed> */
+    private function destinationFormState(?string $key): array
+    {
+        $schedule = app(BackupSchedule::class);
+        $key ??= (string) array_key_first($this->availableDestinationTypes());
+        $destination = $schedule->destination($key);
+
+        return [
+            'type' => $key,
+            ...$destination,
+            'enabled' => $destination['added'] ? $destination['enabled'] : true,
+            'copy_full' => (bool) ($schedule->job('full')['offsite'][$key] ?? true),
+            'copy_db' => (bool) ($schedule->job('db')['offsite'][$key] ?? true),
+            'copy_diff' => (bool) ($schedule->job('diff')['offsite'][$key] ?? true),
+            'sftp_password' => null,
+            'sftp_private_key' => null,
+            'sftp_passphrase' => null,
+        ];
+    }
+
+    /** @return list<mixed> */
+    private function destinationFields(bool $editing): array
+    {
+        $secrets = app(SftpSecrets::class);
+        $isSftp = fn (Get $get): bool => $get('type') === 'sftp';
+
+        return [
+            Select::make('type')->label('نوع اتصال')->options($editing ? BackupSchedule::DESTINATIONS : $this->availableDestinationTypes())->required()->native(false)->live()->disabled($editing)->dehydrated(),
+            Text::make(fn (Get $get): string => match ($get('type')) {
+                's3' => 'اتصال S3 (کلید و آدرس) از AWS_* در env سرور خوانده می‌شود.',
+                'ftp' => 'اتصال FTP (میزبان، کاربر و رمز) از FTP_* در env سرور خوانده می‌شود.',
+                default => 'سرور دیگر با SSH. رمز یا کلید خصوصی رمزنگاری‌شده ذخیره می‌شود و بعد از ذخیره فقط «تنظیم شده» دیده می‌شود.',
+            }),
+            Toggle::make('enabled')->label('فعال'),
+            TextInput::make('host')->label('میزبان (نام یا IP)')->maxLength(253)->extraInputAttributes(['dir' => 'ltr'])->visible($isSftp),
+            TextInput::make('port')->label('پورت')->numeric()->integer()->minValue(1)->maxValue(65535)->default(22)->visible($isSftp),
+            TextInput::make('username')->label('نام کاربری')->maxLength(64)->extraInputAttributes(['dir' => 'ltr', 'autocomplete' => 'off'])->visible($isSftp),
+            Select::make('auth_type')->label('ورود با')->options(['password' => 'رمز', 'key' => 'کلید خصوصی'])->native(false)->live()->visible($isSftp),
+            TextInput::make('sftp_password')->label('رمز')->password()->revealable()->maxLength(400)
+                ->placeholder(fn (): string => $secrets->get('password') !== null ? 'تنظیم شده؛ برای تغییر مقدار تازه بنویسید' : '')
+                ->extraInputAttributes(['autocomplete' => 'new-password', 'dir' => 'ltr'])
+                ->visible(fn (Get $get): bool => $get('type') === 'sftp' && $get('auth_type') !== 'key'),
+            Textarea::make('sftp_private_key')->label('کلید خصوصی (OpenSSH یا PEM)')->rows(4)->maxLength(10000)
+                ->placeholder(fn (): string => $secrets->get('private_key') !== null ? 'تنظیم شده؛ برای تغییر کلید تازه را بچسبانید' : '')
+                ->extraInputAttributes(['autocomplete' => 'off', 'dir' => 'ltr'])
+                ->visible(fn (Get $get): bool => $get('type') === 'sftp' && $get('auth_type') === 'key'),
+            TextInput::make('sftp_passphrase')->label('رمز کلید خصوصی (اگر دارد)')->password()->revealable()->maxLength(400)
+                ->placeholder(fn (): string => $secrets->get('passphrase') !== null ? 'تنظیم شده' : '')
+                ->extraInputAttributes(['autocomplete' => 'new-password', 'dir' => 'ltr'])
+                ->visible(fn (Get $get): bool => $get('type') === 'sftp' && $get('auth_type') === 'key'),
+            TextInput::make('path')->label(fn (Get $get): string => $get('type') === 'sftp' ? 'مسیر روی سرور' : 'پوشه در مقصد')->maxLength(200)->extraInputAttributes(['dir' => 'ltr'])->helperText('فقط حرف انگلیسی، عدد و - _ . /'),
+            Select::make('keep_mode')->label('نگهداری روی این مقصد')->options([BackupSchedule::KEEP_COUNT => 'بر اساس تعداد پشتیبان', BackupSchedule::KEEP_DAYS => 'بر اساس تعداد روز'])->required()->native(false)->live(),
+            TextInput::make('keep_count')->label('چند پشتیبان بماند')->numeric()->minValue(1)->maxValue(365)->visible(fn (Get $get): bool => $get('keep_mode') !== BackupSchedule::KEEP_DAYS),
+            TextInput::make('keep_days')->label('چند روز بماند')->numeric()->minValue(1)->maxValue(3650)->visible(fn (Get $get): bool => $get('keep_mode') === BackupSchedule::KEEP_DAYS),
+            Section::make('کدام پشتیبان‌ها به این مقصد بروند؟')->columns(3)->schema([
+                Toggle::make('copy_full')->label('کپی به این مقصد: کامل'),
+                Toggle::make('copy_db')->label('کپی به این مقصد: فقط دیتابیس'),
+                Toggle::make('copy_diff')->label('کپی به این مقصد: تغییرات'),
+            ]),
+        ];
+    }
+
+    /** @param  array<string, mixed>  $data */
+    private function saveDestination(string $key, array $data): void
+    {
+        abort_unless(array_key_exists($key, BackupSchedule::DESTINATIONS), 403);
+
+        if ($key === 'sftp') {
+            foreach (['password' => 'sftp_password', 'private_key' => 'sftp_private_key', 'passphrase' => 'sftp_passphrase'] as $field => $input) {
+                app(SftpSecrets::class)->set($field, is_string($data[$input] ?? null) ? $data[$input] : null);
+            }
+        }
+
+        $settings = array_intersect_key($data, array_flip(['enabled', 'path', 'keep_mode', 'keep_count', 'keep_days', 'host', 'port', 'username', 'auth_type']));
+        $schedule = app(BackupSchedule::class);
+        $schedule->save([
+            'destinations' => [$key => ['added' => true] + $settings],
+            'full' => ['offsite' => [$key => (bool) ($data['copy_full'] ?? false)]],
+            'db' => ['offsite' => [$key => (bool) ($data['copy_db'] ?? false)]],
+            'diff' => ['offsite' => [$key => (bool) ($data['copy_diff'] ?? false)]],
         ]);
+
+        activity('backups')->causedBy(Filament::auth()->user())->event('destination_saved')->withProperties(['destination' => $key, 'enabled' => (bool) ($data['enabled'] ?? false)])->log('ذخیره‌ی مقصد بیرونی بکاپ');
+        Notification::make()->success()->title('مقصد ذخیره شد')->send();
+        $this->form->fill($this->formState());
+    }
+
+    /** حذف مقصد از فهرست (غیرفعال می‌شود؛ رمز و کلید SFTP هم پاک می‌شود) */
+    public function removeDestinationAction(): Action
+    {
+        return Action::make('removeDestination')
+            ->requiresConfirmation()
+            ->modalHeading('حذف مقصد؟')
+            ->modalDescription('مقصد از فهرست برداشته و غیرفعال می‌شود. فایل‌هایی که قبلاً روی آن مقصد رفته‌اند پاک نمی‌شوند.')
+            ->action(function (array $arguments): void {
+                abort_unless(self::canAccess() && array_key_exists((string) ($arguments['destination'] ?? ''), BackupSchedule::DESTINATIONS), 403);
+
+                $key = (string) $arguments['destination'];
+                app(BackupSchedule::class)->save(['destinations' => [$key => ['added' => false, 'enabled' => false]]]);
+                if ($key === 'sftp') {
+                    foreach (SftpSecrets::FIELDS as $field) {
+                        app(SftpSecrets::class)->forget($field);
+                    }
+                }
+                activity('backups')->causedBy(Filament::auth()->user())->event('destination_removed')->withProperties(['destination' => $key])->log('حذف مقصد بیرونی بکاپ');
+                Notification::make()->success()->title('مقصد حذف شد')->send();
+            });
     }
 
     /** @return list<mixed> فیلدهای نگهداری (به تعداد یا به روز) */
@@ -205,13 +340,6 @@ class BackupManagement extends Page
         /** @var array<string, mixed> $state */
         $state = $this->form->getState();
 
-        // رمز و کلید SFTP جدا و رمزنگاری‌شده ذخیره می‌شود؛ مقدار خالی یعنی بدون تغییر
-        $secrets = app(SftpSecrets::class);
-        foreach (SftpSecrets::FIELDS as $field) {
-            $secrets->set($field, is_string($state['sftp_secrets'][$field] ?? null) ? $state['sftp_secrets'][$field] : null);
-        }
-        unset($state['sftp_secrets']);
-
         if (($state['mode'] ?? null) === BackupSchedule::MODE_WEEKLY_DIFF && isset($state['full_day'])) {
             $state['full']['weekdays'] = [(int) $state['full_day']];
         }
@@ -222,7 +350,7 @@ class BackupManagement extends Page
 
         // مقدار تنظیم‌ها (مسیر، میزبان، رمز) در لاگ نمی‌آید؛ فقط خلاصه‌ی روشن/خاموش
         activity('backups')->causedBy(Filament::auth()->user())->event('schedule_updated')
-            ->withProperties(['mode' => $saved['mode'], 'full' => $saved['full']['enabled'], 'db' => $saved['db']['enabled'], 'diff' => $saved['diff']['enabled'], 'destinations' => array_map(fn (array $d): bool => $d['enabled'], $saved['destinations'])])
+            ->withProperties(['mode' => $saved['mode'], 'full' => $saved['full']['enabled'], 'db' => $saved['db']['enabled'], 'diff' => $saved['diff']['enabled']])
             ->log('تغییر زمان‌بندی پشتیبان‌گیری');
 
         Notification::make()->success()->title('زمان‌بندی ذخیره شد')->send();
@@ -263,18 +391,6 @@ class BackupManagement extends Page
         activity('backups')->causedBy(Filament::auth()->user())->event('sftp_fingerprint_reset')->log('پذیرفتن اثرانگشت جدید سرور SFTP');
         Notification::make()->warning()->title('اثرانگشت قبلی پاک شد')->body('«تست اتصال SFTP» را بزنید تا اثرانگشت تازه ذخیره شود.')->send();
         $this->form->fill($this->formState());
-    }
-
-    /** حذف رمز و کلید ذخیره‌شده‌ی SFTP */
-    public function clearSftpSecrets(): void
-    {
-        abort_unless(self::canAccess(), 403);
-
-        foreach (SftpSecrets::FIELDS as $field) {
-            app(SftpSecrets::class)->forget($field);
-        }
-        activity('backups')->causedBy(Filament::auth()->user())->event('sftp_secrets_cleared')->log('حذف رمز و کلید SFTP');
-        Notification::make()->success()->title('رمز و کلید SFTP حذف شد')->send();
     }
 
     /** حالت فعال پشتیبان‌گیری (simple یا weekly_diff) */

@@ -11,6 +11,7 @@
 <tr><td><b>آدرس پایه API</b></td><td>مثلاً <code>https://api.example.com/v1</code> (بدون <code>/chat/completions</code>). <b>فقط https</b> و آدرس عمومی؛ آدرس داخل شبکه، IP محلی و ریدایرکت به آن‌ها پذیرفته نمی‌شود (همان محافظ فید RSS).</td></tr>
 <tr><td><b>نوع احراز هویت</b></td><td><b>Bearer</b> (هدر Authorization) یا <b>هدر دلخواه</b> با نامی که خودتان می‌دهید (مثل <code>x-api-key</code>).</td></tr>
 <tr><td><b>هدرهای اضافه</b></td><td>اختیاری، حداکثر ۱۰ مورد. نام‌هایی مثل Host و Content-Type ممنوع است. مقدارها رمزنگاری‌شده ذخیره می‌شوند.</td></tr>
+<tr><td><b>قالب پارامتر thinking (روشن و خاموش)</b></td><td>دو فیلد JSON اختیاری؛ پارامترهایی که برای مدل دارای thinking به بدنه‌ی درخواست اضافه می‌شود. خالی = پیش‌فرض <code>{"thinking": {"type": "enabled"}}</code> و <code>{"thinking": {"type": "disabled"}}</code>. باید یک شیء JSON معتبر باشد (حداکثر ۲۰ کلید) و کلیدهایی مثل <code>model</code> و <code>messages</code> نداشته باشد.</td></tr>
 <tr><td><b>زمان انتظار</b></td><td>۵ تا ۳۰۰ ثانیه.</td></tr>
 </table>
 <ol>

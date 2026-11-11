@@ -275,31 +275,67 @@ class BackupDestinationsTest extends TestCase
     public function test_panel_saves_sftp_secrets_encrypted_and_never_shows_them_back(): void
     {
         $this->actingAs($this->makePanelUser('super_admin'), 'admin');
+        $form = [
+            'type' => 'sftp', 'enabled' => true, 'host' => 'backup.example.com', 'port' => 2222, 'username' => 'backup', 'auth_type' => 'password', 'path' => '/srv/ava',
+            'keep_mode' => 'count', 'keep_count' => 5, 'copy_full' => false, 'copy_db' => true, 'copy_diff' => false, 'sftp_password' => 'panel-secret-pw',
+        ];
 
         $component = Livewire::test(BackupManagement::class)
-            ->call('showTab', 'schedule')
-            ->fillForm([
-                'destinations.sftp.enabled' => true, 'destinations.sftp.host' => 'backup.example.com', 'destinations.sftp.port' => 2222, 'destinations.sftp.username' => 'backup',
-                'destinations.sftp.auth_type' => 'password', 'destinations.sftp.path' => '/srv/ava', 'sftp_secrets.password' => 'panel-secret-pw',
-                'db.offsite.sftp' => true, 'full.offsite.sftp' => false,
-            ])
-            ->call('saveSchedule')
-            ->assertHasNoFormErrors();
+            ->call('showTab', 'destinations')
+            ->callAction('editDestination', $form, ['destination' => 'sftp'])
+            ->assertHasNoActionErrors();
 
         $sftp = $this->schedule->destination('sftp');
+        $this->assertTrue($sftp['added']);
         $this->assertSame(['backup.example.com', 2222, 'backup', '/srv/ava'], [$sftp['host'], $sftp['port'], $sftp['username'], $sftp['path']]);
         $this->assertSame('panel-secret-pw', app(SftpSecrets::class)->get('password'));
         $this->assertStringNotContainsString('panel-secret-pw', json_encode(DB::table('settings')->get()));
         $this->assertStringNotContainsString('panel-secret-pw', json_encode(DB::table('activity_log')->get()));
-        $component->assertSet('data.sftp_secrets.password', null)->assertDontSee('panel-secret-pw');
-        $this->assertSame(['sftp'], array_intersect(['sftp'], $this->schedule->targetsFor('db')));
+        $component->assertDontSee('panel-secret-pw');
+        // تیک‌های «کپی به این مقصد» داخل همین فرم‌اند
+        $this->assertSame(['sftp'], $this->schedule->targetsFor('db'));
+        $this->assertSame([], $this->schedule->targetsFor('full'));
 
-        // ذخیره‌ی دوباره با فیلد خالی رمز را عوض نمی‌کند
-        $component->call('saveSchedule');
+        // ویرایش دوباره با فیلد خالی رمز را عوض نمی‌کند
+        $component->callAction('editDestination', ['sftp_password' => null] + $form, ['destination' => 'sftp']);
         $this->assertSame('panel-secret-pw', app(SftpSecrets::class)->get('password'));
 
-        $component->call('clearSftpSecrets');
+        // حذف مقصد: از فهرست می‌رود، غیرفعال می‌شود و رمز پاک می‌شود
+        $component->callAction('removeDestination', arguments: ['destination' => 'sftp']);
+        $this->assertFalse($this->schedule->destination('sftp')['added']);
+        $this->assertFalse($this->schedule->destination('sftp')['enabled']);
         $this->assertNull(app(SftpSecrets::class)->get('password'));
+    }
+
+    public function test_destination_list_is_compact_with_add_button_and_type_first_form(): void
+    {
+        Storage::fake('s3');
+        $this->actingAs($this->makePanelUser('super_admin'), 'admin');
+        $page = Livewire::test(BackupManagement::class)->call('showTab', 'destinations');
+
+        // هنوز مقصدی نیست: پیام خالی و دکمه‌ی افزودن (هر سه نوع در دسترس)
+        $this->assertSame([], $page->instance()->destinationList());
+        $page->assertSee('هنوز مقصدی اضافه نشده')->assertSee('افزودن مقصد');
+        $this->assertSame(['s3', 'ftp', 'sftp'], array_keys($page->instance()->availableDestinationTypes()));
+
+        // افزودن S3: فقط فیلدهای S3 (بدون میزبان/رمز SFTP) لازم است
+        $page->callAction('editDestination', ['type' => 's3', 'enabled' => true, 'path' => 'bk', 'keep_mode' => 'days', 'keep_days' => 30, 'copy_full' => true, 'copy_db' => false, 'copy_diff' => false])
+            ->assertHasNoActionErrors();
+
+        $list = $page->instance()->destinationList();
+        $this->assertCount(1, $list);
+        $this->assertSame(['s3', 'S3', true, 'کامل'], [$list[0]['key'], $list[0]['label'], $list[0]['enabled'], $list[0]['targets']]);
+        $this->assertSame('هنوز ارسالی نشده', $list[0]['last']);
+        $this->assertSame(['ftp', 'sftp'], array_keys($page->instance()->availableDestinationTypes()));
+        $this->assertSame(30, $this->schedule->destination('s3')['keep_days']);
+
+        // پس از ارسال، آخرین وضعیت در فهرست می‌آید
+        $name = $this->putBackup('full', '2026-11-10-02-30-00');
+        app(OffsiteCopier::class)->copy($name);
+        $this->assertSame('موفق', explode(' — ', Livewire::test(BackupManagement::class)->instance()->destinationList()[0]['last'])[0]);
+
+        // نوع اتصال الزامی و فقط از نوع‌های موجود
+        $page->callAction('editDestination', ['type' => 'dropbox', 'enabled' => true])->assertHasActionErrors(['type']);
     }
 
     public function test_panel_shows_destination_table_per_backup_destination_status_and_fingerprint_alert(): void
@@ -319,7 +355,7 @@ class BackupDestinationsTest extends TestCase
         $this->assertStringContainsString('نسخه', $rows['دیتابیس (فقط دیتابیس)']['keep']);
 
         $page->assertSee($name)->assertSee('S3: ارسال شد');
-        $page->call('showTab', 'schedule')->assertSee('هر پشتیبان کجا ذخیره می‌شود؟')->assertSee('اثرانگشت کلید سرور SFTP عوض شد')->assertSee('پذیرفتن اثرانگشت جدید');
+        $page->call('showTab', 'destinations')->assertSee('هر پشتیبان کجا ذخیره می‌شود؟')->assertSee('اثرانگشت کلید سرور SFTP عوض شد')->assertSee('پذیرفتن اثرانگشت جدید');
     }
 
     public function test_only_super_admin_can_run_destination_tests_and_fingerprint_actions(): void

@@ -349,8 +349,11 @@ class BackupSchedule
         // مسیر فقط حرف، عدد و - _ . / (بدون .. و نویسه‌ی عجیب)
         $validPath = preg_match('/^[A-Za-z0-9_\-\.\/]{1,200}$/', $path) === 1 && ! str_contains($path, '..');
 
+        $enabled = (bool) ($value['enabled'] ?? $default['enabled']);
         $result = [
-            'enabled' => (bool) ($value['enabled'] ?? $default['enabled']),
+            'enabled' => $enabled,
+            // «افزوده‌شده» = در فهرست مقصدهای پنل است (مقصدِ روشنِ قدیمی خودکار افزوده حساب می‌شود)
+            'added' => (bool) ($value['added'] ?? $enabled),
             'path' => $validPath ? $path : (string) $default['path'],
             ...$this->keep($value, $default),
         ];

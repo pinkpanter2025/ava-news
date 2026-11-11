@@ -268,8 +268,8 @@ class BackupScheduleTest extends TestCase
         Livewire::test(BackupManagement::class)
             ->call('showTab', 'schedule')
             ->assertSee('بکاپ بعدی')
-            ->assertSee('مقصدهای بیرونی')
-            ->fillForm(['db.frequency' => 'weekly', 'db.weekdays' => [6, 1], 'db.time' => '04:20', 'db.keep_mode' => 'days', 'db.keep_days' => 21, 'full.enabled' => false, 'destinations.s3.enabled' => true, 'destinations.s3.path' => 'my-site'])
+
+            ->fillForm(['db.frequency' => 'weekly', 'db.weekdays' => [6, 1], 'db.time' => '04:20', 'db.keep_mode' => 'days', 'db.keep_days' => 21, 'full.enabled' => false])
             ->call('saveSchedule')
             ->assertHasNoFormErrors();
 
@@ -279,7 +279,6 @@ class BackupScheduleTest extends TestCase
         $this->assertSame('04:20', $saved['db']['time']);
         $this->assertSame(21, $saved['db']['keep_days']);
         $this->assertFalse($saved['full']['enabled']);
-        $this->assertSame('my-site', $saved['destinations']['s3']['path']);
         $this->assertDatabaseHas('activity_log', ['event' => 'schedule_updated']);
     }
 

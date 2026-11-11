@@ -8,6 +8,7 @@
         <div style="display:flex;gap:.5rem;border-bottom:1px solid rgba(128,128,128,.3);padding-bottom:.5rem;" role="tablist">
             <x-filament::button wire:click="showTab('backups')" :color="$tab === 'backups' ? 'primary' : 'gray'" size="sm" data-tab="backups">پشتیبان‌ها</x-filament::button>
             <x-filament::button wire:click="showTab('schedule')" :color="$tab === 'schedule' ? 'primary' : 'gray'" size="sm" data-tab="schedule">زمان‌بندی</x-filament::button>
+            <x-filament::button wire:click="showTab('destinations')" :color="$tab === 'destinations' ? 'primary' : 'gray'" size="sm" data-tab="destinations">مقصدها</x-filament::button>
         </div>
 
         @if ($tab === 'schedule')
@@ -25,6 +26,15 @@
                     @endforeach
                 </fieldset>
 
+                <form wire:submit="saveSchedule" style="display:grid;gap:1rem;">
+                    {{ $this->form }}
+                    <div style="display:flex;flex-wrap:wrap;gap:.5rem;">
+                        <x-filament::button type="submit">ذخیره‌ی زمان‌بندی</x-filament::button>
+                    </div>
+                </form>
+            </div>
+        @elseif ($tab === 'destinations')
+            <div style="display:grid;gap:1rem;" data-destinations-tab>
                 @if ($this->sftpAlert() !== null)
                     <div style="border:2px solid #dc2626;border-radius:.5rem;padding:.75rem 1rem;color:#dc2626;font-weight:700;" data-sftp-alert>
                         {{ $this->sftpAlert() }}
@@ -48,21 +58,33 @@
                     </table>
                 </fieldset>
 
-                <form wire:submit="saveSchedule" style="display:grid;gap:1rem;">
-                    {{ $this->form }}
-                    <div style="display:flex;flex-wrap:wrap;gap:.5rem;">
-                        <x-filament::button type="submit">ذخیره‌ی زمان‌بندی</x-filament::button>
-                        <x-filament::button type="button" wire:click="testDestination('s3')" color="gray">تست اتصال S3</x-filament::button>
-                        <x-filament::button type="button" wire:click="testDestination('ftp')" color="gray">تست اتصال FTP</x-filament::button>
-                        <x-filament::button type="button" wire:click="testDestination('sftp')" color="gray">تست اتصال SFTP</x-filament::button>
-                        <x-filament::button type="button" wire:click="clearSftpSecrets" color="gray" wire:confirm="رمز و کلید ذخیره‌شده‌ی SFTP حذف شود؟">حذف رمز و کلید SFTP</x-filament::button>
-                    </div>
-                </form>
+                <fieldset style="border:1px solid rgba(128,128,128,.3);border-radius:.5rem;padding:.75rem 1rem;" data-destination-list>
+                    <legend style="font-weight:700;padding:0 .5rem;">مقصدهای بیرونی (خارج از این سرور)</legend>
+                    @forelse ($this->destinationList() as $row)
+                        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem;padding:.4rem 0;border-top:1px solid rgba(128,128,128,.15);{{ $row['enabled'] ? '' : 'opacity:.6;' }}" data-destination="{{ $row['key'] }}">
+                            <div>
+                                <strong>{{ $row['label'] }}</strong>
+                                <span style="font-size:.85rem;">— {{ $row['enabled'] ? 'فعال' : 'غیرفعال' }} — شامل: {{ $row['targets'] }}</span>
+                                <div style="font-size:.85rem;color:{{ $row['last_ok'] === null ? 'inherit' : ($row['last_ok'] ? '#16a34a' : '#dc2626') }};">آخرین ارسال: {{ $row['last'] }}@unless ($row['driver']) — پکیج نصب نیست @endunless</div>
+                            </div>
+                            <div style="display:flex;flex-wrap:wrap;gap:.4rem;">
+                                <x-filament::button size="sm" color="gray" wire:click="testDestination('{{ $row['key'] }}')">تست اتصال</x-filament::button>
+                                <x-filament::button size="sm" color="gray" wire:click="mountAction('editDestination', { destination: '{{ $row['key'] }}' })">ویرایش</x-filament::button>
+                                <x-filament::button size="sm" color="danger" wire:click="mountAction('removeDestination', { destination: '{{ $row['key'] }}' })">حذف</x-filament::button>
+                            </div>
+                        </div>
+                    @empty
+                        <p style="opacity:.8;">هنوز مقصدی اضافه نشده؛ پشتیبان‌ها فقط روی همین سرور می‌مانند.</p>
+                    @endforelse
+                    @if (count($this->availableDestinationTypes()) > 0)
+                        <div style="margin-top:.5rem;"><x-filament::button wire:click="mountAction('editDestination')" data-add-destination>افزودن مقصد</x-filament::button></div>
+                    @endif
+                </fieldset>
             </div>
         @else
         <p style="opacity:.8;">
             پشتیبان <strong>کامل</strong> (دیتابیس + همه‌ی تصویرها و رسانه‌ها، لوگو و واترمارک) و پشتیبان <strong>فقط دیتابیس</strong> طبق «زمان‌بندی» (تب کناری) خودکار گرفته می‌شود.
-            از هر نوع فقط به‌اندازه‌ی مدت نگهداری تنظیم‌شده نگه داشته می‌شود. فقط وقتی «کپی بیرونی» روشن و تنظیم باشد نسخه‌ای خارج از این سرور هم می‌ماند؛ وگرنه حتماً دانلود و جای دیگری هم نگه دارید.
+            از هر نوع فقط به‌اندازه‌ی مدت نگهداری تنظیم‌شده نگه داشته می‌شود. فقط وقتی در تب «مقصدها» مقصدی فعال باشد نسخه‌ای خارج از این سرور هم می‌ماند؛ وگرنه حتماً دانلود و جای دیگری هم نگه دارید.
             پشتیبان‌گیری، بررسی سلامت و بازگردانی در صف اجرا می‌شوند؛ باید worker صف روشن باشد.
         </p>
 
@@ -164,4 +186,5 @@
         @endif
         @endif
     </div>
+    <x-filament-actions::modals />
 </x-filament-panels::page>
