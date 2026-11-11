@@ -11,6 +11,7 @@ sudo apt update
 sudo apt install -y php8.5-fpm php8.5-cli php8.5-mysql php8.5-mbstring php8.5-xml \
   php8.5-curl php8.5-zip php8.5-gd php8.5-intl php8.5-bcmath php8.5-redis php8.5-sqlite3
 php -v</pre>
+<div class="note"><b>چرا مخزن ondrej/php؟</b> Ubuntu 24.04 فقط PHP 8.3 را دارد. نسخه‌ی ۸٫۵ در مخزن معتبر <code>ppa:ondrej/php</code> است؛ بدون افزودن آن دستور <code>apt install php8.5-…</code> خطای «Unable to locate package» می‌دهد. اگر ترجیح می‌دهید از PHP 8.3 خود Ubuntu استفاده کنید (کمینه‌ی نیاز پروژه)، در همه‌ی دستورها و فایل‌ها به‌جای <code>8.5</code> عدد <code>8.3</code> را بنویسید؛ اما آزمون‌ها روی ۸٫۵ انجام شده‌اند.</div>
 <div class="note">اگر خروجی <code>php -v</code> نسخه‌ی ۸٫۵ را نشان نداد، دستور <code>sudo update-alternatives --set php /usr/bin/php8.5</code> را بزنید. دستور <code>php -m</code> باید <code>gd</code>، <code>intl</code>، <code>redis</code> و <code>pdo_mysql</code> را نشان دهد.</div>
 
 <h3>تنظیم PHP برای سایت</h3>
@@ -39,12 +40,21 @@ composer --version</pre>
 sudo apt install -y nodejs
 node -v &amp;&amp; npm -v</pre>
 
-<h2>۴) MySQL</h2>
+<h2>۴) MySQL 8.4 LTS</h2>
+<p>سایت روی <b>MySQL 8.4 LTS</b> (نسخه‌ی با پشتیبانی بلندمدت) آزموده می‌شود و روی سرور واقعی همین را نصب می‌کنیم. Ubuntu 24.04 خودش MySQL 8.0 دارد، پس از <b>مخزن رسمی MySQL</b> نصب می‌کنیم. فایل مخزن را از صفحه‌ی <code>dev.mysql.com/downloads/repo/apt/</code> (آخرین نسخه‌ی <code>mysql-apt-config_…_all.deb</code>) بگیرید؛ در دستور زیر شماره‌ی نسخه‌ی آن فایل را بنویسید:</p>
 <span class="where">روی سرور</span>
-<pre class="cmd">sudo apt install -y mysql-server
+<pre class="cmd">cd /tmp
+wget https://dev.mysql.com/get/mysql-apt-config_0.8.XX-1_all.deb
+echo "mysql-apt-config mysql-apt-config/enable-repo select mysql-8.4-lts" | sudo debconf-set-selections
+sudo DEBIAN_FRONTEND=noninteractive dpkg -i mysql-apt-config_0.8.XX-1_all.deb
+sudo apt update
+sudo apt install -y mysql-server
 sudo systemctl enable --now mysql
-sudo mysql_secure_installation</pre>
-<p>در <code>mysql_secure_installation</code> به سؤال‌ها پاسخ دهید: اعتبارسنجی رمز (<code>VALIDATE PASSWORD</code>) اختیاری است؛ برای بقیه (حذف کاربر ناشناس، بستن ورود root از راه دور، حذف دیتابیس test) <code>Y</code> بزنید. دیتابیس سایت در فصل ۵ ساخته می‌شود.</p>
+mysql --version</pre>
+<p>خروجی <code>mysql --version</code> باید <code>8.4.x</code> باشد. اگر هنگام نصب برای رمز root پرسید، یک رمز قوی بگذارید و یادداشت کنید. سپس امنیت اولیه:</p>
+<pre class="cmd">sudo mysql_secure_installation</pre>
+<p>به سؤال‌ها پاسخ دهید: اعتبارسنجی رمز (<code>VALIDATE PASSWORD</code>) اختیاری است؛ برای بقیه (حذف کاربر ناشناس، بستن ورود root از راه دور، حذف دیتابیس test) <code>Y</code> بزنید. دیتابیس سایت در فصل ۵ ساخته می‌شود.</p>
+<div class="note">نسخه‌ی ۹ که روی رایانه‌ی توسعه نصب است برای سرور واقعی <b>استفاده نمی‌شود</b>؛ تست‌های خودکار گیت‌هاب هر دو نسخه‌ی ۸٫۴ و ۹ را می‌آزمایند. پشتیبان گرفته‌شده از نسخه‌ی ۹ روی ۸٫۴ بازگردانی می‌شود (جدول‌ها و دستورها ساده‌اند)؛ در صورت هر خطا، پیام را به مدیر فنی بدهید. ورود با نسخه‌ی ۸٫۴ از رمزگذاری جدید <code>caching_sha2_password</code> استفاده می‌کند که PHP پشتیبانی می‌کند.</div>
 
 <h2>۵) Redis</h2>
 <span class="where">روی سرور</span>

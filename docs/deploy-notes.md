@@ -1,5 +1,21 @@
 # یادداشت‌های استقرار
 
+## نسخه‌ی MySQL و PHP روی سرور اصلی
+
+- **MySQL 8.4 LTS** (نه 9.x). Ubuntu 24.04 خودش MySQL 8.0 دارد؛ از مخزن رسمی MySQL نصب شود:
+
+```
+wget https://dev.mysql.com/get/mysql-apt-config_0.8.XX-1_all.deb      # آخرین نسخه از dev.mysql.com/downloads/repo/apt
+echo "mysql-apt-config mysql-apt-config/enable-repo select mysql-8.4-lts" | sudo debconf-set-selections
+sudo DEBIAN_FRONTEND=noninteractive dpkg -i mysql-apt-config_0.8.XX-1_all.deb
+sudo apt update && sudo apt install -y mysql-server
+mysql --version   # باید 8.4.x باشد
+```
+
+- GitHub Actions تست‌ها را روی MySQL 8.4 (مرجع production) و 9 (نسخه‌ی توسعه) اجرا می‌کند (matrix در `.github/workflows/tests.yml`).
+- Ubuntu 24.04 فقط PHP 8.3 دارد؛ PHP 8.5 به مخزن `ppa:ondrej/php` نیاز دارد (`sudo add-apt-repository ppa:ondrej/php`). حداقل پروژه 8.3 است.
+- ستون‌های مجازی، ایندکس FULLTEXT و `JSON_OVERLAPS` در 8.4 پشتیبانی می‌شوند؛ دیتابیس باید `utf8mb4` باشد.
+
 ## قفل اجرای کد در پوشه آپلودها
 
 مسیر واقعی آپلودها `storage/app/public` است و `public/storage` فقط لینک نمادین به آن است

@@ -11,12 +11,19 @@ permissions:
 
 jobs:
   ci:
+    # production روی MySQL 8.4 LTS است (مرجع اصلی)؛ نسخه‌ی 9 همان خطی است که در توسعه (DBngin) استفاده می‌شود
+    name: ci (MySQL ${{ matrix.mysql }})
     runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        mysql: ['8.4', '9']
 
     # جدول‌ها از ستون‌های مجازی MySQL استفاده می‌کنند، پس تست‌ها باید روی MySQL اجرا شوند
     services:
       mysql:
-        image: mysql:8.4
+        image: mysql:${{ matrix.mysql }}
         env:
           MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
           MYSQL_DATABASE: ava_news_testing
