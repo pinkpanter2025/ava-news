@@ -2,14 +2,15 @@
 <h1>پشتیبان‌گیری خودکار و کپی بیرون از سرور</h1>
 <p>پشتیبان‌گیری از قبل در برنامه ساخته شده و با cron (فصل ۸) خودکار کار می‌کند. این فصل فقط راستی‌آزمایی روی سرور و اضافه کردن <b>کپی بیرون از سرور</b> است؛ چون پشتیبانی که فقط روی همان سرور باشد، با خراب شدن دیسک یا حمله از بین می‌رود.</p>
 
-<h2>۱) برنامه‌ی خودکار</h2>
+<h2>۱) برنامه‌ی خودکار (از پنل قابل تغییر)</h2>
+<p>ساعت، تکرار (روزانه، هفتگی با روزها، ماهانه) و مدت نگهداری هر نوع پشتیبان را <b>مدیر کل از پنل</b> تعیین می‌کند: <span class="ui">سیستم</span> ← <span class="ui">پشتیبان‌گیری</span> ← تب <span class="ui">زمان‌بندی</span>. زمان‌بند سرور (cron فصل ۸) هر دقیقه همان تنظیم را از دیتابیس می‌خواند؛ پس تغییر بدون دست زدن به سرور اثر می‌کند. مقدار پیش‌فرض (تا وقتی در پنل چیزی ذخیره نشده):</p>
 <table>
-<tr><th>نوع</th><th>زمان</th><th>چند نسخه می‌ماند</th></tr>
+<tr><th>نوع</th><th>پیش‌فرض</th><th>چند نسخه می‌ماند</th></tr>
 <tr><td>کامل (دیتابیس + همه‌ی فایل‌ها)</td><td>هر هفته، جمعه ۰۲:۳۰</td><td>۴</td></tr>
 <tr><td>فقط دیتابیس</td><td>هر شب ۰۳:۰۰</td><td>۷</td></tr>
-<tr><td>نگهداری (پاک کردن نسخه‌های قدیمی بکاپ)</td><td>هر شب ۰۴:۰۰</td><td>—</td></tr>
+<tr><td>نگهداری (پاک کردن نسخه‌های قدیمی بکاپ)</td><td>هر شب ۰۴:۰۰ (ثابت)</td><td>—</td></tr>
 </table>
-<p>فایل‌های آپلودی سایت هرگز پاک نمی‌شوند؛ فقط فایل‌های خود پشتیبان‌ها.</p>
+<p>فایل‌های آپلودی سایت هرگز پاک نمی‌شوند؛ فقط فایل‌های خود پشتیبان‌ها. اگر پشتیبان موفق بعد از زمان برنامه‌ریزی‌شده ساخته نشود، <b>داشبورد قرمز می‌شود</b> (معمولاً یعنی worker صف یا cron کار نمی‌کند).</p>
 
 <h2>۲) آزمایش دستی</h2>
 <span class="where">روی سرور</span>
@@ -26,6 +27,9 @@ ls -lh storage/app/backups/*/ | tail</pre>
 <li><b>سرور یا هاست دیگر با FTP/SFTP</b>.</li>
 <li><b>دانلود دستی هفتگی</b> از پنل روی رایانه‌ی خودتان (کمترین هزینه، ولی دستی).</li>
 </ul>
+<p>روشن/خاموش کردن کپی بیرونی، نوع مقصد (S3 یا FTP)، پوشه و <b>نگهداری جدا</b> (به تعداد یا روز) در همان تب <span class="ui">زمان‌بندی</span> پنل است؛ رمز و کلید دسترسی فقط در <code>.env</code> می‌ماند. هر مقصد پکیج PHP خودش را می‌خواهد که باید <b>در خود پروژه (composer.json) اضافه و در گیت گذاشته شود</b> (کار برنامه‌نویس؛ روی سرور دستی <code>composer require</code> نزنید وگرنه <code>deploy.sh</code> با گیت تداخل می‌کند):</p>
+<pre class="cmd">composer require league/flysystem-aws-s3-v3 "^3.0"     # برای S3
+composer require league/flysystem-ftp "^3.0"            # برای FTP</pre>
 <p>برای S3 در <code>.env</code> سرور:</p>
 <pre class="cmd">AWS_ACCESS_KEY_ID=YOUR_ACCESS_KEY
 AWS_SECRET_ACCESS_KEY=YOUR_SECRET_KEY
@@ -34,9 +38,11 @@ AWS_BUCKET=YOUR_BUCKET
 AWS_ENDPOINT=https://YOUR_STORAGE_ENDPOINT
 AWS_USE_PATH_STYLE_ENDPOINT=true
 
+# فقط مقدار پیش‌فرض؛ مقدار واقعی را تب «زمان‌بندی» در پنل تعیین می‌کند
 BACKUP_OFFSITE_ENABLED=true
 BACKUP_OFFSITE_DISK=s3
 BACKUP_OFFSITE_PATH=ava-news</pre>
+<p>برای FTP به‌جای <code>AWS_*</code> این‌ها را بگذارید: <code>FTP_HOST</code>، <code>FTP_USERNAME</code>، <code>FTP_PASSWORD</code>، <code>FTP_PORT</code> (پیش‌فرض ۲۱)، <code>FTP_ROOT</code> و <code>FTP_SSL=true</code>.</p>
 <pre class="cmd">cd /var/www/ava-news
 php artisan optimize
 php artisan ava:backup --type=db</pre>

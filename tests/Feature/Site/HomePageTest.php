@@ -199,7 +199,11 @@ class HomePageTest extends TestCase
     public function test_query_count_does_not_grow_with_news_count(): void
     {
         $category = $this->makeCategory('شمارش');
-        $this->published(['category_id' => $category->id], slider: true);
+        // بخش‌های صفحه (اسلایدر، آخرین، پربازدید، چندرسانه‌ای، …) با اولین خبرها یکی‌یکی پر می‌شوند و هر بخشِ تازه‌پرشده کوئری تصویر و دسته می‌خواهد؛
+        // پس اول به اشباع می‌رسیم و بعد می‌سنجیم که خبر بیشتر کوئری بیشتر نمی‌خواهد
+        foreach (range(1, 12) as $i) {
+            $this->published(['category_id' => $category->id, 'views_count' => 100 + $i, 'published_at' => now()->subMinutes(30 + $i)], slider: true);
+        }
         $this->get('/');
         Cache::flush();
 
@@ -208,7 +212,8 @@ class HomePageTest extends TestCase
         $before = count(DB::getQueryLog());
 
         foreach (range(1, 8) as $i) {
-            $this->published(['category_id' => $category->id, 'views_count' => $i], slider: true);
+            // زمان انتشار متفاوت: با زمان برابر، ترتیب خبرها به نقشه‌ی اجرای MySQL بستگی دارد و بخش‌های صفحه جابه‌جا می‌شوند
+            $this->published(['category_id' => $category->id, 'views_count' => $i, 'published_at' => now()->subMinutes($i + 1)], slider: true);
         }
         Cache::flush();
         DB::flushQueryLog();

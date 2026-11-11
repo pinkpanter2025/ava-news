@@ -97,6 +97,8 @@ curl -s https://ai.example.com/v1/ping</pre>
 AI_SERVICE_SECRET=YOUR_SHARED_SECRET
 AI_SERVICE_PROVIDER=fake</pre>
 <pre class="cmd">cd /var/www/ava-news &amp;&amp; php artisan optimize &amp;&amp; php artisan queue:restart</pre>
+<div class="warn"><b>تا ثبت کلید ارائه‌دهنده‌ی واقعی، خبرهای RSS بازنویسی نمی‌شوند.</b> به‌جای آن با متن اصلی منبع و نشان قرمز «متن خام منبع – نیاز به بازنویسی» ساخته و قفل می‌شوند (هرگز منتشر نمی‌شوند). ارائه‌دهنده‌ی «آزمایشی» (fake) فقط برای دکمه‌ی آزمایش است. بعد از ثبت کلید، خبرهای متن خام را با <code>php artisan ava:rewrite-raw-news --dry-run</code> (شمارش) و بعد <code>php artisan ava:rewrite-raw-news --limit=20</code> (و در نهایت بدون <code>--limit</code>) گروهی بازنویسی کنید؛ سقف هزینه‌ی روزانه رعایت می‌شود.</div>
+
 <ol>
 <li>در پنل: <span class="ui">ابزارها</span> ← <span class="ui">تنظیمات هوش مصنوعی</span> ← <span class="ui">تست اتصال به سرویس</span>. باید «متصل» بدهد.</li>
 <li>کلید API ارائه‌دهنده را همین‌جا (فقط با نقش مدیر کل) در بخش «کلید ارائه‌دهنده‌ها» وارد و <span class="ui">تست</span> کنید.</li>
