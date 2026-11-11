@@ -5,9 +5,35 @@
 @endphp
 <x-filament-panels::page>
     <div dir="rtl" style="display:grid;gap:1.25rem;">
+        <div style="display:flex;gap:.5rem;border-bottom:1px solid rgba(128,128,128,.3);padding-bottom:.5rem;" role="tablist">
+            <x-filament::button wire:click="showTab('backups')" :color="$tab === 'backups' ? 'primary' : 'gray'" size="sm" data-tab="backups">پشتیبان‌ها</x-filament::button>
+            <x-filament::button wire:click="showTab('schedule')" :color="$tab === 'schedule' ? 'primary' : 'gray'" size="sm" data-tab="schedule">زمان‌بندی</x-filament::button>
+        </div>
+
+        @if ($tab === 'schedule')
+            <div style="display:grid;gap:1rem;" data-schedule-tab>
+                <fieldset style="border:1px solid rgba(128,128,128,.3);border-radius:.5rem;padding:.75rem 1rem;" data-schedule-status>
+                    <legend style="font-weight:700;padding:0 .5rem;">وضعیت</legend>
+                    @foreach ($this->scheduleStatus() as $row)
+                        <div style="padding:.25rem 0;">
+                            <strong>{{ $row['label'] }}</strong>:
+                            بکاپ بعدی: <strong>{{ $row['next'] }}</strong> — آخرین بکاپ موفق: <strong>{{ $row['last'] }}</strong>
+                            @if ($row['overdue'])
+                                <span style="color:#dc2626;font-weight:700;" data-overdue="{{ $row['label'] }}">— عقب‌افتاده است</span>
+                            @endif
+                        </div>
+                    @endforeach
+                </fieldset>
+
+                <form wire:submit="saveSchedule" style="display:grid;gap:1rem;">
+                    {{ $this->form }}
+                    <div><x-filament::button type="submit">ذخیره‌ی زمان‌بندی</x-filament::button></div>
+                </form>
+            </div>
+        @else
         <p style="opacity:.8;">
-            پشتیبان <strong>کامل</strong> (دیتابیس + همه‌ی تصویرها و رسانه‌ها، لوگو و واترمارک) هر هفته (جمعه ۰۲:۳۰) و پشتیبان <strong>فقط دیتابیس</strong> هر شب ساعت ۰۳:۰۰ خودکار گرفته می‌شود.
-            از هر نوع فقط جدیدترین‌ها نگه داشته می‌شود (پیش‌فرض ۷ دیتابیس و ۴ کامل). پشتیبان‌ها فعلاً فقط روی همین سرور هستند؛ حتماً دانلود و جای دیگری هم نگه دارید.
+            پشتیبان <strong>کامل</strong> (دیتابیس + همه‌ی تصویرها و رسانه‌ها، لوگو و واترمارک) و پشتیبان <strong>فقط دیتابیس</strong> طبق «زمان‌بندی» (تب کناری) خودکار گرفته می‌شود.
+            از هر نوع فقط به‌اندازه‌ی مدت نگهداری تنظیم‌شده نگه داشته می‌شود. فقط وقتی «کپی بیرونی» روشن و تنظیم باشد نسخه‌ای خارج از این سرور هم می‌ماند؛ وگرنه حتماً دانلود و جای دیگری هم نگه دارید.
             پشتیبان‌گیری، بررسی سلامت و بازگردانی در صف اجرا می‌شوند؛ باید worker صف روشن باشد.
         </p>
 
@@ -92,6 +118,7 @@
                     <div>ساخت دوباره‌ی WebP در صف: {{ $report['regeneration_queued'] ?? 0 }}</div>
                 </div>
             </fieldset>
+        @endif
         @endif
     </div>
 </x-filament-panels::page>

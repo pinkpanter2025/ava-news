@@ -7,14 +7,24 @@ use App\Jobs\RunBackupJob;
 use App\Jobs\VerifyBackupJob;
 use App\Models\User;
 use App\Services\Backup\BackupCatalog;
+use App\Services\Backup\BackupSchedule;
+use App\Services\Backup\OffsiteCopier;
 use App\Services\Backup\RestoreService;
 use App\Services\Backup\SiteBackupBuilder;
 use App\Services\System\StorageReport;
 use App\Support\PersianFormat;
 use BackedEnum;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\CheckboxList;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Text;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
@@ -25,6 +35,9 @@ use UnitEnum;
  * پشتیبان‌گیری و بازگردانی (فقط مدیر کل).
  * کامل هفتگی (دیتابیس + همه‌ی فایل‌ها)، فقط دیتابیس روزانه؛ «پشتیبان‌گیری همین حالا»، بررسی سلامت و «بازگردانی» همگی در صف اجرا می‌شوند (به worker صف نیاز است).
  * بازگردانی (پشتیبان جدید: دیتابیس + فایل‌ها؛ قدیمی: فقط دیتابیس) با تایپ کلمه‌ی «بازگردانی» تأیید می‌شود.
+ * تب «زمان‌بندی»: روشن/خاموش، تکرار، ساعت و نگهداری هر نوع و کپی بیرونی؛ ذخیره با BackupSchedule (جدول settings).
+ *
+ * @property-read Schema $form
  */
 class BackupManagement extends Page
 {
@@ -47,6 +60,106 @@ class BackupManagement extends Page
 
     /** کلمه‌ی تأییدی که کاربر تایپ می‌کند */
     public string $confirmWord = '';
+
+    /** تب فعال: backups یا schedule */
+    public string $tab = 'backups';
+
+    /** @var array<string, mixed>|null وضعیت فرم زمان‌بندی */
+    public ?array $data = [];
+
+    public function mount(): void
+    {
+        $this->form->fill(app(BackupSchedule::class)->all());
+    }
+
+    public function showTab(string $tab): void
+    {
+        $this->tab = $tab === 'schedule' ? 'schedule' : 'backups';
+    }
+
+    public function form(Schema $schema): Schema
+    {
+        $types = [SiteBackupBuilder::TYPE_FULL => 'پشتیبان کامل (دیتابیس + همه‌ی فایل‌ها)', SiteBackupBuilder::TYPE_DB => 'پشتیبان فقط دیتابیس'];
+        $sections = [];
+
+        foreach ($types as $key => $title) {
+            $sections[] = Section::make($title)->columns(2)->schema([
+                Toggle::make("{$key}.enabled")->label('روشن')->columnSpanFull(),
+                Select::make("{$key}.frequency")->label('تکرار')->options([BackupSchedule::DAILY => 'روزانه', BackupSchedule::WEEKLY => 'هفتگی', BackupSchedule::MONTHLY => 'ماهانه'])->required()->native(false)->live(),
+                TextInput::make("{$key}.time")->label('ساعت اجرا (به‌وقت سرور)')->type('time')->required(),
+                CheckboxList::make("{$key}.weekdays")->label('روزهای هفته')->options(BackupSchedule::WEEKDAYS)->columns(4)->columnSpanFull()
+                    ->visible(fn (Get $get): bool => $get("{$key}.frequency") === BackupSchedule::WEEKLY),
+                Select::make("{$key}.day_of_month")->label('روز ماه')->options(array_combine(range(1, 31), array_map('strval', range(1, 31))))->native(false)
+                    ->helperText('در ماهی که این روز را ندارد، آخرین روز همان ماه اجرا می‌شود.')
+                    ->visible(fn (Get $get): bool => $get("{$key}.frequency") === BackupSchedule::MONTHLY),
+                ...$this->keepFields($key),
+            ]);
+        }
+
+        $sections[] = Section::make('کپی بیرونی (خارج از این سرور)')->columns(2)->schema([
+            Text::make(fn (): string => collect(BackupSchedule::OFFSITE_DISKS)->map(fn (string $label, string $disk): string => $label.': '.(OffsiteCopier::driversInstalled()[$disk] ? 'پکیج نصب است' : 'پکیج نصب نیست (مدیر فنی باید نصب کند)'))->implode(' — '))->columnSpanFull(),
+            Toggle::make('offsite.enabled')->label('کپی بیرونی روشن')->columnSpanFull(),
+            Select::make('offsite.disk')->label('نوع مقصد')->options(BackupSchedule::OFFSITE_DISKS)->required()->native(false),
+            TextInput::make('offsite.path')->label('پوشه در مقصد')->maxLength(100)->regex('/^[A-Za-z0-9_\-\/]+$/')->helperText('فقط حرف انگلیسی، عدد، - _ و /'),
+            ...$this->keepFields('offsite', 'نگهداری روی مقصد'),
+        ]);
+
+        return $schema->components($sections)->statePath('data');
+    }
+
+    /** @return list<mixed> فیلدهای نگهداری (به تعداد یا به روز) */
+    private function keepFields(string $key, string $label = 'مدت نگهداری'): array
+    {
+        return [
+            Select::make("{$key}.keep_mode")->label($label)->options([BackupSchedule::KEEP_COUNT => 'بر اساس تعداد پشتیبان', BackupSchedule::KEEP_DAYS => 'بر اساس تعداد روز'])->required()->native(false)->live(),
+            TextInput::make("{$key}.keep_count")->label('چند پشتیبان بماند')->numeric()->minValue(1)->maxValue(365)->required()
+                ->visible(fn (Get $get): bool => $get("{$key}.keep_mode") !== BackupSchedule::KEEP_DAYS),
+            TextInput::make("{$key}.keep_days")->label('چند روز بماند')->numeric()->minValue(1)->maxValue(3650)->required()
+                ->visible(fn (Get $get): bool => $get("{$key}.keep_mode") === BackupSchedule::KEEP_DAYS)
+                ->helperText('جدیدترین پشتیبان هر نوع همیشه می‌ماند.'),
+        ];
+    }
+
+    public function saveSchedule(): void
+    {
+        abort_unless(self::canAccess(), 403);
+
+        /** @var array<string, mixed> $state */
+        $state = $this->form->getState();
+        $saved = app(BackupSchedule::class)->save($state);
+        $this->form->fill($saved);
+
+        // مقدار تنظیم‌ها (مثل مسیر مقصد) در لاگ نمی‌آید؛ فقط خلاصه‌ی روشن/خاموش
+        activity('backups')->causedBy(Filament::auth()->user())->event('schedule_updated')
+            ->withProperties(['full' => $saved['full']['enabled'], 'db' => $saved['db']['enabled'], 'offsite' => $saved['offsite']['enabled']])->log('تغییر زمان‌بندی پشتیبان‌گیری');
+
+        Notification::make()->success()->title('زمان‌بندی ذخیره شد')->send();
+    }
+
+    /**
+     * «بکاپ بعدی کی اجرا می‌شود» و «آخرین بکاپ موفق» هر نوع.
+     *
+     * @return list<array{label: string, enabled: bool, next: string, last: string, overdue: bool}>
+     */
+    public function scheduleStatus(): array
+    {
+        $schedule = app(BackupSchedule::class);
+        $rows = [];
+
+        foreach ([SiteBackupBuilder::TYPE_FULL => 'کامل', SiteBackupBuilder::TYPE_DB => 'فقط دیتابیس'] as $type => $label) {
+            $next = $schedule->nextRun($type);
+            $last = $schedule->lastSuccess($type);
+            $rows[] = [
+                'label' => $label,
+                'enabled' => $schedule->job($type)['enabled'],
+                'next' => $next === null ? 'خاموش است' : PersianFormat::dateTime($next),
+                'last' => $last === null ? 'هنوز ثبت نشده' : PersianFormat::dateTime($last).' ('.PersianFormat::ago($last).')',
+                'overdue' => $schedule->isOverdue($type),
+            ];
+        }
+
+        return $rows;
+    }
 
     public static function canAccess(): bool
     {

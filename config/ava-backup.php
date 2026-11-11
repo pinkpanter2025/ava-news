@@ -34,9 +34,13 @@ return [
         'enabled' => (bool) env('BACKUP_OFFSITE_ENABLED', false),
         'disk' => env('BACKUP_OFFSITE_DISK', 's3'),
         'path' => env('BACKUP_OFFSITE_PATH', 'ava-news'),
+        // نگهداری کپی بیرونی (جدا از محلی): پیش‌فرض ۸ نسخه از هر نوع؛ در پنل به تعداد یا روز تغییر می‌کند
+        'keep_count' => (int) env('BACKUP_OFFSITE_KEEP', 8),
+        'keep_days' => (int) env('BACKUP_OFFSITE_KEEP_DAYS', 60),
     ],
 
-    // زمان‌بندی (به‌وقت سرور): کامل هفتگی (جمعه)، فقط دیتابیس روزانه، پاک‌سازی روزانه
+    // پیش‌فرض زمان‌بندی (به‌وقت سرور): کامل هفتگی (جمعه)، فقط دیتابیس روزانه، پاک‌سازی روزانه.
+    // مقدار واقعی کامل و دیتابیس را «پشتیبان‌گیری ← زمان‌بندی» در پنل تعیین می‌کند (BackupSchedule)؛ clean_at فقط از اینجاست.
     'schedule' => [
         'full_day' => 5,
         'full_at' => '02:30',

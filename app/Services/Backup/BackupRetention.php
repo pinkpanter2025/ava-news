@@ -18,19 +18,26 @@ class BackupRetention
      */
     public function clean(bool $dryRun = false): array
     {
-        $limits = [
-            SiteBackupBuilder::TYPE_DB => (int) config('ava-backup.keep_daily'),
-            SiteBackupBuilder::TYPE_FULL => (int) config('ava-backup.keep_weekly'),
-            SiteBackupBuilder::TYPE_SAFETY => (int) config('ava-backup.keep_safety'),
+        $schedule = app(BackupSchedule::class);
+        // کامل و دیتابیس: طبق تنظیم پنل (تعداد یا روز)؛ ایمنی همیشه بر اساس تعداد در config
+        $policies = [
+            SiteBackupBuilder::TYPE_DB => $schedule->job(SiteBackupBuilder::TYPE_DB),
+            SiteBackupBuilder::TYPE_FULL => $schedule->job(SiteBackupBuilder::TYPE_FULL),
+            SiteBackupBuilder::TYPE_SAFETY => ['keep_mode' => BackupSchedule::KEEP_COUNT, 'keep_count' => (int) config('ava-backup.keep_safety')],
         ];
 
         $deleted = [];
 
-        foreach ($limits as $type => $keep) {
+        foreach ($policies as $type => $policy) {
             $sets = array_values(array_filter($this->catalog->all(), fn (array $set): bool => ! $set['legacy'] && $set['type'] === $type));
 
             // جدیدترین‌ها اول است؛ از هر نوع دست‌کم یکی می‌ماند
-            foreach (array_slice($sets, max(1, $keep)) as $set) {
+            // به روز: جدیدترین همیشه می‌ماند و بقیه فقط اگر از مدت نگهداری قدیمی‌ترند پاک می‌شوند
+            $excess = $policy['keep_mode'] === BackupSchedule::KEEP_DAYS
+                ? array_values(array_filter(array_slice($sets, 1), fn (array $set): bool => $set['created_at']->lt(now()->subDays((int) $policy['keep_days']))))
+                : array_slice($sets, max(1, (int) $policy['keep_count']));
+
+            foreach ($excess as $set) {
                 $deleted[] = $set['name'];
 
                 if (! $dryRun) {

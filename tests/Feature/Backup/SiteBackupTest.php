@@ -8,6 +8,7 @@ use App\Models\News;
 use App\Services\Backup\BackupCatalog;
 use App\Services\Backup\BackupIngest;
 use App\Services\Backup\BackupRetention;
+use App\Services\Backup\BackupSchedule;
 use App\Services\Backup\BackupVerifier;
 use App\Services\Backup\DatabaseDumper;
 use App\Services\Backup\DatabaseRestorer;
@@ -437,17 +438,18 @@ class SiteBackupTest extends TestCase
 
     public function test_offsite_copy_is_off_by_default_and_copies_every_file_when_enabled_and_never_breaks_the_backup(): void
     {
-        Storage::fake('offsite');
+        // مقصد بیرونی فقط s3 یا ftp است؛ برای تست s3 دیسک جعلی محلی است. تنظیم از جدول settings می‌آید (BackupSchedule)
+        Storage::fake('s3');
         $name = $this->build('db');
-        $this->assertSame([], Storage::disk('offsite')->allFiles());
+        $this->assertSame([], Storage::disk('s3')->allFiles());
 
-        config(['ava-backup.offsite.enabled' => true, 'ava-backup.offsite.disk' => 'offsite', 'ava-backup.offsite.path' => 'site-backups']);
+        app(BackupSchedule::class)->save(['offsite' => ['enabled' => true, 'disk' => 's3', 'path' => 'site-backups']]);
         $this->assertTrue(app(OffsiteCopier::class)->copy($name));
-        $copied = array_map('basename', Storage::disk('offsite')->allFiles('site-backups'));
+        $copied = array_map('basename', Storage::disk('s3')->allFiles('site-backups'));
         $this->assertEqualsCanonicalizing(["{$name}.zip", "{$name}.manifest.json", "{$name}.meta.json", "{$name}.health.json"], $copied);
 
         // دیسک بیرونی خراب: false برمی‌گردد و پشتیبان محلی می‌ماند
-        config(['ava-backup.offsite.disk' => 'does-not-exist']);
+        app(BackupSchedule::class)->save(['offsite' => ['enabled' => true, 'disk' => 'ftp', 'path' => 'site-backups']]);
         $this->assertFalse(app(OffsiteCopier::class)->copy($name));
         $this->assertTrue(app(BackupCatalog::class)->exists($name));
     }

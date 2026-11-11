@@ -14,6 +14,8 @@ use App\Models\PriceSource;
 use App\Models\RssFeed;
 use App\Models\VisitDailyStat;
 use App\Services\Ai\Service\AiServiceClient;
+use App\Services\Backup\BackupSchedule;
+use App\Services\Backup\SiteBackupBuilder;
 use App\Support\PersianFormat;
 use Carbon\CarbonImmutable;
 use Closure;
@@ -21,8 +23,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
-use Spatie\Backup\BackupDestination\BackupDestination;
-use Spatie\Backup\Tasks\Monitor\HealthChecks\MaximumAgeInDays;
 use Throwable;
 
 /**
@@ -308,51 +308,46 @@ class DashboardStats
     }
 
     /**
-     * آخرین بکاپ از API خود spatie/laravel-backup (بدون جدول جدید).
-     * هر خطای دیسک یا تنظیمات نباید داشبورد را خراب کند، پس به وضعیت «خطا» تبدیل می‌شود.
+     * وضعیت بکاپ بر اساس زمان‌بندی پنل و فهرست پشتیبان‌های واقعی (BackupSchedule):
+     * اگر هر نوعِ روشن بعد از آخرین زمان برنامه‌ریزی‌شده‌اش (با مهلت) پشتیبان موفق نداشته باشد، «خطا» و هشدار دارد.
+     * هر خطای دیسک یا تنظیمات نباید داشبورد را خراب کند، پس به وضعیت «هشدار» تبدیل می‌شود.
      *
      * @return ServiceItem
      */
     private function backupStatus(): array
     {
         try {
-            /** @var array{name?: string, disks?: list<string>, health_checks?: array<class-string, int>} $monitor */
-            $monitor = config('backup.monitor_backups.0', []);
+            $schedule = app(BackupSchedule::class);
+            $labels = [SiteBackupBuilder::TYPE_FULL => 'کامل', SiteBackupBuilder::TYPE_DB => 'فقط دیتابیس'];
             $newest = null;
-            $unreachableDisks = 0;
+            $overdue = [];
+            $enabled = 0;
 
-            foreach ($monitor['disks'] ?? [] as $disk) {
-                $destination = BackupDestination::create($disk, (string) ($monitor['name'] ?? config('app.name')));
+            foreach ($labels as $type => $label) {
+                $last = $schedule->lastSuccess($type);
+                $last !== null && ($newest === null || $last->gt($newest)) && $newest = $last;
 
-                if (! $destination->isReachable()) {
-                    $unreachableDisks++;
-
+                if (! $schedule->job($type)['enabled']) {
                     continue;
                 }
-
-                $date = $destination->newestBackup()?->date();
-                if ($date !== null && ($newest === null || $date->gt($newest))) {
-                    $newest = $date;
-                }
+                $enabled++;
+                $schedule->isOverdue($type) && $overdue[] = $label;
             }
 
+            // هنوز هیچ پشتیبانی نیست: سایت تازه (خاکستری)، یا نوبت گذشته ولی نساخته (هشدار)؛ «خطا» فقط وقتی پشتیبانِ قدیمی هست و تازه نشده
             if ($newest === null) {
-                // دیسک در دسترس نیست ممکن است فقط یعنی هنوز راه‌اندازی نشده؛ قرمز فقط برای بکاپ قدیمی (خرابی واقعی)
-                return $unreachableDisks > 0
-                    ? $this->item('backup', 'آخرین بکاپ', ServiceHealth::Warning, 'دیسک بکاپ در دسترس نیست')
-                    : $this->item('backup', 'آخرین بکاپ', ServiceHealth::NotConfigured, 'هنوز بکاپی ثبت نشده');
+                return match (true) {
+                    $enabled === 0 => $this->item('backup', 'آخرین بکاپ', ServiceHealth::NotConfigured, 'زمان‌بندی پشتیبان‌گیری خاموش است'),
+                    $overdue !== [] => $this->item('backup', 'آخرین بکاپ', ServiceHealth::Warning, 'هنوز بکاپی ثبت نشده و پشتیبان‌گیری عقب افتاده است: '.implode('، ', $overdue)),
+                    default => $this->item('backup', 'آخرین بکاپ', ServiceHealth::NotConfigured, 'هنوز بکاپی ثبت نشده'),
+                };
             }
 
-            // سقف سن مجاز همان تنظیم مانیتور بکاپ است؛ بیش از سه برابر آن یعنی خطا
-            $maxAgeDays = max(1, (int) ($monitor['health_checks'][MaximumAgeInDays::class] ?? 1));
-            $ageDays = abs($newest->diffInDays(CarbonImmutable::now()));
-            $health = match (true) {
-                $ageDays > $maxAgeDays * 3 => ServiceHealth::Error,
-                $ageDays > $maxAgeDays => ServiceHealth::Warning,
-                default => ServiceHealth::Healthy,
-            };
+            if ($overdue !== []) {
+                return $this->item('backup', 'آخرین بکاپ', ServiceHealth::Error, 'پشتیبان‌گیری عقب افتاده است: '.implode('، ', $overdue), ['آخرین پشتیبان موفق: '.PersianFormat::ago($newest)]);
+            }
 
-            return $this->item('backup', 'آخرین بکاپ', $health, PersianFormat::ago($newest).' ('.PersianFormat::dateTime($newest).')');
+            return $this->item('backup', 'آخرین بکاپ', ServiceHealth::Healthy, PersianFormat::ago($newest).' ('.PersianFormat::dateTime($newest).')');
         } catch (Throwable $exception) {
             Log::warning('Dashboard backup status check failed: '.$exception->getMessage());
 

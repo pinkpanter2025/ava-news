@@ -156,7 +156,8 @@ class BackupManagementTest extends TestCase
         $events = collect(app(Schedule::class)->events());
         $find = fn (string $command) => $events->first(fn ($event) => str_contains((string) $event->command, $command));
 
-        $expected = ['ava:backup --type=full' => '30 2 * * 5', 'ava:backup --type=db' => '0 3 * * *', 'ava:backup-clean' => '0 4 * * *'];
+        // کامل و دیتابیس هر دقیقه پرسیده می‌شوند و ساعت واقعی از تنظیم پنل می‌آید (BackupScheduleTest)؛ پاک‌سازی ثابت است
+        $expected = ['ava:backup --type=full' => '* * * * *', 'ava:backup --type=db' => '* * * * *', 'ava:backup-clean' => '0 4 * * *'];
         foreach ($expected as $command => $expression) {
             $event = $find($command);
             $this->assertNotNull($event, $command);

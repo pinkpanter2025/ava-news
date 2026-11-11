@@ -1,5 +1,6 @@
 <?php
 
+use App\Services\Backup\BackupSchedule;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -34,9 +35,10 @@ Schedule::command('ava:fetch-rss')->everyFiveMinutes()->withoutOverlapping();
 // روزانه
 // پشتیبان: کامل (دیتابیس + همه‌ی فایل‌ها) هفتگی، فقط دیتابیس روزانه، و نگهداری (فقط فایل‌های پشتیبان پاک می‌شود، نه فایل‌های آپلودی)
 // ساعت‌ها (config/ava-backup.php) عمداً فرق دارند تا هم‌زمان اجرا نشوند.
+// ساعت و تکرار پشتیبان کامل و دیتابیس از تنظیم پنل (جدول settings) خوانده می‌شود، نه env؛ هر دقیقه پرسیده می‌شود «الان نوبت است؟»
 $backupSchedule = (array) config('ava-backup.schedule');
-Schedule::command('ava:backup --type=full')->weeklyOn((int) $backupSchedule['full_day'], (string) $backupSchedule['full_at'])->withoutOverlapping(180);
-Schedule::command('ava:backup --type=db')->dailyAt((string) $backupSchedule['db_at'])->withoutOverlapping(60);
+Schedule::command('ava:backup --type=full')->everyMinute()->when(fn (): bool => app(BackupSchedule::class)->isDue('full', now()))->withoutOverlapping(180);
+Schedule::command('ava:backup --type=db')->everyMinute()->when(fn (): bool => app(BackupSchedule::class)->isDue('db', now()))->withoutOverlapping(60);
 Schedule::command('ava:backup-clean')->dailyAt((string) $backupSchedule['clean_at'])->withoutOverlapping();
 // خلاصه‌ی روزانه‌ی خبرنامه: هر ساعت اجرا می‌شود ولی فقط در ساعت تنظیم‌شده (پیش‌فرض ۲۰) و یک‌بار در روز می‌فرستد
 Schedule::command('ava:send-daily-digest')->hourly()->withoutOverlapping();

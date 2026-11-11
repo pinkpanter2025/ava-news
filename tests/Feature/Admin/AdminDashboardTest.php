@@ -19,19 +19,21 @@ use App\Models\PriceSource;
 use App\Models\RssFeed;
 use App\Models\User;
 use App\Models\VisitDailyStat;
+use App\Services\Backup\BackupCatalog;
+use App\Services\Backup\BackupSchedule;
 use App\Services\Dashboard\DashboardAudience;
 use App\Services\Dashboard\DashboardInsights;
 use App\Services\Dashboard\DashboardStats;
 use App\Services\SettingService;
 use App\Support\Admin\DashboardLinks;
 use App\Support\PersianFormat;
+use Carbon\CarbonInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
-use Spatie\Backup\Tasks\Monitor\HealthChecks\MaximumAgeInDays;
 use Tests\TestCase;
 
 /** تست داشبورد پنل: دسترسی هر نقش، آمار خبرنگار، کش ۵ دقیقه‌ای، وضعیت سرویس‌ها و امنیت خروجی */
@@ -47,6 +49,8 @@ class AdminDashboardTest extends TestCase
         parent::setUp();
 
         $this->setUpAdminPanel();
+        // دیسک پشتیبان‌ها جعلی و خالی تا پشتیبان‌های واقعی روی این رایانه وضعیت داشبورد را عوض نکنند
+        Storage::fake(BackupCatalog::DISK);
         Cache::flush();
     }
 
@@ -289,79 +293,67 @@ class AdminDashboardTest extends TestCase
             ->assertDontSee('ai.internal.example.org');
     }
 
-    public function test_backup_problems_do_not_break_the_dashboard(): void
+    public function test_backup_status_follows_the_panel_schedule_not_the_old_monitor(): void
     {
-        config(['backup.monitor_backups.0.disks' => ['disk-that-does-not-exist']]);
+        $this->actingAs($this->makePanelUser('super_admin'), 'admin');
+        Livewire::test(ServicesStatusWidget::class)->assertSee('آخرین بکاپ');
+
+        $status = fn (): array => collect(app(DashboardStats::class)->servicesStatus())->firstWhere('key', 'backup');
+
+        // هنوز هیچ پشتیبانی نیست و نوبت اولیه در مهلت است: خاکستری
+        app(BackupSchedule::class)->save(['full' => ['enabled' => false], 'db' => ['enabled' => true, 'frequency' => 'daily', 'time' => '03:00']]);
+        $this->travelTo(now()->setTime(4, 0));
+        Cache::flush();
+        $this->assertSame(ServiceHealth::NotConfigured, $status()['health']);
+        $this->assertSame('هنوز بکاپی ثبت نشده', $status()['summary']);
+
+        // هر دو نوع خاموش
+        app(BackupSchedule::class)->save(['full' => ['enabled' => false], 'db' => ['enabled' => false]]);
+        Cache::flush();
+        $this->assertSame('زمان‌بندی پشتیبان‌گیری خاموش است', $status()['summary']);
+    }
+
+    public function test_overdue_backup_turns_status_to_error_with_text_and_fresh_backup_is_healthy(): void
+    {
+        // فقط‌دیتابیس هر شب ۰۳:۰۰؛ ساعت ۱۰ صبح و بدون هیچ پشتیبانی یعنی عقب‌افتاده
+        app(BackupSchedule::class)->save(['full' => ['enabled' => false], 'db' => ['enabled' => true, 'frequency' => 'daily', 'time' => '03:00']]);
+        $this->travelTo(now()->setTime(10, 0));
+
+        // پشتیبانِ دیروز هست ولی امروز ۰۳:۰۰ نساخته: قرمز
+        $this->putBackup('db', now()->subDay()->setTime(3, 0));
+        Cache::flush();
+        $status = collect(app(DashboardStats::class)->servicesStatus())->firstWhere('key', 'backup');
+        $this->assertSame(ServiceHealth::Error, $status['health']);
 
         $this->actingAs($this->makePanelUser('super_admin'), 'admin');
-        Livewire::test(ServicesStatusWidget::class)
-            ->assertSee('آخرین بکاپ');
+        Livewire::test(ServicesStatusWidget::class)->assertSee('آخرین بکاپ')->assertSee('عقب افتاده');
 
-        $backup = collect(app(DashboardStats::class)->servicesStatus())->firstWhere('key', 'backup');
-        // دیسک در دسترس نیست خرابی قطعی نیست؛ قرمز فقط برای بکاپ قدیمی‌تر از ۳ روز است
-        $this->assertSame(ServiceHealth::Warning, $backup['health']);
+        // پشتیبان همان ساعت ۰۳:۰۰ ساخته شده باشد: سالم
+        $this->putBackup('db', now()->setTime(3, 0));
+        Cache::flush();
+        $status = collect(app(DashboardStats::class)->servicesStatus())->firstWhere('key', 'backup');
+        $this->assertSame(ServiceHealth::Healthy, $status['health']);
     }
 
-    /**
-     * سن بکاپ (ساعت) و حداکثر سن مجاز مانیتور (روز) => وضعیت مورد انتظار.
-     * قاعده: تا یک برابر سقف سالم، تا سه برابر هشدار، بیشتر از سه برابر خطا.
-     *
-     * @return array<string, array{int, int, ServiceHealth}>
-     */
-    public static function backupAges(): array
+    /** مجموعه‌ی پشتیبان ساختگی روی دیسک تستی (فقط meta که کاتالوگ می‌خواند) */
+    private function putBackup(string $type, CarbonInterface $at): void
     {
-        return [
-            'سه ساعت قبل، سقف ۱ روز' => [3, 1, ServiceHealth::Healthy],
-            'دو روز قبل، سقف ۱ روز' => [48, 1, ServiceHealth::Warning],
-            'چهار روز قبل، سقف ۱ روز (بیشتر از ۳ برابر)' => [96, 1, ServiceHealth::Error],
-            'پنج روز قبل، سقف ۲ روز (کمتر از ۳ برابر)' => [120, 2, ServiceHealth::Warning],
-            'هفت روز قبل، سقف ۲ روز (بیشتر از ۳ برابر)' => [168, 2, ServiceHealth::Error],
-        ];
+        Storage::fake(BackupCatalog::DISK);
+        $name = "ava-news-{$type}-".$at->format('Y-m-d-H-i-s');
+        Storage::disk(BackupCatalog::DISK)->put(BackupCatalog::DIRECTORY."/{$name}.zip", 'zip');
+        Storage::disk(BackupCatalog::DISK)->put(BackupCatalog::DIRECTORY."/{$name}.manifest.json", '{}');
+        Storage::disk(BackupCatalog::DISK)->put(BackupCatalog::DIRECTORY."/{$name}.meta.json", json_encode(['name' => $name, 'type' => $type, 'created_at' => $at->toIso8601String(), 'parts' => ["{$name}.zip"], 'counts' => []]));
     }
 
-    #[DataProvider('backupAges')]
-    public function test_old_backup_turns_status_to_warning_then_error(int $ageHours, int $maxAgeDays, ServiceHealth $expected): void
+    public function test_no_backup_is_reported_as_not_configured_and_missed_first_run_as_warning(): void
     {
-        $this->putFakeBackup(now()->subHours($ageHours)->getTimestamp(), $maxAgeDays);
-
-        $backup = collect(app(DashboardStats::class)->servicesStatus())->firstWhere('key', 'backup');
-
-        $this->assertSame($expected, $backup['health']);
-    }
-
-    public function test_error_backup_state_is_visible_on_dashboard_with_text(): void
-    {
-        $this->putFakeBackup(now()->subDays(10)->getTimestamp(), 1);
-
-        $this->actingAs($this->makePanelUser('super_admin'), 'admin');
-        Livewire::test(ServicesStatusWidget::class)
-            ->assertSee('آخرین بکاپ')
-            ->assertSee('خطا');
-    }
-
-    /** بکاپ ساختگی روی دیسک تستی با زمان تغییر دلخواه (بدون دست زدن به بکاپ واقعی) */
-    private function putFakeBackup(int $modifiedAtTimestamp, int $maxAgeDays): void
-    {
-        Storage::fake('backup-test');
-        $name = (string) config('backup.monitor_backups.0.name');
-
-        config([
-            'backup.monitor_backups.0.disks' => ['backup-test'],
-            'backup.monitor_backups.0.health_checks' => [MaximumAgeInDays::class => $maxAgeDays],
-        ]);
-
-        // نام فایل عمداً قالب تاریخ بکاپ را ندارد تا تاریخ از زمان آخرین تغییر فایل (lastModified) خوانده شود
-        $path = "{$name}/old-backup.zip";
-        Storage::disk('backup-test')->put($path, 'PK-fake-zip');
-        touch(Storage::disk('backup-test')->path($path), $modifiedAtTimestamp);
+        app(BackupSchedule::class)->save(['full' => ['enabled' => false], 'db' => ['enabled' => true, 'frequency' => 'daily', 'time' => '03:00']]);
+        $this->travelTo(now()->setTime(10, 0));
+        $missed = collect(app(DashboardStats::class)->servicesStatus())->firstWhere('key', 'backup');
+        $this->assertSame(ServiceHealth::Warning, $missed['health']);
 
         Cache::flush();
-    }
-
-    public function test_no_backup_is_reported_as_not_configured(): void
-    {
-        config(['backup.monitor_backups.0.disks' => []]);
-
+        $this->travelTo(now()->setTime(4, 0));
         $backup = collect(app(DashboardStats::class)->servicesStatus())->firstWhere('key', 'backup');
 
         $this->assertSame(ServiceHealth::NotConfigured, $backup['health']);
@@ -370,7 +362,8 @@ class AdminDashboardTest extends TestCase
 
     public function test_unconfigured_services_are_gray_and_overall_says_not_set_up_yet(): void
     {
-        config(['backup.monitor_backups.0.disks' => []]);
+        app(BackupSchedule::class)->save(['full' => ['enabled' => false], 'db' => ['enabled' => true, 'frequency' => 'daily', 'time' => '03:00']]);
+        $this->travelTo(now()->setTime(4, 0));
 
         $services = collect(app(DashboardStats::class)->servicesStatus());
         $this->assertTrue($services->every(fn (array $service): bool => $service['health'] === ServiceHealth::NotConfigured));

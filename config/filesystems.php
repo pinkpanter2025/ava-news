@@ -69,6 +69,21 @@ return [
             'report' => false,
         ],
 
+        // مقصد کپی بیرونی پشتیبان (پنل ← پشتیبان‌گیری ← زمان‌بندی)؛ نیاز به پکیج league/flysystem-ftp روی سرور
+        'ftp' => [
+            'driver' => 'ftp',
+            'host' => env('FTP_HOST'),
+            'username' => env('FTP_USERNAME'),
+            'password' => env('FTP_PASSWORD'),
+            'port' => (int) env('FTP_PORT', 21),
+            'root' => env('FTP_ROOT', '/'),
+            'ssl' => (bool) env('FTP_SSL', true),
+            'passive' => true,
+            'timeout' => 30,
+            'throw' => false,
+            'report' => false,
+        ],
+
     ],
 
     /*
