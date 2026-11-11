@@ -57,6 +57,9 @@ final class NewsWorkflowActions
             ->color('success')
             ->requiresConfirmation()
             ->modalHeading('انتشار خبر؟')
+            // قفل «متن خام منبع»: دکمه برای همه (حتی مدیر کل) غیرفعال و دلیلش نوشته می‌شود
+            ->disabled(fn (News $record): bool => $record->is_raw_source)
+            ->tooltip(fn (News $record): ?string => $record->is_raw_source ? 'این خبر متن خام منبع است و باید بازنویسی شود' : null)
             ->visible(fn (News $record): bool => self::can('publish', $record) && $record->status !== NewsStatus::Published)
             ->action(fn (News $record, mixed $livewire) => self::run(
                 $livewire,
@@ -73,6 +76,8 @@ final class NewsWorkflowActions
             ->icon(Heroicon::OutlinedClock)
             ->color('info')
             ->modalHeading('زمان‌بندی انتشار')
+            ->disabled(fn (News $record): bool => $record->is_raw_source)
+            ->tooltip(fn (News $record): ?string => $record->is_raw_source ? 'این خبر متن خام منبع است و باید بازنویسی شود' : null)
             ->schema([
                 DateTimePicker::make('published_at')
                     ->label('تاریخ و ساعت انتشار')

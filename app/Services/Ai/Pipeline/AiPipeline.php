@@ -8,9 +8,11 @@ use App\Enums\RssItemStatus;
 use App\Filament\Pages\AiSettings;
 use App\Models\AiJob;
 use App\Models\Category;
+use App\Models\News;
 use App\Models\RssItem;
 use App\Services\Ai\Service\AiServiceClient;
 use App\Services\Ai\Service\AiServiceException;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -29,7 +31,44 @@ class AiPipeline
         private readonly AiCostCalculator $costs,
         private readonly AiBudget $budget,
         private readonly PromptCompiler $compiler,
+        private readonly RawSourceNewsCreator $rawCreator,
     ) {}
+
+    /**
+     * وقتی ارائه‌دهنده‌ی واقعی با کلید نیست: خبرهای خام جدید به‌جای بازنویسی، «متن خام منبع – نیاز به بازنویسی» (غیرقابل انتشار) می‌شوند.
+     * خبرِ همین آیتم اگر قبلاً ساخته شده باشد دوباره ساخته نمی‌شود. خطای یک آیتم بقیه را متوقف نمی‌کند.
+     *
+     * @return int تعداد خبر خام ساخته‌شده
+     */
+    public function createRawFromNew(): int
+    {
+        $created = 0;
+
+        $items = RssItem::query()
+            ->with('feed')
+            ->where('status', RssItemStatus::New)
+            ->orderBy('id')
+            ->limit(max(1, (int) config('automation.ai.raw_batch_size', 10)))
+            ->get();
+
+        foreach ($items as $item) {
+            try {
+                if (! News::query()->where('rss_item_id', $item->id)->exists()) {
+                    $this->rawCreator->create($item);
+                    $created++;
+                }
+
+                $item->status = RssItemStatus::Processed;
+            } catch (Throwable $exception) {
+                Log::warning('Raw source news could not be created', ['rss_item_id' => $item->id, 'error' => mb_substr($exception->getMessage(), 0, 200)]);
+                $item->status = RssItemStatus::Failed;
+            }
+
+            $item->save();
+        }
+
+        return $created;
+    }
 
     /**
      * ارسال خبرهای خام جدید به سرویس.
@@ -51,16 +90,31 @@ class AiPipeline
             return 0;
         }
 
-        $provider = AiSettings::activeProvider();
-        $model = AiSettings::activeModel($provider);
-        $categories = $this->categories();
-        $sent = 0;
-
         $items = RssItem::query()
             ->where('status', RssItemStatus::New)
             ->orderBy('id')
             ->limit(max(1, (int) config('automation.ai.batch_size', 5)))
             ->get();
+
+        return $this->dispatchItems($items);
+    }
+
+    /**
+     * ارسال آیتم‌های داده‌شده به سرویس (هم برای خبر خام جدید و هم برای بازنویسی خبرهای «متن خام منبع»).
+     *
+     * @param  Collection<int, RssItem>  $items
+     * @return int تعداد کار ارسال‌شده
+     */
+    public function dispatchItems(Collection $items): int
+    {
+        if (! $this->client->isConfigured()) {
+            return 0;
+        }
+
+        $provider = AiSettings::activeProvider();
+        $model = AiSettings::activeModel($provider);
+        $categories = $this->categories();
+        $sent = 0;
 
         foreach ($items as $item) {
             try {
@@ -162,7 +216,9 @@ class AiPipeline
                 throw new \RuntimeException('خبر خام این کار پیدا نشد.');
             }
 
-            $news = $this->creator->create($item, $result);
+            // آیتمی که «متن خام منبع» دارد: همان خبر بازنویسی و قفلش برداشته می‌شود (خبر دوم ساخته نمی‌شود)
+            $raw = News::query()->where('rss_item_id', $item->id)->where('is_raw_source', true)->first();
+            $news = $raw !== null ? $this->creator->rewrite($raw, $result) : $this->creator->create($item, $result);
         } catch (Throwable $exception) {
             $this->fail($job, $exception->getMessage());
             $this->acknowledge($job);

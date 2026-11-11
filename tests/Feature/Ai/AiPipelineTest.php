@@ -12,6 +12,7 @@ use App\Models\Feature;
 use App\Models\News;
 use App\Models\RssFeed;
 use App\Models\RssItem;
+use App\Services\Ai\AiReadiness;
 use App\Services\SettingService;
 use AvaAi\App;
 use AvaAi\Config;
@@ -25,6 +26,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Mockery\MockInterface;
 use Tests\Feature\Admin\InteractsWithAdminPanel;
 use Tests\TestCase;
 
@@ -47,6 +49,11 @@ class AiPipelineTest extends TestCase
         $this->setUpAdminPanel();
         $this->seed(DatabaseSeeder::class);
         $this->makePanelUser('super_admin');
+        // ارائه‌دهنده‌ی واقعی با کلید آماده است (وگرنه خط تولید فقط «متن خام منبع» می‌سازد)؛ سرویس جعلی تست همان fake است
+        $this->mock(AiReadiness::class, function (MockInterface $mock): void {
+            $mock->shouldReceive('realProviderReady')->andReturn(true);
+            $mock->shouldReceive('warningWithoutNetwork')->andReturn(null);
+        });
         config(['automation.ai.url' => 'https://ai.example.org', 'automation.ai.secret' => self::SECRET]);
         $this->service = new App(new Config(['SHARED_SECRET' => self::SECRET, 'ALLOWED_PROVIDERS' => 'fake,deepseek']), new Store(':memory:'));
         $this->bridge();

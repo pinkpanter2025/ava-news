@@ -5,6 +5,7 @@ namespace App\Filament\Pages;
 use App\Models\RssItem;
 use App\Models\User;
 use App\Services\Ai\AiPrompts;
+use App\Services\Ai\AiReadiness;
 use App\Services\Ai\Pipeline\AiCostCalculator;
 use App\Services\Ai\Pipeline\PromptSampleRunner;
 use App\Services\Ai\PromptVersions;
@@ -20,6 +21,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Actions;
+use Filament\Schemas\Components\Callout;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\EmbeddedSchema;
 use Filament\Schemas\Components\Form;
@@ -131,6 +133,12 @@ class AiSettings extends Page
     {
         return $schema
             ->components([
+                Callout::make('بازنویسی خودکار متوقف است')
+                    ->description(AiReadiness::WARNING)
+                    ->danger()
+                    ->icon(Heroicon::OutlinedExclamationTriangle)
+                    ->visible(fn (): bool => app(AiReadiness::class)->warningWithoutNetwork() !== null)
+                    ->columnSpanFull(),
                 Select::make('provider')
                     ->label('ارائه‌دهنده')
                     ->helperText('کلید هر ارائه‌دهنده فقط روی سرویس هوش مصنوعی (سرور جدا) است، نه در سایت. «آزمایشی» بدون هزینه و با متن ثابت است.')
@@ -336,6 +344,7 @@ class AiSettings extends Page
             return;
         }
 
+        AiReadiness::forget();
         activity(self::LOG_NAME)->causedBy(Filament::auth()->user())->event('key_saved')->withProperties(['provider' => $provider])->log('ثبت کلید ارائه‌دهنده‌ی هوش مصنوعی');
         Notification::make()->success()->title('کلید روی سرویس ثبت شد')->send();
         $this->refreshKeyStatuses();
@@ -353,6 +362,7 @@ class AiSettings extends Page
             return;
         }
 
+        AiReadiness::forget();
         activity(self::LOG_NAME)->causedBy(Filament::auth()->user())->event('key_deleted')->withProperties(['provider' => $provider])->log('حذف کلید ارائه‌دهنده‌ی هوش مصنوعی');
         Notification::make()->success()->title('کلید از سرویس حذف شد')->send();
         $this->refreshKeyStatuses();
@@ -489,6 +499,7 @@ class AiSettings extends Page
         // فقط ارائه‌دهنده و مدل فهرست مجاز پذیرفته می‌شود
         abort_unless(in_array($state['model'], self::models($state['provider']), true), 422);
         $settings->set(self::PROVIDER_KEY, $state['provider']);
+        AiReadiness::forget();
         $settings->set(self::MODEL_KEY, $state['model']);
 
         // قیمت مدل انتخاب‌شده در نقشه‌ی ai_prices (قیمت سایر مدل‌ها دست‌نخورده می‌ماند)

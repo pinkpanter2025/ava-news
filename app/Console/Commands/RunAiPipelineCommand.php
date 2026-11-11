@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Services\Ai\AiReadiness;
 use App\Services\Ai\Pipeline\AiPipeline;
 use App\Services\FeatureService;
 use Illuminate\Console\Command;
@@ -16,7 +17,7 @@ class RunAiPipelineCommand extends Command
 
     protected $description = 'Collect finished AI jobs into pending news and dispatch new raw RSS items';
 
-    public function handle(FeatureService $features, AiPipeline $pipeline): int
+    public function handle(FeatureService $features, AiPipeline $pipeline, AiReadiness $readiness): int
     {
         if (! $features->isEnabled('ai_pipeline')) {
             $this->info('The AI pipeline is disabled.');
@@ -25,9 +26,17 @@ class RunAiPipelineCommand extends Command
         }
 
         $created = $pipeline->collect();
-        $sent = $pipeline->dispatchNew();
 
-        $this->info("Collected {$created} news, dispatched {$sent} jobs.");
+        // ارائه‌دهنده‌ی واقعی با کلید نیست: بازنویسی نمی‌شود؛ خبر «متن خام منبع – نیاز به بازنویسی» ساخته می‌شود
+        if ($readiness->realProviderReady()) {
+            $sent = $pipeline->dispatchNew();
+            $this->info("Collected {$created} news, dispatched {$sent} jobs.");
+
+            return self::SUCCESS;
+        }
+
+        $raw = $pipeline->createRawFromNew();
+        $this->info("Collected {$created} news, created {$raw} raw-source news (no real AI provider key).");
 
         return self::SUCCESS;
     }

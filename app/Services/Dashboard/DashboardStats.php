@@ -13,6 +13,7 @@ use App\Models\News;
 use App\Models\PriceSource;
 use App\Models\RssFeed;
 use App\Models\VisitDailyStat;
+use App\Services\Ai\AiReadiness;
 use App\Services\Ai\Service\AiServiceClient;
 use App\Services\Backup\BackupSchedule;
 use App\Services\Backup\SiteBackupBuilder;
@@ -265,8 +266,10 @@ class DashboardStats
      */
     private function aiProviderStatus(): array
     {
+        $warning = app(AiReadiness::class)->warningWithoutNetwork();
+
         if (! app(AiServiceClient::class)->isConfigured()) {
-            return $this->item('ai', 'هوش مصنوعی', ServiceHealth::NotConfigured, 'آدرس یا کلید سرویس در env تنظیم نشده');
+            return $this->item('ai', 'هوش مصنوعی', ServiceHealth::NotConfigured, 'آدرس یا کلید سرویس در env تنظیم نشده', [(string) $warning]);
         }
 
         $provider = AiSettings::activeProvider();
@@ -275,9 +278,12 @@ class DashboardStats
         $recent = AiJob::query()->orderByDesc('id')->limit(5)->pluck('status');
         $allFailed = $recent->count() >= 3 && $recent->every(fn ($status): bool => $status === AiJobStatus::Failed);
 
-        return $allFailed
-            ? $this->item('ai', 'هوش مصنوعی', ServiceHealth::Warning, 'همه‌ی کارهای اخیر ناموفق بودند', [$summary])
-            : $this->item('ai', 'هوش مصنوعی', ServiceHealth::Healthy, $summary);
+        return match (true) {
+            $allFailed => $this->item('ai', 'هوش مصنوعی', ServiceHealth::Warning, 'همه‌ی کارهای اخیر ناموفق بودند', $warning === null ? [$summary] : [$summary, $warning]),
+            // ارائه‌دهنده‌ی واقعی با کلید نیست: خبر RSS فقط به‌صورت «متن خام منبع» (غیرقابل انتشار) ساخته می‌شود
+            $warning !== null => $this->item('ai', 'هوش مصنوعی', ServiceHealth::Warning, $warning, [$summary]),
+            default => $this->item('ai', 'هوش مصنوعی', ServiceHealth::Healthy, $summary),
+        };
     }
 
     /** @return ServiceItem */

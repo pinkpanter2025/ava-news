@@ -57,6 +57,8 @@ class NewsFormData
         $managesAll = NewsPolicy::managesAll($actor);
 
         return DB::transaction(function () use ($news, $data, $actor, $managesAll): News {
+            $releaseRawSource = false;
+
             $this->fillTranslations($news, $data);
             $this->applyFocusKeyword($news, $data);
             $this->applyEnglishVersion($news, $data);
@@ -75,6 +77,12 @@ class NewsFormData
             }
 
             if ($managesAll) {
+                // برداشتن قفل «متن خام منبع» فقط با تأیید صریح دبیر به بالا که متن را کامل بازنویسی کرده؛ در لاگ فعالیت ثبت می‌شود
+                if ($news->exists && $news->is_raw_source && ! empty($data['raw_source_rewritten'])) {
+                    $news->is_raw_source = false;
+                    $releaseRawSource = true;
+                }
+
                 $news->is_breaking = (bool) ($data['is_breaking'] ?? false);
                 // قصد اسلایدر روی خود خبر می‌ماند؛ ورود واقعی به اسلایدر هنگام انتشار توسط NewsObserver انجام می‌شود
                 if (array_key_exists('show_in_slider', $data)) {
@@ -94,6 +102,8 @@ class NewsFormData
             }
 
             $news->save();
+
+            $releaseRawSource && activity('news')->performedOn($news)->causedBy($actor)->event('raw_source_released')->log('برداشتن قفل «متن خام منبع» با تأیید دبیر: متن را کامل بازنویسی کردم');
 
             // کلید اسلایدر فقط برای دبیر به بالا؛ برای خبرنگار حتی اگر درخواست دستکاری شود نادیده گرفته می‌شود.
             // خاموش کردن اسلاید فعالِ خبر منتشرشده همین‌جا انجام می‌شود (حذف نمی‌شود، فقط منقضی می‌شود)

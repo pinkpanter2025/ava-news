@@ -23,6 +23,7 @@ use App\Support\NewsSource;
 use App\Support\Slug;
 use Closure;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\RichEditor\RichContentRenderer;
@@ -59,6 +60,12 @@ class NewsForm
                 ->danger()
                 ->icon(Heroicon::OutlinedExclamationTriangle)
                 ->visible(fn (?News $record): bool => $record?->status === NewsStatus::Rejected && filled($record->reject_reason))
+                ->columnSpanFull(),
+            Callout::make('متن خام منبع – نیاز به بازنویسی')
+                ->description('این خبر متن اصلی منبع (RSS) است و هنوز بازنویسی نشده؛ انتشار و زمان‌بندی آن غیرفعال است. تا بازنویسی با هوش مصنوعی واقعی یا بازنویسی دستی (تیک «متن را کامل بازنویسی کردم» در تب تنظیمات) قفل برداشته نمی‌شود.')
+                ->danger()
+                ->icon(Heroicon::OutlinedLockClosed)
+                ->visible(fn (?News $record): bool => (bool) $record?->is_raw_source)
                 ->columnSpanFull(),
             Tabs::make('news')
                 ->columnSpanFull()
@@ -234,6 +241,12 @@ class NewsForm
             Text::make(fn (?News $record): string => 'وضعیت فعلی: '.($record?->status->label() ?? 'پیش‌نویس (پس از ذخیره)')),
             // نوع منبع (دستی، RSS با نام فید، بکاپ، اکسل)؛ خبر جدید هنوز ذخیره نشده و دستی است
             Text::make(fn (?News $record): string => 'نوع منبع: '.($record?->exists ? NewsSource::labelFor($record) : NewsSource::options()[NewsSource::MANUAL])),
+            // برداشتن قفل «متن خام منبع» (فقط دبیر به بالا)؛ در لاگ فعالیت ثبت می‌شود
+            Checkbox::make('raw_source_rewritten')
+                ->label('متن را کامل بازنویسی کردم')
+                ->helperText('با تیک و ذخیره، قفل «متن خام منبع» برداشته می‌شود و خبر مثل بقیه قابل تأیید و انتشار است. فقط وقتی تیک بزنید که متن را واقعاً از نو نوشته‌اید.')
+                ->dehydrated()
+                ->visible(fn (?News $record): bool => (bool) $record?->is_raw_source && (bool) Filament::auth()->user()?->can('news.publish')),
             // لینک منبع خبر خودکار: فقط برای دبیر به بالا و فقط در پنل (در سایت عمومی هرگز نمی‌آید)
             Text::make(fn (?News $record): HtmlString => new HtmlString(
                 'منبع خبر (فقط برای مدیران): <a href="'.e((string) $record?->source_url).'" target="_blank" rel="noopener noreferrer nofollow" dir="ltr">'.e((string) $record?->source_url).'</a>',

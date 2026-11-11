@@ -19,6 +19,7 @@ use App\Models\PriceSource;
 use App\Models\RssFeed;
 use App\Models\User;
 use App\Models\VisitDailyStat;
+use App\Services\Ai\AiReadiness;
 use App\Services\Backup\BackupCatalog;
 use App\Services\Backup\BackupSchedule;
 use App\Services\Dashboard\DashboardAudience;
@@ -33,6 +34,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
+use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -274,6 +276,7 @@ class AdminDashboardTest extends TestCase
     {
         RssFeed::create(['title' => 'تنها فید', 'url' => 'https://example.test/rss', 'last_error' => 'boom']);
         config(['automation.ai.url' => 'https://ai.example.org', 'automation.ai.secret' => 'dashboard-test-secret-123456789']);
+        $this->mock(AiReadiness::class, fn (MockInterface $mock) => $mock->shouldReceive('warningWithoutNetwork')->andReturn(null));
 
         $services = collect(app(DashboardStats::class)->servicesStatus())->keyBy('key');
 

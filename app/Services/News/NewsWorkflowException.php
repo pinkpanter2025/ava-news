@@ -36,6 +36,12 @@ class NewsWorkflowException extends RuntimeException
         return new self('این خبر دیگر در انتظار انتشار خودکار نیست.');
     }
 
+    /** قفل «متن خام منبع»: تا بازنویسی (هوش مصنوعی یا دبیر) هیچ راهی برای انتشار یا زمان‌بندی نیست */
+    public static function rawSource(): self
+    {
+        return new self('این خبر متن خام منبع است و باید بازنویسی شود.');
+    }
+
     public static function alreadyPublished(): self
     {
         return new self('این خبر قبلاً منتشر شده است.');

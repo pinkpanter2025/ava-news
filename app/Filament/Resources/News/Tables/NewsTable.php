@@ -49,7 +49,7 @@ class NewsTable
      */
     public const LIST_COLUMNS = [
         'id', 'title', 'type', 'status', 'reject_reason', 'is_breaking', 'breaking_until', 'category_id', 'author_id',
-        'featured_media_id', 'published_at', 'views_count', 'is_auto_generated', 'rss_item_id', 'news_import_id', 'created_at', 'updated_at', 'deleted_at',
+        'featured_media_id', 'published_at', 'views_count', 'is_auto_generated', 'is_raw_source', 'rss_item_id', 'news_import_id', 'created_at', 'updated_at', 'deleted_at',
     ];
 
     /** تعداد ردیف پیش‌فرض هر صفحه */
@@ -127,6 +127,14 @@ class NewsTable
                         ->whereRaw("json_unquote(json_extract(`title`, '$.fa')) collate utf8mb4_unicode_ci like ?", [$term])
                         ->orWhereRaw("json_unquote(json_extract(`title`, '$.en')) collate utf8mb4_unicode_ci like ?", [$term]));
                 }),
+            // نشان قرمز: خبر RSS که فقط متن اصلی منبع را دارد و تا بازنویسی قفل انتشار است
+            TextColumn::make('raw_source')
+                ->label('وضعیت متن')
+                ->badge()
+                ->color('danger')
+                ->icon(Heroicon::OutlinedLockClosed)
+                ->state(fn (News $record): ?string => $record->is_raw_source ? 'متن خام منبع – نیاز به بازنویسی' : null)
+                ->placeholder('—'),
             TextColumn::make('source')
                 ->label('منبع')
                 ->badge()
@@ -197,6 +205,10 @@ class NewsTable
                 ->placeholder('همه')
                 ->trueLabel('فقط فوری')
                 ->falseLabel('غیر فوری'),
+            Filter::make('raw_source')
+                ->label('متن خام منبع – نیاز به بازنویسی')
+                ->toggle()
+                ->query(fn (Builder $query): Builder => $query->where('news.is_raw_source', true)),
             Filter::make('source')
                 ->label('منبع خبر')
                 ->schema([

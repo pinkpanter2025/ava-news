@@ -180,6 +180,10 @@ class NewsWorkflow
     /** قانون مشترک انتشار و زمان‌بندی: تصویر اصلی الزامی است */
     private function assertCanGoLive(News $news): void
     {
+        if ($news->is_raw_source) {
+            throw NewsWorkflowException::rawSource();
+        }
+
         if ($news->featured_media_id === null) {
             throw NewsWorkflowException::missingFeaturedImage();
         }

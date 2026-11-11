@@ -32,11 +32,60 @@ class AutoNewsCreator
     public function create(RssItem $item, array $result): News
     {
         $author = $this->author();
-        $categoryId = $this->categoryId($item, (string) ($result['category_slug'] ?? ''));
+        $data = $this->data($result, $this->categoryId($item, (string) ($result['category_slug'] ?? '')));
 
+        return DB::transaction(function () use ($item, $result, $data, $author): News {
+            $news = $this->formData->save(null, $data, $author);
+
+            // وضعیت و نشان‌ها: ساخت مستقیم «منتظر تأیید»؛ انتشار فقط با تأیید انسان از NewsWorkflow
+            $news->status = NewsStatus::Pending;
+            $news->is_auto_generated = true;
+            $news->rssItem()->associate($item);
+            $news->source_url = $item->original_url;
+            $news->save();
+
+            $this->syncTags($news, $result);
+
+            return $news;
+        });
+    }
+
+    /**
+     * بازنویسی واقعی یک خبر «متن خام منبع» با نتیجه‌ی هوش مصنوعی: متن جایگزین و قفل برداشته می‌شود؛ خبر «منتظر تأیید + نیاز به آپلود» می‌ماند.
+     * دسته همان دسته‌ی فعلی خبر است مگر دسته‌ی پیشنهادی هوش مصنوعی معتبر باشد (خبرِ «بدون دسته» از این راه دسته می‌گیرد).
+     *
+     * @param  array<string, mixed>  $result
+     */
+    public function rewrite(News $news, array $result): News
+    {
+        $author = $this->author();
+        $suggested = (string) ($result['category_slug'] ?? '') !== '' ? $this->visibleCategoryId((string) $result['category_slug']) : null;
+        $data = $this->data($result, $suggested ?? $news->category_id);
+
+        return DB::transaction(function () use ($news, $result, $data, $author): News {
+            $saved = $this->formData->save($news, $data, $author);
+
+            $saved->status = NewsStatus::Pending;
+            $saved->is_raw_source = false;
+            $saved->save();
+
+            $this->syncTags($saved, $result);
+
+            activity('news')->performedOn($saved)->event('raw_source_rewritten')->withProperties(['by' => 'ai'])->log('بازنویسی خبر «متن خام منبع» با هوش مصنوعی');
+
+            return $saved;
+        });
+    }
+
+    /**
+     * @param  array<string, mixed>  $result
+     * @return array<string, mixed>
+     */
+    private function data(array $result, int $categoryId): array
+    {
         $english = trim((string) ($result['title_en'] ?? '')) !== '' && trim((string) ($result['body_en_html'] ?? '')) !== '';
 
-        $data = [
+        return [
             'title' => ['fa' => (string) $result['title'], 'en' => $english ? (string) $result['title_en'] : null],
             'kicker' => ['fa' => (string) ($result['kicker'] ?? ''), 'en' => $english ? (string) ($result['kicker_en'] ?? '') : null],
             'lead' => ['fa' => (string) $result['lead'], 'en' => $english ? (string) ($result['lead_en'] ?? '') : null],
@@ -49,24 +98,23 @@ class AutoNewsCreator
             'type' => 'text',
             'en_enabled' => $english,
         ];
+    }
 
-        return DB::transaction(function () use ($item, $result, $data, $author): News {
-            $news = $this->formData->save(null, $data, $author);
+    /** @param  array<string, mixed>  $result */
+    private function syncTags(News $news, array $result): void
+    {
+        $tagIds = $this->tagIds(is_array($result['tags'] ?? null) ? $result['tags'] : []);
+        if ($tagIds !== []) {
+            $news->tags()->sync($tagIds);
+        }
+    }
 
-            // وضعیت و نشان‌ها: ساخت مستقیم «منتظر تأیید»؛ انتشار فقط با تأیید انسان از NewsWorkflow
-            $news->status = NewsStatus::Pending;
-            $news->is_auto_generated = true;
-            $news->rssItem()->associate($item);
-            $news->source_url = $item->original_url;
-            $news->save();
+    /** دسته‌ی پیشنهادی هوش مصنوعی اگر معتبر و قابل‌نمایش بود (وگرنه null) */
+    private function visibleCategoryId(string $slug): ?int
+    {
+        $id = Category::query()->publiclyVisible()->where('slug->fa', $slug)->value('id');
 
-            $tagIds = $this->tagIds(is_array($result['tags'] ?? null) ? $result['tags'] : []);
-            if ($tagIds !== []) {
-                $news->tags()->sync($tagIds);
-            }
-
-            return $news;
-        });
+        return is_int($id) ? $id : null;
     }
 
     /** نویسنده‌ی خبر خودکار: کاربر سیستمی «تحریریه آوا نیوز» (بدون امکان ورود؛ EditorialUserSeeder) */

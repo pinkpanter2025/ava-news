@@ -53,7 +53,7 @@ class PendingNewsQueueTest extends TestCase
         }
 
         // پیش‌فرض: تصویر، تیتر (با دسته زیرش)، برچسب‌ها، زمان؛ بقیه با «انتخاب ستون»
-        $this->assertSame(['thumb', 'title', 'flags', 'source', 'published_at'], $visible);
+        $this->assertSame(['thumb', 'title', 'flags', 'raw_source', 'source', 'published_at'], $visible);
         $this->assertEqualsCanonicalizing(['category', 'author.name', 'status', 'is_breaking', 'views_count', 'reject_reason'], $hidden);
         foreach ($table->getColumns() as $column) {
             if ($column->isToggledHiddenByDefault()) {

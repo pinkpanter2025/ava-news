@@ -34,6 +34,11 @@ class NewsObserver
 
     public function saving(News $news): void
     {
+        // لایه‌ی دوم قفل «متن خام منبع» (لایه‌ی اول NewsWorkflow و لایه‌ی آخر قید CHECK دیتابیس): با هر ذخیره‌ی مدل
+        if ($news->is_raw_source && in_array($news->status, NewsStatus::liveStatuses(), true)) {
+            throw NewsWorkflowException::rawSource();
+        }
+
         $this->assertLiveNewsHasFeaturedImage($news);
         $this->assertScheduledNewsHasFutureDate($news);
 

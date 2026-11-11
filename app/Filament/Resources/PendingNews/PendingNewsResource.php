@@ -88,7 +88,7 @@ class PendingNewsResource extends Resource
             )))
             ->recordActions([
                 // فقط آیکون سبز (با راهنمای شناور) تا ستون عملیات باریک بماند
-                NewsWorkflowActions::publish()->label('تأیید و انتشار')->modalHeading('تأیید و انتشار خبر؟')->iconButton()->tooltip('تأیید و انتشار'),
+                NewsWorkflowActions::publish()->label('تأیید و انتشار')->modalHeading('تأیید و انتشار خبر؟')->iconButton()->tooltip(fn (News $record): string => $record->is_raw_source ? 'این خبر متن خام منبع است و باید بازنویسی شود' : 'تأیید و انتشار'),
                 // ویرایش و رد در منوی کوچک تا ستون عملیات پهن نشود و جدول اسکرول افقی نگیرد
                 ActionGroup::make([
                     Action::make('edit')

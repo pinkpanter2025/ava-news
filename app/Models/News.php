@@ -38,6 +38,7 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property int|null $featured_media_id
  * @property CarbonInterface|null $published_at
  * @property CarbonInterface|null $content_updated_at
+ * @property bool $is_raw_source
  * @property int $reading_time
  * @property bool $en_enabled
  * @property int|null $seo_score امتیاز سئوی نسخه فارسی (۰ تا ۱۰۰)
@@ -49,7 +50,7 @@ use Spatie\Activitylog\Support\LogOptions;
  */
 #[Fillable(['title', 'kicker', 'lead', 'body', 'slug', 'seo_title', 'seo_description', 'focus_keyword', 'seo_score', 'seo_issues', 'type', 'status', 'reject_reason', 'is_breaking', 'en_enabled', 'breaking_until', 'category_id', 'author_id', 'featured_media_id', 'published_at', 'views_count', 'reading_time', 'is_auto_generated', 'rss_item_id', 'source_url'])]
 // فیلدهای داخلی (دلیل رد، نویسنده، منشأ خودکار، منبع) هرگز در toArray/JSON و پاسخ Inertia نمی‌آیند؛ دسترسی مستقیم به attribute همچنان کار می‌کند
-#[Hidden(['source_url', 'reject_reason', 'author_id', 'is_auto_generated', 'rss_item_id', 'search_title', 'search_lead'])]
+#[Hidden(['source_url', 'reject_reason', 'author_id', 'is_auto_generated', 'is_raw_source', 'rss_item_id', 'search_title', 'search_lead'])]
 #[ObservedBy(NewsObserver::class)]
 #[UsePolicy(NewsPolicy::class)]
 class News extends Model
@@ -62,7 +63,7 @@ class News extends Model
      */
     public function shouldBeSearchable(): bool
     {
-        return $this->status === NewsStatus::Published;
+        return $this->status === NewsStatus::Published && ! $this->is_raw_source;
     }
 
     /**
@@ -140,6 +141,7 @@ class News extends Model
             'breaking_until' => 'datetime',
             'published_at' => 'datetime',
             'content_updated_at' => 'datetime',
+            'is_raw_source' => 'boolean',
             'views_count' => 'integer',
             'reading_time' => 'integer',
             'is_auto_generated' => 'boolean',
@@ -192,6 +194,8 @@ class News extends Model
     {
         return $query
             ->where($query->qualifyColumn('status'), NewsStatus::Published->value)
+            // خبر «متن خام منبع» هرگز عمومی نیست، حتی اگر وضعیتش به هر راهی منتشرشده شده باشد
+            ->where($query->qualifyColumn('is_raw_source'), false)
             ->where($query->qualifyColumn('published_at'), '<=', now());
     }
 

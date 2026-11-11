@@ -10,6 +10,7 @@ use App\Models\AiJob;
 use App\Models\Category;
 use App\Models\RssFeed;
 use App\Models\RssItem;
+use App\Services\Ai\AiReadiness;
 use App\Services\Ai\Pipeline\AiBudget;
 use App\Services\Ai\Pipeline\AiCostCalculator;
 use App\Services\Dashboard\DashboardStats;
@@ -23,6 +24,7 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Livewire\Livewire;
+use Mockery\MockInterface;
 use Tests\Feature\Admin\InteractsWithAdminPanel;
 use Tests\TestCase;
 
@@ -42,6 +44,11 @@ class AiCostTest extends TestCase
 
         $this->setUpAdminPanel();
         $this->seed(DatabaseSeeder::class);
+        // ارائه‌دهنده‌ی واقعی با کلید آماده است (وگرنه خط تولید فقط «متن خام منبع» می‌سازد)؛ سرویس جعلی تست همان fake است
+        $this->mock(AiReadiness::class, function (MockInterface $mock): void {
+            $mock->shouldReceive('realProviderReady')->andReturn(true);
+            $mock->shouldReceive('warningWithoutNetwork')->andReturn(null);
+        });
         config(['automation.ai.url' => 'https://ai.example.org', 'automation.ai.secret' => self::SECRET]);
         $this->service = new App(new Config(['SHARED_SECRET' => self::SECRET, 'ALLOWED_PROVIDERS' => 'fake']), new Store(':memory:'));
         Http::fake(function (Request $request) {
