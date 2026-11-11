@@ -10,6 +10,8 @@ use App\Services\Backup\BackupCatalog;
 use App\Services\Backup\BackupSchedule;
 use App\Services\Backup\OffsiteCopier;
 use App\Services\Backup\RestoreService;
+use App\Services\Backup\SftpDestination;
+use App\Services\Backup\SftpSecrets;
 use App\Services\Backup\SiteBackupBuilder;
 use App\Services\System\StorageReport;
 use App\Support\PersianFormat;
@@ -17,6 +19,7 @@ use BackedEnum;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
@@ -69,7 +72,14 @@ class BackupManagement extends Page
 
     public function mount(): void
     {
-        $this->form->fill(app(BackupSchedule::class)->all());
+        $this->form->fill($this->formState());
+    }
+
+    /** @return array<string, mixed> */
+    private function formState(): array
+    {
+        // رمز و کلید SFTP هرگز در فرم پر نمی‌شود؛ فقط «تنظیم شده» نمایش داده می‌شود
+        return app(BackupSchedule::class)->all() + ['sftp_secrets' => ['password' => null, 'private_key' => null, 'passphrase' => null]];
     }
 
     public function showTab(string $tab): void
@@ -79,32 +89,97 @@ class BackupManagement extends Page
 
     public function form(Schema $schema): Schema
     {
-        $types = [SiteBackupBuilder::TYPE_FULL => 'پشتیبان کامل (دیتابیس + همه‌ی فایل‌ها)', SiteBackupBuilder::TYPE_DB => 'پشتیبان فقط دیتابیس'];
-        $sections = [];
+        $sections = [
+            Section::make('حالت پشتیبان‌گیری')->schema([
+                Select::make('mode')
+                    ->label('حالت فعال')
+                    ->options([BackupSchedule::MODE_SIMPLE => 'ساده: کامل و فقط دیتابیس، هر کدام با برنامه‌ی خودش', BackupSchedule::MODE_WEEKLY_DIFF => 'فول هفتگی + تغییرات روزانه'])
+                    ->helperText('در حالت دوم، فول فقط هفته‌ای یک بار گرفته می‌شود و بقیه‌ی روزها فقط فایل‌ها و رسانه‌های تازه یا تغییرکرده (نسبت به آخرین فول) به‌همراه دیتابیس کامل فشرده ذخیره می‌شود؛ حجم و زمان بسیار کمتر است.')
+                    ->required()
+                    ->native(false)
+                    ->live(),
+            ]),
+        ];
+
+        $types = [
+            SiteBackupBuilder::TYPE_FULL => 'پشتیبان کامل (دیتابیس + همه‌ی فایل‌ها)',
+            SiteBackupBuilder::TYPE_DB => 'پشتیبان فقط دیتابیس',
+            SiteBackupBuilder::TYPE_DIFF => 'تغییرات روزانه (دیتابیس کامل + فایل‌های تازه یا تغییرکرده)',
+        ];
 
         foreach ($types as $key => $title) {
-            $sections[] = Section::make($title)->columns(2)->schema([
-                Toggle::make("{$key}.enabled")->label('روشن')->columnSpanFull(),
-                Select::make("{$key}.frequency")->label('تکرار')->options([BackupSchedule::DAILY => 'روزانه', BackupSchedule::WEEKLY => 'هفتگی', BackupSchedule::MONTHLY => 'ماهانه'])->required()->native(false)->live(),
-                TextInput::make("{$key}.time")->label('ساعت اجرا (به‌وقت سرور)')->type('time')->required(),
-                CheckboxList::make("{$key}.weekdays")->label('روزهای هفته')->options(BackupSchedule::WEEKDAYS)->columns(4)->columnSpanFull()
-                    ->visible(fn (Get $get): bool => $get("{$key}.frequency") === BackupSchedule::WEEKLY),
-                Select::make("{$key}.day_of_month")->label('روز ماه')->options(array_combine(range(1, 31), array_map('strval', range(1, 31))))->native(false)
-                    ->helperText('در ماهی که این روز را ندارد، آخرین روز همان ماه اجرا می‌شود.')
-                    ->visible(fn (Get $get): bool => $get("{$key}.frequency") === BackupSchedule::MONTHLY),
-                ...$this->keepFields($key),
-            ]);
+            $isDiff = $key === SiteBackupBuilder::TYPE_DIFF;
+            $weeklyDiff = fn (Get $get): bool => $get('mode') === BackupSchedule::MODE_WEEKLY_DIFF;
+
+            $sections[] = Section::make($title)->columns(2)
+                ->visible($isDiff ? $weeklyDiff : true)
+                ->schema([
+                    Toggle::make("{$key}.enabled")->label('روشن')->columnSpanFull(),
+                    // تغییرات: هر روز غیر از روز فول؛ تکرار و روزش جدا انتخاب نمی‌شود
+                    ...($isDiff ? [] : [
+                        Select::make("{$key}.frequency")->label('تکرار')->options([BackupSchedule::DAILY => 'روزانه', BackupSchedule::WEEKLY => 'هفتگی', BackupSchedule::MONTHLY => 'ماهانه'])->required()->native(false)->live()
+                            ->visible(fn (Get $get): bool => $key !== SiteBackupBuilder::TYPE_FULL || $get('mode') !== BackupSchedule::MODE_WEEKLY_DIFF),
+                    ]),
+                    TextInput::make("{$key}.time")->label('ساعت اجرا (به‌وقت سرور)')->type('time')->required(),
+                    // فول هفتگی در حالت تغییرات: یک روز مشخص
+                    ...($key === SiteBackupBuilder::TYPE_FULL ? [
+                        Select::make("{$key}.weekdays.0")->label('روز هفته‌ی فول')->options(BackupSchedule::WEEKDAYS)->native(false)->required()->visible($weeklyDiff),
+                    ] : []),
+                    CheckboxList::make("{$key}.weekdays")->label('روزهای هفته')->options(BackupSchedule::WEEKDAYS)->columns(4)->columnSpanFull()
+                        ->visible(fn (Get $get): bool => ! $isDiff && $get("{$key}.frequency") === BackupSchedule::WEEKLY && ($key !== SiteBackupBuilder::TYPE_FULL || $get('mode') !== BackupSchedule::MODE_WEEKLY_DIFF)),
+                    Select::make("{$key}.day_of_month")->label('روز ماه')->options(array_combine(range(1, 31), array_map('strval', range(1, 31))))->native(false)
+                        ->helperText('در ماهی که این روز را ندارد، آخرین روز همان ماه اجرا می‌شود.')
+                        ->visible(fn (Get $get): bool => ! $isDiff && $get("{$key}.frequency") === BackupSchedule::MONTHLY && ($key !== SiteBackupBuilder::TYPE_FULL || $get('mode') !== BackupSchedule::MODE_WEEKLY_DIFF)),
+                    ...($isDiff ? [] : $this->keepFields($key)),
+                    // «کپی به این مقصد» برای همین نوع پشتیبان؛ فقط روی مقصدِ روشن اثر دارد
+                    Toggle::make("{$key}.offsite.s3")->label('کپی به S3'),
+                    Toggle::make("{$key}.offsite.ftp")->label('کپی به FTP'),
+                    Toggle::make("{$key}.offsite.sftp")->label('کپی به SFTP'),
+                ]);
         }
 
-        $sections[] = Section::make('کپی بیرونی (خارج از این سرور)')->columns(2)->schema([
-            Text::make(fn (): string => collect(BackupSchedule::OFFSITE_DISKS)->map(fn (string $label, string $disk): string => $label.': '.(OffsiteCopier::driversInstalled()[$disk] ? 'پکیج نصب است' : 'پکیج نصب نیست (مدیر فنی باید نصب کند)'))->implode(' — '))->columnSpanFull(),
-            Toggle::make('offsite.enabled')->label('کپی بیرونی روشن')->columnSpanFull(),
-            Select::make('offsite.disk')->label('نوع مقصد')->options(BackupSchedule::OFFSITE_DISKS)->required()->native(false),
-            TextInput::make('offsite.path')->label('پوشه در مقصد')->maxLength(100)->regex('/^[A-Za-z0-9_\-\/]+$/')->helperText('فقط حرف انگلیسی، عدد، - _ و /'),
-            ...$this->keepFields('offsite', 'نگهداری روی مقصد'),
-        ]);
+        $sections[] = Section::make('مقصدهای بیرونی (خارج از این سرور)')
+            ->description('هر مقصد جدا روشن/خاموش می‌شود و نگهداری جدا دارد. این‌که کدام نوع پشتیبان به کدام مقصد برود را تیک «کپی به …» در هر نوع تعیین می‌کند.')
+            ->schema([
+                Text::make(fn (): string => collect(BackupSchedule::DESTINATIONS)->map(fn (string $label, string $name): string => $label.': '.(OffsiteCopier::driversInstalled()[$name] ? 'پکیج نصب است' : 'پکیج نصب نیست'))->implode(' — '))->columnSpanFull(),
+                $this->destinationSection('s3', 'S3 (اتصال از AWS_* در env سرور)'),
+                $this->destinationSection('ftp', 'FTP (اتصال از FTP_* در env سرور)'),
+                $this->destinationSection('sftp', 'SFTP (سرور دیگر با SSH)', sftp: true),
+            ]);
 
         return $schema->components($sections)->statePath('data');
+    }
+
+    /** @return Section بخش یک مقصد بیرونی */
+    private function destinationSection(string $key, string $title, bool $sftp = false): Section
+    {
+        $statePath = "destinations.{$key}";
+        $secrets = app(SftpSecrets::class);
+
+        return Section::make($title)->columns(2)->collapsible()->schema([
+            Toggle::make("{$statePath}.enabled")->label('روشن')->columnSpanFull(),
+            ...($sftp ? [
+                TextInput::make("{$statePath}.host")->label('میزبان (نام یا IP)')->maxLength(253)->extraInputAttributes(['dir' => 'ltr']),
+                TextInput::make("{$statePath}.port")->label('پورت')->numeric()->integer()->minValue(1)->maxValue(65535)->default(22),
+                TextInput::make("{$statePath}.username")->label('نام کاربری')->maxLength(64)->extraInputAttributes(['dir' => 'ltr', 'autocomplete' => 'off']),
+                Select::make("{$statePath}.auth_type")->label('ورود با')->options(['password' => 'رمز', 'key' => 'کلید خصوصی'])->native(false)->live(),
+                TextInput::make('sftp_secrets.password')->label('رمز')->password()->revealable()->maxLength(400)->dehydrated()
+                    ->placeholder(fn (): string => $secrets->get('password') !== null ? 'تنظیم شده؛ برای تغییر مقدار تازه بنویسید' : '')
+                    ->extraInputAttributes(['autocomplete' => 'new-password', 'dir' => 'ltr'])
+                    ->visible(fn (Get $get): bool => $get("{$statePath}.auth_type") !== 'key'),
+                Textarea::make('sftp_secrets.private_key')->label('کلید خصوصی (OpenSSH یا PEM)')->rows(4)->maxLength(10000)->dehydrated()
+                    ->placeholder(fn (): string => $secrets->get('private_key') !== null ? 'تنظیم شده؛ برای تغییر کلید تازه را بچسبانید' : '')
+                    ->extraInputAttributes(['autocomplete' => 'off', 'dir' => 'ltr'])
+                    ->visible(fn (Get $get): bool => $get("{$statePath}.auth_type") === 'key'),
+                TextInput::make('sftp_secrets.passphrase')->label('رمز کلید خصوصی (اگر دارد)')->password()->revealable()->maxLength(400)->dehydrated()
+                    ->placeholder(fn (): string => $secrets->get('passphrase') !== null ? 'تنظیم شده' : '')
+                    ->extraInputAttributes(['autocomplete' => 'new-password', 'dir' => 'ltr'])
+                    ->visible(fn (Get $get): bool => $get("{$statePath}.auth_type") === 'key'),
+                Text::make(fn (): string => 'اثرانگشت کلید سرور: '.(app(BackupSchedule::class)->destination('sftp')['host_fingerprint'] ?: 'هنوز ذخیره نشده (با «تست اتصال» بار اول ذخیره می‌شود)'))->columnSpanFull(),
+            ] : []),
+            TextInput::make("{$statePath}.path")->label($sftp ? 'مسیر روی سرور' : 'پوشه در مقصد')->maxLength(200)->extraInputAttributes(['dir' => 'ltr'])->helperText('فقط حرف انگلیسی، عدد و - _ . /'),
+            ...$this->keepFields($statePath, 'نگهداری روی این مقصد'),
+        ]);
     }
 
     /** @return list<mixed> فیلدهای نگهداری (به تعداد یا به روز) */
@@ -126,14 +201,78 @@ class BackupManagement extends Page
 
         /** @var array<string, mixed> $state */
         $state = $this->form->getState();
-        $saved = app(BackupSchedule::class)->save($state);
-        $this->form->fill($saved);
 
-        // مقدار تنظیم‌ها (مثل مسیر مقصد) در لاگ نمی‌آید؛ فقط خلاصه‌ی روشن/خاموش
+        // رمز و کلید SFTP جدا و رمزنگاری‌شده ذخیره می‌شود؛ مقدار خالی یعنی بدون تغییر
+        $secrets = app(SftpSecrets::class);
+        foreach (SftpSecrets::FIELDS as $field) {
+            $secrets->set($field, is_string($state['sftp_secrets'][$field] ?? null) ? $state['sftp_secrets'][$field] : null);
+        }
+        unset($state['sftp_secrets']);
+
+        $saved = app(BackupSchedule::class)->save($state);
+        $this->form->fill($this->formState());
+
+        // مقدار تنظیم‌ها (مسیر، میزبان، رمز) در لاگ نمی‌آید؛ فقط خلاصه‌ی روشن/خاموش
         activity('backups')->causedBy(Filament::auth()->user())->event('schedule_updated')
-            ->withProperties(['full' => $saved['full']['enabled'], 'db' => $saved['db']['enabled'], 'offsite' => $saved['offsite']['enabled']])->log('تغییر زمان‌بندی پشتیبان‌گیری');
+            ->withProperties(['mode' => $saved['mode'], 'full' => $saved['full']['enabled'], 'db' => $saved['db']['enabled'], 'diff' => $saved['diff']['enabled'], 'destinations' => array_map(fn (array $d): bool => $d['enabled'], $saved['destinations'])])
+            ->log('تغییر زمان‌بندی پشتیبان‌گیری');
 
         Notification::make()->success()->title('زمان‌بندی ذخیره شد')->send();
+    }
+
+    /** «تست اتصال» یک مقصد (S3، FTP یا SFTP): فایل کوچک می‌نویسد و پاک می‌کند */
+    public function testDestination(string $destination): void
+    {
+        abort_unless(self::canAccess() && array_key_exists($destination, BackupSchedule::DESTINATIONS), 403);
+
+        if ($destination === 'sftp') {
+            $result = app(SftpDestination::class)->test();
+
+            if ($result['ok']) {
+                Notification::make()->success()->title('اتصال SFTP برقرار است')
+                    ->body($result['learned'] ? 'اثرانگشت کلید سرور ذخیره شد: '.$result['fingerprint'].' — اگر با اثرانگشت سرورتان نمی‌خواند، «پذیرفتن اثرانگشت جدید» و تنظیمات را اصلاح کنید.' : 'اثرانگشت کلید سرور با مقدار ذخیره‌شده یکی است.')->send();
+            } else {
+                Notification::make()->danger()->title('اتصال SFTP ناموفق بود')->body((string) $result['error'])->send();
+            }
+
+            $this->form->fill($this->formState());
+
+            return;
+        }
+
+        $result = app(OffsiteCopier::class)->test($destination);
+        $result['ok']
+            ? Notification::make()->success()->title('اتصال '.BackupSchedule::DESTINATIONS[$destination].' برقرار است')->send()
+            : Notification::make()->danger()->title('اتصال '.BackupSchedule::DESTINATIONS[$destination].' ناموفق بود')->body((string) $result['error'])->send();
+    }
+
+    /** مدیر کل اثرانگشت جدید سرور SFTP را (بعد از اطمینان از تغییر سرور) می‌پذیرد */
+    public function acceptSftpFingerprint(): void
+    {
+        abort_unless(self::canAccess(), 403);
+
+        app(SftpDestination::class)->acceptNewFingerprint();
+        activity('backups')->causedBy(Filament::auth()->user())->event('sftp_fingerprint_reset')->log('پذیرفتن اثرانگشت جدید سرور SFTP');
+        Notification::make()->warning()->title('اثرانگشت قبلی پاک شد')->body('«تست اتصال SFTP» را بزنید تا اثرانگشت تازه ذخیره شود.')->send();
+        $this->form->fill($this->formState());
+    }
+
+    /** حذف رمز و کلید ذخیره‌شده‌ی SFTP */
+    public function clearSftpSecrets(): void
+    {
+        abort_unless(self::canAccess(), 403);
+
+        foreach (SftpSecrets::FIELDS as $field) {
+            app(SftpSecrets::class)->forget($field);
+        }
+        activity('backups')->causedBy(Filament::auth()->user())->event('sftp_secrets_cleared')->log('حذف رمز و کلید SFTP');
+        Notification::make()->success()->title('رمز و کلید SFTP حذف شد')->send();
+    }
+
+    /** هشدار تغییر اثرانگشت SFTP (برای صفحه) */
+    public function sftpAlert(): ?string
+    {
+        return app(SftpDestination::class)->alert();
     }
 
     /**
@@ -145,8 +284,10 @@ class BackupManagement extends Page
     {
         $schedule = app(BackupSchedule::class);
         $rows = [];
+        $types = [SiteBackupBuilder::TYPE_FULL => 'کامل', SiteBackupBuilder::TYPE_DB => 'فقط دیتابیس'];
+        $schedule->mode() === BackupSchedule::MODE_WEEKLY_DIFF && $types[SiteBackupBuilder::TYPE_DIFF] = 'تغییرات روزانه';
 
-        foreach ([SiteBackupBuilder::TYPE_FULL => 'کامل', SiteBackupBuilder::TYPE_DB => 'فقط دیتابیس'] as $type => $label) {
+        foreach ($types as $type => $label) {
             $next = $schedule->nextRun($type);
             $last = $schedule->lastSuccess($type);
             $rows[] = [
@@ -161,6 +302,44 @@ class BackupManagement extends Page
         return $rows;
     }
 
+    /**
+     * جدول شفاف مقصد: هر نوع پشتیبان کجا ذخیره می‌شود (محلی یا محلی + کدام مقصد بیرونی) و چند نسخه نگه داشته می‌شود.
+     *
+     * @return list<array{label: string, active: bool, where: string, keep: string}>
+     */
+    public function destinationTable(): array
+    {
+        $schedule = app(BackupSchedule::class);
+        $weeklyDiff = $schedule->mode() === BackupSchedule::MODE_WEEKLY_DIFF;
+        $rows = [];
+        $labels = [SiteBackupBuilder::TYPE_DB => 'دیتابیس (فقط دیتابیس)', SiteBackupBuilder::TYPE_FULL => $weeklyDiff ? 'فول هفتگی (دیتابیس + رسانه و فایل‌ها)' : 'کامل (دیتابیس + رسانه و فایل‌ها)'];
+        $weeklyDiff && $labels[SiteBackupBuilder::TYPE_DIFF] = 'تغییرات روزانه (دیتابیس کامل + رسانه و فایل‌های تغییرکرده)';
+
+        foreach ($labels as $type => $label) {
+            $job = $schedule->job($type);
+            $targets = array_map(fn (string $name): string => BackupSchedule::DESTINATIONS[$name], $schedule->targetsFor($type));
+            $keepLocal = match (true) {
+                $type === SiteBackupBuilder::TYPE_DIFF => 'همراه زنجیره‌ی فولِ پایه (با پاک شدن فول، تغییراتش هم پاک می‌شود)',
+                $job['keep_mode'] === BackupSchedule::KEEP_DAYS => PersianFormat::number((int) $job['keep_days']).' روز',
+                default => PersianFormat::number((int) $job['keep_count']).' نسخه',
+            };
+            $keepRemote = [];
+            foreach ($schedule->targetsFor($type) as $name) {
+                $destination = $schedule->destination($name);
+                $keepRemote[] = BackupSchedule::DESTINATIONS[$name].': '.($destination['keep_mode'] === BackupSchedule::KEEP_DAYS ? PersianFormat::number((int) $destination['keep_days']).' روز' : PersianFormat::number((int) $destination['keep_count']).' نسخه');
+            }
+
+            $rows[] = [
+                'label' => $label,
+                'active' => (bool) $job['enabled'],
+                'where' => $targets === [] ? 'فقط محلی (روی همین سرور)' : 'محلی + '.implode('، ', $targets),
+                'keep' => 'محلی: '.$keepLocal.($keepRemote === [] ? '' : ' — '.implode('، ', $keepRemote)),
+            ];
+        }
+
+        return $rows;
+    }
+
     public static function canAccess(): bool
     {
         $user = Filament::auth()->user();
@@ -169,12 +348,12 @@ class BackupManagement extends Page
     }
 
     /** برچسب فارسی نوع پشتیبان */
-    private const TYPE_LABELS = ['full' => 'کامل', 'db' => 'فقط دیتابیس', 'safety' => 'ایمنی (پیش از بازگردانی)', 'legacy' => 'قدیمی (فقط دیتابیس)'];
+    private const TYPE_LABELS = ['full' => 'کامل', 'db' => 'فقط دیتابیس', 'diff' => 'تغییرات روزانه', 'safety' => 'ایمنی (پیش از بازگردانی)', 'legacy' => 'قدیمی (فقط دیتابیس)'];
 
     /** برچسب فارسی سلامت */
     private const HEALTH_LABELS = ['healthy' => 'سالم', 'damaged' => 'خراب', 'unchecked' => 'بررسی‌نشده'];
 
-    /** @return list<array{name: string, size: string, date: string, type: string, type_label: string, legacy: bool, health: string, health_label: string, problems: list<string>, parts: list<string>, news: ?int, media: ?int, files: ?int}> */
+    /** @return list<array{name: string, size: string, date: string, type: string, type_label: string, legacy: bool, health: string, health_label: string, problems: list<string>, parts: list<string>,offsite: list<array{label: string, ok: bool, text: string}>, base: ?string, news: ?int, media: ?int, files: ?int}> */
     public function backups(): array
     {
         return array_map(fn (array $backup): array => [
@@ -188,10 +367,33 @@ class BackupManagement extends Page
             'health_label' => self::HEALTH_LABELS[$backup['health']] ?? $backup['health'],
             'problems' => array_slice($backup['problems'], 0, 3),
             'parts' => $backup['parts'],
+            'offsite' => $this->offsiteRows($backup['offsite']),
+            'base' => $backup['base'],
             'news' => $backup['counts']['news'] ?? null,
             'media' => $backup['counts']['media'] ?? null,
             'files' => $backup['counts']['files'] ?? null,
         ], app(BackupCatalog::class)->all());
+    }
+
+    /**
+     * وضعیت کپی بیرونی هر پشتیبان برای نمایش: مقصد، موفق یا ناموفق و دلیل.
+     *
+     * @param  array<string, array{ok: bool, at: string, error: string|null}>  $offsite
+     * @return list<array{label: string, ok: bool, text: string}>
+     */
+    private function offsiteRows(array $offsite): array
+    {
+        $rows = [];
+
+        foreach ($offsite as $destination => $result) {
+            $rows[] = [
+                'label' => BackupSchedule::DESTINATIONS[$destination] ?? $destination,
+                'ok' => $result['ok'],
+                'text' => $result['ok'] ? 'ارسال شد' : 'ناموفق'.($result['error'] !== null ? ': '.$result['error'] : ''),
+            ];
+        }
+
+        return $rows;
     }
 
     /**

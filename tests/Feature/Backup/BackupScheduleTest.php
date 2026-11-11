@@ -64,7 +64,8 @@ class BackupScheduleTest extends TestCase
         $this->assertSame('daily', $all['db']['frequency']);
         $this->assertSame('03:00', $all['db']['time']);
         $this->assertSame(7, $all['db']['keep_count']);
-        $this->assertFalse($all['offsite']['enabled']);
+        $this->assertFalse($all['destinations']['s3']['enabled']);
+        $this->assertSame('simple', $all['mode']);
     }
 
     public function test_saved_values_are_stored_in_settings_table_and_override_config(): void
@@ -84,7 +85,7 @@ class BackupScheduleTest extends TestCase
     {
         $saved = $this->schedule->save([
             'full' => ['frequency' => 'hourly', 'time' => '25:99', 'weekdays' => [9, 'x'], 'day_of_month' => 99, 'keep_mode' => 'forever', 'keep_count' => 0, 'keep_days' => 99999],
-            'offsite' => ['disk' => 'dropbox', 'path' => '../etc', 'enabled' => true],
+            'destinations' => ['s3' => ['path' => '../etc', 'enabled' => true]],
         ]);
 
         $this->assertSame('weekly', $saved['full']['frequency']);
@@ -94,8 +95,7 @@ class BackupScheduleTest extends TestCase
         $this->assertSame('count', $saved['full']['keep_mode']);
         $this->assertSame(1, $saved['full']['keep_count']);
         $this->assertSame(3650, $saved['full']['keep_days']);
-        $this->assertSame('s3', $saved['offsite']['disk']);
-        $this->assertSame('ava-news', $saved['offsite']['path']);
+        $this->assertSame('ava-news', $saved['destinations']['s3']['path']);
     }
 
     // ---- نوبت اجرا ----
@@ -233,11 +233,11 @@ class BackupScheduleTest extends TestCase
         // خاموش: هیچ‌چیز پاک نمی‌شود
         $this->assertSame([], app(OffsiteCopier::class)->prune());
 
-        $this->schedule->save(['offsite' => ['enabled' => true, 'disk' => 's3', 'path' => 'site', 'keep_mode' => 'count', 'keep_count' => 2]]);
+        $this->schedule->save(['destinations' => ['s3' => ['enabled' => true, 'path' => 'site', 'keep_mode' => 'count', 'keep_count' => 2]]]);
         $this->assertSame(['ava-news-db-2026-10-01-03-00-00'], app(OffsiteCopier::class)->prune(dryRun: true));
         $this->assertTrue($disk->exists('site/ava-news-db-2026-10-01-03-00-00.zip'), 'dry-run چیزی پاک نمی‌کند');
 
-        $this->schedule->save(['offsite' => ['enabled' => true, 'disk' => 's3', 'path' => 'site', 'keep_mode' => 'days', 'keep_days' => 20]]);
+        $this->schedule->save(['destinations' => ['s3' => ['enabled' => true, 'path' => 'site', 'keep_mode' => 'days', 'keep_days' => 20]]]);
         app(OffsiteCopier::class)->prune();
 
         $this->assertFalse($disk->exists('site/ava-news-db-2026-10-01-03-00-00.zip'));
@@ -250,9 +250,9 @@ class BackupScheduleTest extends TestCase
     public function test_offsite_off_by_default_enabled_by_panel_setting(): void
     {
         $this->assertFalse(app(OffsiteCopier::class)->enabled());
-        $this->schedule->save(['offsite' => ['enabled' => true, 'disk' => 'ftp', 'path' => 'a/b']]);
+        $this->schedule->save(['destinations' => ['ftp' => ['enabled' => true, 'path' => 'a/b']]]);
         $this->assertTrue(app(OffsiteCopier::class)->enabled());
-        $this->assertSame('a/b', $this->schedule->offsite()['path']);
+        $this->assertSame('a/b', $this->schedule->destination('ftp')['path']);
     }
 
     // ---- پنل ----
@@ -268,8 +268,8 @@ class BackupScheduleTest extends TestCase
         Livewire::test(BackupManagement::class)
             ->call('showTab', 'schedule')
             ->assertSee('بکاپ بعدی')
-            ->assertSee('کپی بیرونی')
-            ->fillForm(['db.frequency' => 'weekly', 'db.weekdays' => [6, 1], 'db.time' => '04:20', 'db.keep_mode' => 'days', 'db.keep_days' => 21, 'full.enabled' => false, 'offsite.enabled' => true, 'offsite.disk' => 's3', 'offsite.path' => 'my-site'])
+            ->assertSee('مقصدهای بیرونی')
+            ->fillForm(['db.frequency' => 'weekly', 'db.weekdays' => [6, 1], 'db.time' => '04:20', 'db.keep_mode' => 'days', 'db.keep_days' => 21, 'full.enabled' => false, 'destinations.s3.enabled' => true, 'destinations.s3.path' => 'my-site'])
             ->call('saveSchedule')
             ->assertHasNoFormErrors();
 
@@ -279,7 +279,7 @@ class BackupScheduleTest extends TestCase
         $this->assertSame('04:20', $saved['db']['time']);
         $this->assertSame(21, $saved['db']['keep_days']);
         $this->assertFalse($saved['full']['enabled']);
-        $this->assertSame('my-site', $saved['offsite']['path']);
+        $this->assertSame('my-site', $saved['destinations']['s3']['path']);
         $this->assertDatabaseHas('activity_log', ['event' => 'schedule_updated']);
     }
 

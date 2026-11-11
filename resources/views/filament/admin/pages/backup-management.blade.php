@@ -25,9 +25,38 @@
                     @endforeach
                 </fieldset>
 
+                @if ($this->sftpAlert() !== null)
+                    <div style="border:2px solid #dc2626;border-radius:.5rem;padding:.75rem 1rem;color:#dc2626;font-weight:700;" data-sftp-alert>
+                        {{ $this->sftpAlert() }}
+                        <div style="margin-top:.5rem;"><x-filament::button wire:click="acceptSftpFingerprint" color="danger" size="sm">پذیرفتن اثرانگشت جدید</x-filament::button></div>
+                    </div>
+                @endif
+
+                <fieldset style="border:1px solid rgba(128,128,128,.3);border-radius:.5rem;padding:.75rem 1rem;" data-destination-table>
+                    <legend style="font-weight:700;padding:0 .5rem;">هر پشتیبان کجا ذخیره می‌شود؟</legend>
+                    <table style="width:100%;border-collapse:collapse;font-size:.9rem;">
+                        <thead><tr style="text-align:right;"><th style="padding:.3rem;">نوع پشتیبان</th><th style="padding:.3rem;">مقصد</th><th style="padding:.3rem;">نگهداری</th></tr></thead>
+                        <tbody>
+                            @foreach ($this->destinationTable() as $row)
+                                <tr style="border-top:1px solid rgba(128,128,128,.2);{{ $row['active'] ? '' : 'opacity:.55;' }}" data-dest-row>
+                                    <td style="padding:.3rem;"><strong>{{ $row['label'] }}</strong>@unless ($row['active']) <span style="font-size:.8rem;">(خاموش)</span> @endunless</td>
+                                    <td style="padding:.3rem;">{{ $row['where'] }}</td>
+                                    <td style="padding:.3rem;">{{ $row['keep'] }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </fieldset>
+
                 <form wire:submit="saveSchedule" style="display:grid;gap:1rem;">
                     {{ $this->form }}
-                    <div><x-filament::button type="submit">ذخیره‌ی زمان‌بندی</x-filament::button></div>
+                    <div style="display:flex;flex-wrap:wrap;gap:.5rem;">
+                        <x-filament::button type="submit">ذخیره‌ی زمان‌بندی</x-filament::button>
+                        <x-filament::button type="button" wire:click="testDestination('s3')" color="gray">تست اتصال S3</x-filament::button>
+                        <x-filament::button type="button" wire:click="testDestination('ftp')" color="gray">تست اتصال FTP</x-filament::button>
+                        <x-filament::button type="button" wire:click="testDestination('sftp')" color="gray">تست اتصال SFTP</x-filament::button>
+                        <x-filament::button type="button" wire:click="clearSftpSecrets" color="gray" wire:confirm="رمز و کلید ذخیره‌شده‌ی SFTP حذف شود؟">حذف رمز و کلید SFTP</x-filament::button>
+                    </div>
                 </form>
             </div>
         @else
@@ -52,6 +81,17 @@
                             {{ $backup['type_label'] }} — {{ $backup['date'] }} — <span dir="ltr">{{ $backup['size'] }}</span>
                             @if (count($backup['parts']) > 1) — {{ count($backup['parts']) }} تکه @endif
                             @if ($backup['news'] !== null) — {{ $backup['news'] }} خبر، {{ $backup['media'] }} رسانه، {{ $backup['files'] }} فایل @endif
+                        </div>
+                        @if ($backup['base'] !== null)
+                            <div style="font-size:.85rem;opacity:.8;">بر پایه‌ی کامل: <span dir="ltr">{{ $backup['base'] }}</span></div>
+                        @endif
+                        <div style="font-size:.85rem;margin-top:.15rem;" data-offsite>
+                            مقصد: <strong>محلی</strong>
+                            @forelse ($backup['offsite'] as $row)
+                                — <span data-offsite-row="{{ $row['label'] }}" style="color:{{ $row['ok'] ? '#16a34a' : '#dc2626' }};">{{ $row['label'] }}: {{ $row['text'] }}</span>
+                            @empty
+                                (کپی بیرونی نشده)
+                            @endforelse
                         </div>
                         <div style="font-size:.85rem;margin-top:.15rem;" data-health="{{ $backup['health'] }}">
                             سلامت:

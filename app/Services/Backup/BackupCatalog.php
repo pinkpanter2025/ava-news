@@ -32,7 +32,7 @@ class BackupCatalog
     /**
      * جدیدترین اول.
      *
-     * @return list<array{name: string, size: int, created_at: CarbonImmutable, type: string, legacy: bool, parts: list<string>, health: string, health_checked_at: ?CarbonImmutable, problems: list<string>, counts: array<string, int>}>
+     * @return list<array{name: string, size: int, created_at: CarbonImmutable, type: string, legacy: bool, parts: list<string>, health: string, health_checked_at: ?CarbonImmutable, problems: list<string>, counts: array<string, int>, base: ?string, offsite: array<string, array{ok: bool, at: string, error: string|null}>}>
      */
     public function all(): array
     {
@@ -87,6 +87,9 @@ class BackupCatalog
                 'health_checked_at' => isset($health['checked_at']) ? CarbonImmutable::parse((string) $health['checked_at'])->setTimezone((string) config('app.timezone')) : null,
                 'problems' => $problems,
                 'counts' => array_map('intval', (array) ($meta['counts'] ?? [])),
+                // نوع «تغییرات» (diff): نام کامل پایه‌اش؛ کپی بیرونی: نتیجه‌ی هر مقصد {ok, at, error}
+                'base' => isset($meta['base']) ? (string) $meta['base'] : null,
+                'offsite' => $this->readOffsite($name),
             ];
         }
 
@@ -107,6 +110,8 @@ class BackupCatalog
                 'health_checked_at' => null,
                 'problems' => [],
                 'counts' => [],
+                'base' => null,
+                'offsite' => [],
             ];
         }
 
@@ -209,11 +214,39 @@ class BackupCatalog
         }
 
         $files = array_map(fn (string $part): string => self::DIRECTORY.'/'.$part, $set['parts']);
-        foreach (['.meta.json', '.manifest.json', '.health.json'] as $suffix) {
+        foreach (['.meta.json', '.manifest.json', '.health.json', '.offsite.json'] as $suffix) {
             $files[] = self::DIRECTORY.'/'.$name.$suffix;
         }
 
         return array_values($files);
+    }
+
+    /**
+     * نتیجه‌ی کپی بیرونی هر مقصد برای یک پشتیبان.
+     *
+     * @return array<string, array{ok: bool, at: string, error: string|null}>
+     */
+    private function readOffsite(string $name): array
+    {
+        $data = $this->readJson(self::DIRECTORY.'/'.$name.'.offsite.json');
+        $result = [];
+
+        foreach ((array) $data as $destination => $row) {
+            if (is_array($row)) {
+                $result[(string) $destination] = ['ok' => (bool) ($row['ok'] ?? false), 'at' => (string) ($row['at'] ?? ''), 'error' => isset($row['error']) ? (string) $row['error'] : null];
+            }
+        }
+
+        return $result;
+    }
+
+    /** نتیجه‌ی کپی به یک مقصد را کنار پشتیبان ثبت می‌کند (فقط متن فارسی کوتاه، بدون جزئیات فنی) */
+    public function recordOffsite(string $name, string $destination, bool $ok, ?string $error = null): void
+    {
+        $current = $this->readJson(self::DIRECTORY.'/'.$name.'.offsite.json') ?? [];
+        $current[$destination] = ['ok' => $ok, 'at' => now()->toIso8601String(), 'error' => $error === null ? null : mb_substr($error, 0, 200)];
+
+        Storage::disk(self::DISK)->put(self::DIRECTORY.'/'.$name.'.offsite.json', (string) json_encode($current, JSON_UNESCAPED_UNICODE));
     }
 
     /** @return array<string, mixed>|null */

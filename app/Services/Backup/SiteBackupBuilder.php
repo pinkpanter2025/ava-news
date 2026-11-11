@@ -30,7 +30,10 @@ class SiteBackupBuilder
     /** پشتیبان ایمنی پیش از بازگردانی: همان «کامل»، فقط برای نگهداری جدا نشان‌گذاری می‌شود */
     public const TYPE_SAFETY = 'safety';
 
-    public const TYPES = [self::TYPE_FULL, self::TYPE_DB, self::TYPE_SAFETY];
+    /** تغییرات روزانه: دیتابیس کامل + فقط فایل‌های تازه یا تغییرکرده نسبت به آخرین «کامل» (با checksum) */
+    public const TYPE_DIFF = 'diff';
+
+    public const TYPES = [self::TYPE_FULL, self::TYPE_DB, self::TYPE_SAFETY, self::TYPE_DIFF];
 
     public const FORMAT = 1;
 

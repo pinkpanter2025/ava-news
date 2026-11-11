@@ -443,13 +443,13 @@ class SiteBackupTest extends TestCase
         $name = $this->build('db');
         $this->assertSame([], Storage::disk('s3')->allFiles());
 
-        app(BackupSchedule::class)->save(['offsite' => ['enabled' => true, 'disk' => 's3', 'path' => 'site-backups']]);
+        app(BackupSchedule::class)->save(['destinations' => ['s3' => ['enabled' => true, 'path' => 'site-backups']]]);
         $this->assertTrue(app(OffsiteCopier::class)->copy($name));
         $copied = array_map('basename', Storage::disk('s3')->allFiles('site-backups'));
         $this->assertEqualsCanonicalizing(["{$name}.zip", "{$name}.manifest.json", "{$name}.meta.json", "{$name}.health.json"], $copied);
 
         // دیسک بیرونی خراب: false برمی‌گردد و پشتیبان محلی می‌ماند
-        app(BackupSchedule::class)->save(['offsite' => ['enabled' => true, 'disk' => 'ftp', 'path' => 'site-backups']]);
+        app(BackupSchedule::class)->save(['destinations' => ['s3' => ['enabled' => false], 'ftp' => ['enabled' => true, 'path' => 'site-backups']]]);
         $this->assertFalse(app(OffsiteCopier::class)->copy($name));
         $this->assertTrue(app(BackupCatalog::class)->exists($name));
     }
