@@ -273,4 +273,46 @@ class CustomProviderTest extends TestCase
             $this->assertFalse(OpenAiCompatibleProvider::isCustomName($bad), $bad);
         }
     }
+
+    // ---- قالب thinking قابل تنظیم ----
+
+    public function test_custom_thinking_template_is_merged_for_on_and_off_and_cannot_override_structural_keys(): void
+    {
+        $app = $this->app();
+        $this->withKey($app);
+
+        $this->call($app, 'POST', '/v1/keys/'.self::NAME.'/test', ['model' => 'm1', 'custom' => $this->spec(['thinking' => true, 'thinking_params' => ['enable_thinking' => true, 'chat_template_kwargs' => ['thinking' => true], 'model' => 'evil', 'messages' => []]])]);
+        $payload = $this->sent[0]['payload'];
+        $this->assertTrue($payload['enable_thinking']);
+        $this->assertSame(['thinking' => true], $payload['chat_template_kwargs']);
+        $this->assertSame('m1', $payload['model'], 'کلید ساختاری عوض نمی‌شود');
+        $this->assertNotEmpty($payload['messages']);
+        $this->assertArrayNotHasKey('thinking', $payload, 'قالب سفارشی جای پیش‌فرض را می‌گیرد');
+
+        $this->call($app, 'POST', '/v1/keys/'.self::NAME.'/test', ['model' => 'm1', 'custom' => $this->spec(['thinking' => false, 'thinking_params' => ['enable_thinking' => false]])]);
+        $this->assertFalse($this->sent[1]['payload']['enable_thinking']);
+    }
+
+    public function test_missing_or_invalid_thinking_template_falls_back_to_the_default_and_unsupported_models_get_nothing(): void
+    {
+        $app = $this->app();
+        $this->withKey($app);
+
+        $this->call($app, 'POST', '/v1/keys/'.self::NAME.'/test', ['model' => 'm1', 'custom' => $this->spec(['thinking' => true])]);
+        $this->assertSame(['type' => 'enabled'], $this->sent[0]['payload']['thinking']);
+
+        // فهرست (نه شیء) نامعتبر است
+        $this->call($app, 'POST', '/v1/keys/'.self::NAME.'/test', ['model' => 'm1', 'custom' => $this->spec(['thinking' => false, 'thinking_params' => ['a', 'b']])]);
+        $this->assertSame(['type' => 'disabled'], $this->sent[1]['payload']['thinking']);
+
+        // قالب خیلی بزرگ
+        $this->call($app, 'POST', '/v1/keys/'.self::NAME.'/test', ['model' => 'm1', 'custom' => $this->spec(['thinking' => true, 'thinking_params' => ['big' => str_repeat('x', 3000)]])]);
+        $this->assertSame(['type' => 'enabled'], $this->sent[2]['payload']['thinking']);
+        $this->assertArrayNotHasKey('big', $this->sent[2]['payload']);
+
+        // مدلی که thinking ندارد: هیچ‌چیز اضافه نمی‌شود حتی اگر قالب باشد
+        $this->call($app, 'POST', '/v1/keys/'.self::NAME.'/test', ['model' => 'm1', 'custom' => $this->spec(['thinking' => null, 'thinking_params' => ['enable_thinking' => true]])]);
+        $this->assertArrayNotHasKey('enable_thinking', $this->sent[3]['payload']);
+        $this->assertArrayNotHasKey('thinking', $this->sent[3]['payload']);
+    }
 }

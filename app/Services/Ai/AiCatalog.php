@@ -71,7 +71,7 @@ class AiCatalog
      * تنظیم لازم برای اجرای ارائه‌دهنده‌ی سفارشی روی سرویس هوش مصنوعی (null برای ارائه‌دهنده‌ی آماده).
      * thinking: null یعنی مدل پشتیبانی نمی‌کند (چیزی فرستاده نمی‌شود)، true/false یعنی روشن/خاموش.
      *
-     * @return array{base_url: string, auth_type: string, auth_header: string|null, extra_headers: array<string, string>, timeout: int, thinking: bool|null}|null
+     * @return array{base_url: string, auth_type: string, auth_header: string|null, extra_headers: array<string, string>, timeout: int, thinking: bool|null, thinking_params: array<string, mixed>|null}|null
      */
     public static function spec(string $provider, string $model = ''): ?array
     {
@@ -85,6 +85,7 @@ class AiCatalog
         }
 
         $entry = $model === '' ? null : self::find($provider, $model);
+        $thinking = $entry !== null && $entry->supports_thinking ? $entry->thinking_enabled : null;
 
         return [
             'base_url' => $custom->base_url,
@@ -92,7 +93,10 @@ class AiCatalog
             'auth_header' => $custom->auth_header,
             'extra_headers' => (array) $custom->extra_headers,
             'timeout' => $custom->timeout,
-            'thinking' => $entry !== null && $entry->supports_thinking ? $entry->thinking_enabled : null,
+            'thinking' => $thinking,
+            // پارامترهایی که برای حالت thinking همین مدل به بدنه اضافه می‌شود (قالب ارائه‌دهنده یا پیش‌فرض)؛ null = چیزی اضافه نشود
+            'thinking_params' => $thinking === null ? null : (AiProvider::parseThinkingTemplate($thinking ? $custom->thinking_on : $custom->thinking_off)
+                ?? AiProvider::parseThinkingTemplate($thinking ? AiProvider::DEFAULT_THINKING_ON : AiProvider::DEFAULT_THINKING_OFF)),
         ];
     }
 }

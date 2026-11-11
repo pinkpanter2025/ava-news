@@ -277,4 +277,62 @@ class CustomAiProviderPanelTest extends TestCase
         $this->assertSame('https://api.example.com/v1', $bodies[0]['custom']['base_url']);
         $this->assertArrayNotHasKey('custom', $bodies[1]);
     }
+
+    // ---- قالب thinking ----
+
+    /** @return array<string, array{string}> */
+    public static function badThinkingTemplates(): array
+    {
+        return [
+            'JSON خراب' => ['{"thinking": '],
+            'متن ساده' => ['enable thinking'],
+            'فهرست' => ['["a","b"]'],
+            'شیء خالی' => ['{}'],
+            'کلید ممنوع model' => ['{"model": "evil"}'],
+            'کلید ممنوع messages' => ['{"Messages": []}'],
+            'بیش از حد بزرگ' => ['{"a": "'.str_repeat('x', 2100).'"}'],
+        ];
+    }
+
+    #[DataProvider('badThinkingTemplates')]
+    public function test_invalid_thinking_templates_are_rejected(string $template): void
+    {
+        $this->actingAs($this->makePanelUser('super_admin'), 'admin');
+        $base = ['name' => 'بد', 'base_url' => 'https://api.example.com/v1', 'auth_type' => 'bearer', 'timeout' => 60];
+
+        Livewire::test(ManageAiProviders::class)
+            ->callAction(TestAction::make('create')->table(), $base + ['thinking_on' => $template])
+            ->assertHasActionErrors(['thinking_on']);
+        Livewire::test(ManageAiProviders::class)
+            ->callAction(TestAction::make('create')->table(), $base + ['thinking_off' => $template])
+            ->assertHasActionErrors(['thinking_off']);
+
+        $this->assertSame(0, AiProvider::query()->count());
+    }
+
+    public function test_thinking_templates_are_saved_and_sent_in_the_spec_with_defaults_when_empty(): void
+    {
+        $custom = $this->createProvider(['thinking_on' => '{"enable_thinking": true, "budget": {"tokens": 2048}}', 'thinking_off' => '']);
+        AiModel::create(['provider' => $custom->slug, 'model' => 'm1', 'supports_thinking' => true, 'thinking_enabled' => true]);
+        AiModel::create(['provider' => $custom->slug, 'model' => 'm2', 'supports_thinking' => true, 'thinking_enabled' => false]);
+        AiModel::create(['provider' => $custom->slug, 'model' => 'm3', 'supports_thinking' => false]);
+
+        $on = AiCatalog::spec($custom->slug, 'm1');
+        $off = AiCatalog::spec($custom->slug, 'm2');
+        $none = AiCatalog::spec($custom->slug, 'm3');
+
+        $this->assertTrue($on['thinking']);
+        $this->assertSame(['enable_thinking' => true, 'budget' => ['tokens' => 2048]], $on['thinking_params']);
+        $this->assertSame(['thinking' => ['type' => 'disabled']], $off['thinking_params'], 'قالب خاموش خالی = پیش‌فرض');
+        $this->assertNull($none['thinking']);
+        $this->assertNull($none['thinking_params']);
+    }
+
+    public function test_parse_thinking_template_limits(): void
+    {
+        $this->assertNull(AiProvider::parseThinkingTemplate(null));
+        $this->assertNull(AiProvider::parseThinkingTemplate('{"a":{"b":{"c":{"d":{"e":1}}}}}'), 'عمق بیش از ۴');
+        $this->assertNull(AiProvider::parseThinkingTemplate((string) json_encode(array_fill_keys(array_map(fn (int $i): string => 'k'.$i, range(1, 21)), 1))), 'بیش از ۲۰ کلید');
+        $this->assertSame(['x' => 1], AiProvider::parseThinkingTemplate('{"x": 1}'));
+    }
 }

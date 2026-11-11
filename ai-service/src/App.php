@@ -119,6 +119,7 @@ final class App
             'extra_headers' => $headers,
             'timeout' => max(5, min(300, (int) ($raw['timeout'] ?? 90))),
             'thinking' => is_bool($raw['thinking'] ?? null) ? $raw['thinking'] : null,
+            'thinking_params' => is_array($raw['thinking_params'] ?? null) && ! array_is_list($raw['thinking_params']) ? $raw['thinking_params'] : null,
         ];
     }
 

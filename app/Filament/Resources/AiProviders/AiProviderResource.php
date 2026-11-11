@@ -20,6 +20,7 @@ use Filament\Actions\EditAction;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\KeyValue;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
@@ -108,6 +109,16 @@ class AiProviderResource extends Resource
                 ->keyLabel('نام هدر')
                 ->valueLabel('مقدار')
                 ->rules([fn (): Closure => self::extraHeadersRule()]),
+            Textarea::make('thinking_on')
+                ->label('قالب پارامتر thinking روشن (JSON، اختیاری)')
+                ->helperText('پارامترهایی که وقتی thinking یک مدل «روشن» است به بدنه‌ی درخواست اضافه می‌شود. خالی = '.AiProvider::DEFAULT_THINKING_ON)
+                ->rows(3)->maxLength(2000)->extraInputAttributes(['dir' => 'ltr'])
+                ->rules([fn (): Closure => self::thinkingTemplateRule()]),
+            Textarea::make('thinking_off')
+                ->label('قالب پارامتر thinking خاموش (JSON، اختیاری)')
+                ->helperText('وقتی thinking یک مدل «خاموش» است. خالی = '.AiProvider::DEFAULT_THINKING_OFF)
+                ->rows(3)->maxLength(2000)->extraInputAttributes(['dir' => 'ltr'])
+                ->rules([fn (): Closure => self::thinkingTemplateRule()]),
             TextInput::make('timeout')->label('زمان انتظار (ثانیه)')->numeric()->integer()->required()->default(90)->minValue(5)->maxValue(300),
             Toggle::make('is_active')->label('فعال')->default(true),
         ]);
@@ -189,6 +200,26 @@ class AiProviderResource extends Resource
                 UrlGuard::assertPublicHttpUrl($url);
             } catch (UnsafeUrlException $exception) {
                 $fail($exception->getMessage());
+            }
+        };
+    }
+
+    /** قالب thinking: شیء JSON معتبر، کوچک، بدون کلیدهای ساختاری درخواست (model، messages، …) */
+    public static function thinkingTemplateRule(): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail): void {
+            if (! is_string($value) || trim($value) === '') {
+                return;
+            }
+
+            if (json_decode($value, true) === null && json_last_error() !== JSON_ERROR_NONE) {
+                $fail('این مقدار JSON معتبر نیست.');
+
+                return;
+            }
+
+            if (AiProvider::parseThinkingTemplate($value) === null) {
+                $fail('باید یک شیء JSON ناتهی باشد (حداکثر ۲۰ کلید، ۲۰۰۰ نویسه، عمق ۴) و کلیدهایی مثل model، messages، max_tokens نداشته باشد.');
             }
         };
     }

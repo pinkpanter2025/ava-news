@@ -19,6 +19,9 @@ final class OpenAiCompatibleProvider extends HttpProvider
 
     private const MAX_EXTRA_HEADERS = 10;
 
+    /** کلیدهای بدنه که قالب thinking نباید عوض کند */
+    private const RESERVED_KEYS = ['model', 'messages', 'max_tokens', 'response_format', 'stream', 'n', 'tools', 'tool_choice', 'functions', 'function_call'];
+
     /** @var (callable(string): list<string>)|null فقط برای آزمایش */
     private $resolver;
 
@@ -93,9 +96,9 @@ final class OpenAiCompatibleProvider extends HttpProvider
             'response_format' => ['type' => 'json_object'],
             'messages' => [['role' => 'system', 'content' => $system], ['role' => 'user', 'content' => $user]],
         ];
-        // thinking فقط برای مدلی که مدیر «پشتیبانی می‌کند» علامت زده؛ بسیاری از سازگارها همین قالب را می‌پذیرند
+        // thinking فقط برای مدلی که مدیر «پشتیبانی می‌کند» علامت زده؛ قالب پارامتر را مدیر در پنل می‌دهد (پیش‌فرض: thinking.type)
         if (is_bool($this->spec['thinking'] ?? null)) {
-            $payload['thinking'] = ['type' => $this->spec['thinking'] ? 'enabled' : 'disabled'];
+            $payload = $this->withThinking($payload, $this->spec['thinking']);
         }
 
         $url = $target['base'].'/chat/completions';
@@ -115,6 +118,31 @@ final class OpenAiCompatibleProvider extends HttpProvider
         }
 
         return ['text' => $text, 'tokens_in' => (int) ($data['usage']['prompt_tokens'] ?? 0), 'tokens_out' => (int) ($data['usage']['completion_tokens'] ?? 0)];
+    }
+
+    /**
+     * پارامترهای قالب thinking را روی بدنه می‌گذارد. کلیدهای ساختاری (model، messages، …) هرگز عوض نمی‌شوند؛ قالب نامعتبر یا
+     * بزرگ نادیده گرفته می‌شود و پیش‌فرض می‌آید (سرویس به قالب فرستاده‌شده‌ی سایت هم اعتماد کامل ندارد).
+     *
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>
+     */
+    private function withThinking(array $payload, bool $enabled): array
+    {
+        $params = $this->spec['thinking_params'] ?? null;
+        $valid = is_array($params) && $params !== [] && ! array_is_list($params) && count($params) <= 20 && strlen((string) json_encode($params)) <= 2000;
+
+        if (! $valid) {
+            $params = ['thinking' => ['type' => $enabled ? 'enabled' : 'disabled']];
+        }
+
+        foreach ($params as $key => $value) {
+            if (! in_array(strtolower((string) $key), self::RESERVED_KEYS, true)) {
+                $payload[(string) $key] = $value;
+            }
+        }
+
+        return $payload;
     }
 
     /** @return array<string, string> */
