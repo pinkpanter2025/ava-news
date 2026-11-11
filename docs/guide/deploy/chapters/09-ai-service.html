@@ -38,7 +38,8 @@ INLINE_PROCESSING=0
 # فقط IP سرور اصلی (سایت) که اجازه‌ی صدا زدن دارد
 ALLOWED_IPS=MAIN_SERVER_IP
 # ارائه‌دهنده‌های مجاز (fake برای آزمایش اولیه است؛ بعد از آزمایش می‌توانید حذفش کنید)
-ALLOWED_PROVIDERS=fake,deepseek,gemini,claude</pre>
+ALLOWED_PROVIDERS=fake,deepseek,gemini,claude,custom</pre>
+<p>مقدار <code>custom</code> برای «ارائه‌دهنده‌ی سفارشی سازگار با OpenAI» است که مدیر کل از پنل می‌سازد (ابزارها ← ارائه‌دهنده‌های سفارشی). سرویس آدرس آن را دوباره می‌سنجد: فقط https و فقط IP عمومی.</p>
 <div class="warn"><code>SHARED_SECRET</code> سرویس و <code>AI_SERVICE_SECRET</code> سایت باید <b>دقیقاً یکی</b> باشند و حداقل ۳۲ نویسه. با تغییر <code>KEY_ENCRYPTION_SECRET</code>، کلیدهای ذخیره‌شده خوانده نمی‌شوند و باید دوباره وارد شوند. هیچ‌کدام را در گیت یا چت ننویسید.</div>
 
 <h2>۴) Nginx با HTTPS</h2>

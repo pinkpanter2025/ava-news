@@ -1029,7 +1029,8 @@ INLINE_PROCESSING=0
 # فقط IP سرور اصلی (سایت) که اجازه‌ی صدا زدن دارد
 ALLOWED_IPS=MAIN_SERVER_IP
 # ارائه‌دهنده‌های مجاز (fake برای آزمایش اولیه است؛ بعد از آزمایش می‌توانید حذفش کنید)
-ALLOWED_PROVIDERS=fake,deepseek,gemini,claude</pre>
+ALLOWED_PROVIDERS=fake,deepseek,gemini,claude,custom</pre>
+<p>مقدار <code>custom</code> برای «ارائه‌دهنده‌ی سفارشی سازگار با OpenAI» است که مدیر کل از پنل می‌سازد (ابزارها ← ارائه‌دهنده‌های سفارشی). سرویس آدرس آن را دوباره می‌سنجد: فقط https و فقط IP عمومی.</p>
 <div class="warn"><code>SHARED_SECRET</code> سرویس و <code>AI_SERVICE_SECRET</code> سایت باید <b>دقیقاً یکی</b> باشند و حداقل ۳۲ نویسه. با تغییر <code>KEY_ENCRYPTION_SECRET</code>، کلیدهای ذخیره‌شده خوانده نمی‌شوند و باید دوباره وارد شوند. هیچ‌کدام را در گیت یا چت ننویسید.</div>
 
 <h2>۴) Nginx با HTTPS</h2>
@@ -1255,9 +1256,12 @@ ls -lh storage/app/backups/*/ | tail</pre>
 <li><b>سرور یا هاست دیگر با FTP/SFTP</b>.</li>
 <li><b>دانلود دستی هفتگی</b> از پنل روی رایانه‌ی خودتان (کمترین هزینه، ولی دستی).</li>
 </ul>
-<p>روشن/خاموش کردن کپی بیرونی، نوع مقصد (S3 یا FTP)، پوشه و <b>نگهداری جدا</b> (به تعداد یا روز) در همان تب <span class="ui">زمان‌بندی</span> پنل است؛ رمز و کلید دسترسی فقط در <code>.env</code> می‌ماند. هر مقصد پکیج PHP خودش را می‌خواهد که باید <b>در خود پروژه (composer.json) اضافه و در گیت گذاشته شود</b> (کار برنامه‌نویس؛ روی سرور دستی <code>composer require</code> نزنید وگرنه <code>deploy.sh</code> با گیت تداخل می‌کند):</p>
-<pre class="cmd">composer require league/flysystem-aws-s3-v3 "^3.0"     # برای S3
-composer require league/flysystem-ftp "^3.0"            # برای FTP</pre>
+<p>سه مقصد پشتیبانی می‌شود: <b>S3</b>، <b>FTP</b> و <b>SFTP</b> (سرور دیگر با SSH). روشن/خاموش کردن هر مقصد، پوشه، <b>نگهداری جدا</b> (به تعداد یا روز) و تیک «کپی به این مقصد» برای هر نوع پشتیبان در تب <span class="ui">زمان‌بندی</span> پنل است. پکیج‌های PHP هر سه مقصد <b>از قبل در پروژه نصب است</b> و با <code>composer install</code> می‌آید؛ برنامه‌نویس لازم نیست. فقط افزونه‌ی PHP برای FTP لازم است (معمولاً همراه <code>php8.5-common</code> نصب است؛ بررسی: <code>php -m | grep -i ftp</code>).</p>
+<ul>
+<li><b>S3 و FTP:</b> اتصال را در <code>.env</code> می‌گذارید (پایین).</li>
+<li><b>SFTP:</b> همه‌چیز (میزبان، پورت، نام کاربری، رمز یا کلید خصوصی، مسیر) از پنل وارد می‌شود و رمز و کلید رمزنگاری‌شده ذخیره می‌شود؛ در <code>.env</code> چیزی لازم نیست. اولین «تست اتصال SFTP» اثرانگشت کلید سرور را ذخیره می‌کند و تغییر بعدی آن ارسال را متوقف و هشدار می‌دهد.</li>
+</ul>
+<div class="note"><b>حالت «فول هفتگی + تغییرات روزانه»</b> در همان تب انتخاب می‌شود: فول فقط هفته‌ای یک بار و بقیه‌ی روزها فقط فایل‌های تازه یا تغییرکرده + دیتابیس کامل. فرمان دستی: <code>php artisan ava:backup --type=diff</code>. بازگردانی روی سرور جدید با <code>ava:restore-site</code> برای تغییرات هم کار می‌کند به شرط اینکه فول پایه‌اش کنار آن باشد.</div>
 <p>برای S3 در <code>.env</code> سرور:</p>
 <pre class="cmd">AWS_ACCESS_KEY_ID=YOUR_ACCESS_KEY
 AWS_SECRET_ACCESS_KEY=YOUR_SECRET_KEY
