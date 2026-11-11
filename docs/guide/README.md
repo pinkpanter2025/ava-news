@@ -1,10 +1,11 @@
-# راهنمای PDF پنل مدیریت
+# راهنماهای PDF (پنل مدیریت و انتشار روی سرور)
 
 - منبع راهنما HTML است: `chapters/*.html` (هر فصل یک فایل)، `cover.html`، `style.css` و عکس‌ها در `img/`.
 - ساخت PDF (نیاز به Edge یا Chrome روی همین رایانه):
 
 ```bash
-node docs/guide/build.mjs
+node docs/guide/build.mjs          # راهنمای پنل
+node docs/guide/build.mjs deploy   # راهنمای انتشار روی سرور (منبع: deploy/)
 ```
 
 - خروجی: `docs/guide/ava-news-admin-guide.pdf` و `docs/guide/index.html` (هر دو بازسازی می‌شوند؛ فهرست و شماره‌ی صفحه خودکار است).

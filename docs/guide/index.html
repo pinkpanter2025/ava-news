@@ -313,6 +313,41 @@ th {
     background: var(--subtle);
     color: var(--navy);
 }
+
+/* ---------- جعبه‌ی دستور (راهنمای انتشار): متن انتخاب‌پذیر و قابل کپی، چپ‌به‌راست ---------- */
+pre.cmd {
+    margin: 2mm 0 4mm;
+    padding: 2.6mm 3.6mm;
+    border-radius: 2mm;
+    background: #13213f;
+    color: #e8ecf5;
+    direction: ltr;
+    text-align: left;
+    unicode-bidi: plaintext;
+    font-family: Consolas, 'Courier New', monospace;
+    font-size: 8.8pt;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    word-break: break-all;
+    break-inside: avoid;
+}
+
+pre.cmd .c {
+    color: #f6a76a;
+}
+
+/* برچسب «کجا؟» بالای دستور: روی سرور یا رایانه‌ی خودتان */
+.where {
+    display: inline-block;
+    margin: 1mm 0 0;
+    padding: 0 2.2mm;
+    border-radius: 1.5mm;
+    background: var(--subtle);
+    border: 1px solid var(--border);
+    font-size: 9.5pt;
+    font-weight: 700;
+    color: var(--muted);
+}
 </style>
 </head>
 <body>
@@ -325,7 +360,7 @@ th {
             آموزش قدم‌به‌قدم برای کاربران تازه‌کار: از ورود به پنل و ثبت اولین خبر تا هوش مصنوعی، تبلیغات، پشتیبان‌گیری و رفع مشکل.
         </p>
     </div>
-    <div class="cover-meta">ویرایش ۱ — آبان ۱۴۰۵<br>تصویرها از داده‌ی نمونه‌ی محیط توسعه گرفته شده‌اند.</div>
+    <div class="cover-meta">ویرایش ۲ — آبان ۱۴۰۵<br>تصویرها تازه و از محیط توسعه گرفته شده‌اند؛ نام و ایمیل کاربران پوشانده است.</div>
 </section>
 <section class="toc-page"><h1 class="toc-h">فهرست مطالب</h1><ol class="toc">
 <li><a href="#login"><span class="toc-n">۱</span><span class="toc-t">ورود به پنل</span><span class="toc-p">۴</span></a></li>
@@ -333,33 +368,33 @@ th {
 <li><a href="#roles"><span class="toc-n">۳</span><span class="toc-t">نقش‌ها و دسترسی‌ها</span><span class="toc-p">۹</span></a></li>
 <li><a href="#dashboard"><span class="toc-n">۴</span><span class="toc-t">داشبورد</span><span class="toc-p">۱۱</span></a></li>
 <li><a href="#news"><span class="toc-n">۵</span><span class="toc-t">ثبت خبر از صفر تا انتشار</span><span class="toc-p">۱۳</span></a></li>
-<li><a href="#tags"><span class="toc-n">۶</span><span class="toc-t">برچسب‌ها، اسلایدر و خبرهای فوری</span><span class="toc-p">۱۸</span></a></li>
-<li><a href="#seo"><span class="toc-n">۷</span><span class="toc-t">بهینه‌ساز سئو</span><span class="toc-p">۲۱</span></a></li>
-<li><a href="#seo-site"><span class="toc-n">۸</span><span class="toc-t">سئوی سایت: متا، نقشه سایت و RSS</span><span class="toc-p">۲۳</span></a></li>
-<li><a href="#workflow"><span class="toc-n">۹</span><span class="toc-t">گردش کار و صف تأیید</span><span class="toc-p">۲۶</span></a></li>
-<li><a href="#auto"><span class="toc-n">۱۰</span><span class="toc-t">خبرهای خودکار</span><span class="toc-p">۲۹</span></a></li>
-<li><a href="#rss"><span class="toc-n">۱۱</span><span class="toc-t">فیدهای RSS و خبرهای خام</span><span class="toc-p">۳۰</span></a></li>
-<li><a href="#ai"><span class="toc-n">۱۲</span><span class="toc-t">تنظیمات و سفارشی‌سازی هوش مصنوعی</span><span class="toc-p">۳۲</span></a></li>
-<li><a href="#categories"><span class="toc-n">۱۳</span><span class="toc-t">دسته‌ها و سبک نمایش</span><span class="toc-p">۳۷</span></a></li>
-<li><a href="#media"><span class="toc-n">۱۴</span><span class="toc-t">رسانه‌ها</span><span class="toc-p">۳۹</span></a></li>
-<li><a href="#images"><span class="toc-n">۱۵</span><span class="toc-t">تصاویر: اندازه‌ها و واترمارک</span><span class="toc-p">۴۱</span></a></li>
-<li><a href="#comments"><span class="toc-n">۱۶</span><span class="toc-t">نظرات</span><span class="toc-p">۴۳</span></a></li>
-<li><a href="#polls"><span class="toc-n">۱۷</span><span class="toc-t">نظرسنجی</span><span class="toc-p">۴۵</span></a></li>
-<li><a href="#contact"><span class="toc-n">۱۸</span><span class="toc-t">پیام‌های تماس</span><span class="toc-p">۴۷</span></a></li>
-<li><a href="#pages"><span class="toc-n">۱۹</span><span class="toc-t">صفحات ثابت</span><span class="toc-p">۴۹</span></a></li>
-<li><a href="#menus"><span class="toc-n">۲۰</span><span class="toc-t">سازنده‌ی منو</span><span class="toc-p">۵۱</span></a></li>
-<li><a href="#newsletter"><span class="toc-n">۲۱</span><span class="toc-t">خبرنامه</span><span class="toc-p">۵۳</span></a></li>
-<li><a href="#ads"><span class="toc-n">۲۲</span><span class="toc-t">تبلیغات</span><span class="toc-p">۵۵</span></a></li>
-<li><a href="#prices"><span class="toc-n">۲۳</span><span class="toc-t">تیکر قیمت و منابع قیمت</span><span class="toc-p">۵۷</span></a></li>
-<li><a href="#import"><span class="toc-n">۲۴</span><span class="toc-t">ایمپورت اکسل اخبار</span><span class="toc-p">۶۰</span></a></li>
-<li><a href="#text-replace"><span class="toc-n">۲۵</span><span class="toc-t">جایگزینی متن</span><span class="toc-p">۶۲</span></a></li>
-<li><a href="#redirects"><span class="toc-n">۲۶</span><span class="toc-t">ریدایرکت و خطاهای ۴۰۴</span><span class="toc-p">۶۴</span></a></li>
-<li><a href="#users"><span class="toc-n">۲۷</span><span class="toc-t">کاربران: کارکنان و اعضای سایت</span><span class="toc-p">۶۶</span></a></li>
-<li><a href="#settings"><span class="toc-n">۲۸</span><span class="toc-t">تنظیمات سایت</span><span class="toc-p">۶۸</span></a></li>
-<li><a href="#features"><span class="toc-n">۲۹</span><span class="toc-t">مدیریت ویژگی‌ها</span><span class="toc-p">۷۰</span></a></li>
-<li><a href="#backup"><span class="toc-n">۳۰</span><span class="toc-t">پشتیبان‌گیری، بازگردانی و فضا</span><span class="toc-p">۷۲</span></a></li>
-<li><a href="#activity"><span class="toc-n">۳۱</span><span class="toc-t">لاگ فعالیت‌ها</span><span class="toc-p">۷۵</span></a></li>
-<li><a href="#faq"><span class="toc-n">۳۲</span><span class="toc-t">پرسش‌های رایج و رفع مشکل</span><span class="toc-p">۷۶</span></a></li>
+<li><a href="#tags"><span class="toc-n">۶</span><span class="toc-t">برچسب‌ها، اسلایدر و خبرهای فوری</span><span class="toc-p">۱۷</span></a></li>
+<li><a href="#seo"><span class="toc-n">۷</span><span class="toc-t">بهینه‌ساز سئو</span><span class="toc-p">۲۰</span></a></li>
+<li><a href="#seo-site"><span class="toc-n">۸</span><span class="toc-t">سئوی سایت: متا، نقشه سایت و RSS</span><span class="toc-p">۲۲</span></a></li>
+<li><a href="#workflow"><span class="toc-n">۹</span><span class="toc-t">گردش کار و صف تأیید</span><span class="toc-p">۲۵</span></a></li>
+<li><a href="#auto"><span class="toc-n">۱۰</span><span class="toc-t">خبرهای خودکار</span><span class="toc-p">۲۸</span></a></li>
+<li><a href="#rss"><span class="toc-n">۱۱</span><span class="toc-t">فیدهای RSS و خبرهای خام</span><span class="toc-p">۲۹</span></a></li>
+<li><a href="#ai"><span class="toc-n">۱۲</span><span class="toc-t">تنظیمات و سفارشی‌سازی هوش مصنوعی</span><span class="toc-p">۳۱</span></a></li>
+<li><a href="#categories"><span class="toc-n">۱۳</span><span class="toc-t">دسته‌ها و سبک نمایش</span><span class="toc-p">۳۵</span></a></li>
+<li><a href="#media"><span class="toc-n">۱۴</span><span class="toc-t">رسانه‌ها</span><span class="toc-p">۳۷</span></a></li>
+<li><a href="#images"><span class="toc-n">۱۵</span><span class="toc-t">تصاویر: اندازه‌ها و واترمارک</span><span class="toc-p">۳۹</span></a></li>
+<li><a href="#comments"><span class="toc-n">۱۶</span><span class="toc-t">نظرات</span><span class="toc-p">۴۱</span></a></li>
+<li><a href="#polls"><span class="toc-n">۱۷</span><span class="toc-t">نظرسنجی</span><span class="toc-p">۴۳</span></a></li>
+<li><a href="#contact"><span class="toc-n">۱۸</span><span class="toc-t">پیام‌های تماس</span><span class="toc-p">۴۵</span></a></li>
+<li><a href="#pages"><span class="toc-n">۱۹</span><span class="toc-t">صفحات ثابت</span><span class="toc-p">۴۷</span></a></li>
+<li><a href="#menus"><span class="toc-n">۲۰</span><span class="toc-t">سازنده‌ی منو</span><span class="toc-p">۴۹</span></a></li>
+<li><a href="#newsletter"><span class="toc-n">۲۱</span><span class="toc-t">خبرنامه</span><span class="toc-p">۵۱</span></a></li>
+<li><a href="#ads"><span class="toc-n">۲۲</span><span class="toc-t">تبلیغات</span><span class="toc-p">۵۳</span></a></li>
+<li><a href="#prices"><span class="toc-n">۲۳</span><span class="toc-t">تیکر قیمت و منابع قیمت</span><span class="toc-p">۵۵</span></a></li>
+<li><a href="#import"><span class="toc-n">۲۴</span><span class="toc-t">ایمپورت اکسل اخبار</span><span class="toc-p">۵۸</span></a></li>
+<li><a href="#text-replace"><span class="toc-n">۲۵</span><span class="toc-t">جایگزینی متن</span><span class="toc-p">۶۰</span></a></li>
+<li><a href="#redirects"><span class="toc-n">۲۶</span><span class="toc-t">ریدایرکت و خطاهای ۴۰۴</span><span class="toc-p">۶۲</span></a></li>
+<li><a href="#users"><span class="toc-n">۲۷</span><span class="toc-t">کاربران: کارکنان و اعضای سایت</span><span class="toc-p">۶۴</span></a></li>
+<li><a href="#settings"><span class="toc-n">۲۸</span><span class="toc-t">تنظیمات سایت</span><span class="toc-p">۶۶</span></a></li>
+<li><a href="#features"><span class="toc-n">۲۹</span><span class="toc-t">مدیریت ویژگی‌ها</span><span class="toc-p">۶۸</span></a></li>
+<li><a href="#backup"><span class="toc-n">۳۰</span><span class="toc-t">پشتیبان‌گیری، بازگردانی و فضا</span><span class="toc-p">۷۱</span></a></li>
+<li><a href="#activity"><span class="toc-n">۳۱</span><span class="toc-t">لاگ فعالیت‌ها</span><span class="toc-p">۷۴</span></a></li>
+<li><a href="#faq"><span class="toc-n">۳۲</span><span class="toc-t">پرسش‌های رایج و رفع مشکل</span><span class="toc-p">۷۵</span></a></li>
 </ol></section><section class="chapter" id="login">
 <h1><span class="ch-n">فصل ۱</span>ورود به پنل</h1>
 <p>پنل مدیریت جایی است که خبرها، تصویرها، نظرها و تنظیمات سایت را از آن‌جا مدیریت می‌کنید. در این فصل یاد می‌گیرید چطور وارد شوید و از حساب خودتان مراقبت کنید.</p>
@@ -525,6 +560,7 @@ th {
 <li><span class="ui">تصویر اصلی</span>: فقط JPG، PNG یا WebP تا ۵ مگابایت. سیستم خودش آن را به WebP تبدیل و در چند اندازه ذخیره می‌کند. <b>خبر بدون تصویر منتشر نمی‌شود.</b></li>
 <li><span class="ui">متن جایگزین تصویر</span> (فارسی و انگلیسی): توضیح کوتاه عکس برای نابینایان و گوگل.</li>
 <li><span class="ui">تاریخ و ساعت انتشار</span> و <span class="ui">نویسنده</span>.</li>
+<li><span class="ui">نوع منبع</span> (فقط نمایش، بالای تب): خبر دستی است یا از <b>RSS</b> (با نام فید)، <b>واردشده از بکاپ</b> یا <b>ایمپورت اکسل</b> ساخته شده است.</li>
 <li>سه کلید ویژه (برای دبیر و بالاتر): <span class="ui">خبر فوری</span>، <span class="ui">نمایش در اسلایدر</span> و <span class="ui">گزیده</span>.</li>
 </ul>
 <ul>
@@ -547,6 +583,8 @@ th {
 </ul></li>
 </ol>
 <figure><img src="img/news-edit.png" alt="صفحه ویرایش خبر"><figcaption>صفحه‌ی ویرایش: دکمه‌های رد خبر، حذف و ذخیره در بالا/پایین</figcaption></figure>
+
+<div class="note"><b>«به‌روزرسانی: …» زیر خبر:</b> اگر خبر منتشرشده را بعداً از نظر محتوا ویرایش کنید (تیتر، روتیتر، لید، متن یا تصویر اصلی) و فاصله‌اش از زمان انتشار بیش از ۱۰ دقیقه باشد، در صفحه‌ی خبر کنار تاریخ انتشار «به‌روزرسانی: تاریخ و ساعت» نوشته می‌شود و زمان اصلاح در داده‌ی گوگل (<code>dateModified</code>) و نقشه‌ی سایت هم می‌رود. بازدید، تغییر وضعیت یا اصلاح در ۱۰ دقیقه‌ی اول آن را عوض نمی‌کند. اگر نمی‌خواهید نمایش داده شود، کلید «نمایش زمان به‌روزرسانی خبر» را در مدیریت ویژگی‌ها خاموش کنید.</div>
 
 <h2>۶. نوار سئو و «پیشنهاد سئو»</h2>
 <p>کنار فرم، <b>نوار سئو</b> با هر تایپ شما امتیاز و فهرست ایرادها را زنده نشان می‌دهد (مثلاً کوتاهی عنوان، نبودن کلمه‌ی کلیدی در تیتر یا نبودن متن جایگزین تصویر). هر ایراد را رفع کنید تا امتیاز بالا برود.</p>
@@ -692,7 +730,7 @@ th {
 <p>در فهرست اخبار و صف تأیید، چند ردیف را تیک بزنید و از <span class="ui">عملیات گروهی</span> <span class="ui">انتشار انتخاب‌شده‌ها</span> یا <span class="ui">رد انتخاب‌شده‌ها</span> را بزنید. اگر یکی از خبرها مشکل داشته باشد (مثلاً تصویر ندارد) فقط همان رد می‌شود و بقیه ادامه می‌دهند؛ گزارش می‌گیرید که کدام‌ها انجام نشد.</p>
 
 <h2>فهرست اخبار</h2>
-<p>در <span class="ui">اخبار</span> می‌توانید با جستجو و فیلتر وضعیت، دسته، نویسنده، نوع، خبر فوری، «نیاز به آپلود تصویر»، گزیده، «واردشده از بکاپ» و بازه‌ی تاریخ خبر را پیدا کنید. خبری که از بکاپ سایت قدیمی آمده، زیر تیترش نشان <b>«واردشده از بکاپ»</b> دارد. این خبرها معمولاً «منتظر تأیید» و «نیاز به آپلود» هستند: تصویر اصلی را بگذارید و تأیید و منتشر کنید. خبر حذف‌شده به <b>سطل بازیافت</b> می‌رود و تا وقتی دائم پاک نشود بازیابی‌پذیر است. هر خبر <b>تاریخچه‌ی نسخه‌ها</b> دارد (پایین صفحه‌ی ویرایش) و با دکمه‌ی <span class="ui">بازگردانی</span> می‌توان به نسخه‌ی قبلی برگشت.</p>
+<p>در <span class="ui">اخبار</span> می‌توانید با جستجو و فیلتر وضعیت، دسته، نویسنده، نوع، خبر فوری، «نیاز به آپلود تصویر»، گزیده، «واردشده از بکاپ»، <b>منبع خبر</b> و بازه‌ی تاریخ خبر را پیدا کنید. ستون <b>منبع</b> نشان می‌دهد خبر از کجا آمده: خبر ساخته‌شده از RSS نشان <b>«RSS · نام فید»</b> دارد (در فهرست اخبار و صف تأیید)، و بقیه «واردشده از بکاپ» یا «ایمپورت اکسل» هستند؛ خبر دستی ستونش خالی است. فیلتر <span class="ui">منبع خبر</span> یکی از چهار حالت دستی، RSS، واردشده از بکاپ و ایمپورت اکسل را می‌گیرد و برای RSS می‌توان یک فید مشخص را هم انتخاب کرد. این خبرها معمولاً «منتظر تأیید» و «نیاز به آپلود» هستند: تصویر اصلی را بگذارید و تأیید و منتشر کنید. خبر حذف‌شده به <b>سطل بازیافت</b> می‌رود و تا وقتی دائم پاک نشود بازیابی‌پذیر است. هر خبر <b>تاریخچه‌ی نسخه‌ها</b> دارد (پایین صفحه‌ی ویرایش) و با دکمه‌ی <span class="ui">بازگردانی</span> می‌توان به نسخه‌ی قبلی برگشت.</p>
 <figure><img src="img/news-list.png" alt="فهرست اخبار"><figcaption>فهرست اخبار با فیلترها و کارهای گروهی</figcaption></figure>
 <div class="warn">انتشار گروهی برگشت‌پذیر نیست مگر یکی‌یکی؛ قبل از زدن «انتشار انتخاب‌شده‌ها» فهرست تیک‌خورده را یک بار مرور کنید.</div>
 </section>
@@ -1029,6 +1067,8 @@ th {
 <p>اگر ده‌ها یا صدها خبر در فایل اکسل دارید، لازم نیست یکی‌یکی تایپ کنید. منوی <span class="ui">ایمپورت اکسل اخبار</span> آن‌ها را یک‌جا وارد می‌کند. خبرهای واردشده <b>پیش‌نویس</b> می‌شوند و بعد از بررسی منتشرشان می‌کنید.</p>
 <figure><img src="img/imports.png" alt="ایمپورت اکسل"><figcaption>فهرست ایمپورت‌ها با تعداد واردشده و خطادار</figcaption></figure>
 
+<div class="note"><b>خبرهای واردشده از سایت قبلی:</b> خبرهایی که از بکاپ سایت قبلی (bartarnews.com) وارد شده‌اند با نشان «واردشده از بکاپ» دیده می‌شوند و فیلتر جدا دارند. عکس شاخص آن‌ها را مدیر فنی با دستور <code>ava:fetch-old-images</code> فقط از همان سایت قبلی خودمان می‌گیرد (بسیار کند و ایمن، از هر دامنه‌ی دیگر هرگز)؛ خبری که عکسش آمد با تاریخ انتشار اصلی منتشر می‌شود و خبری که نیامد «نیاز به آپلود» می‌ماند. لینک‌های قدیمی <code>/?article=شناسه</code> خودکار به آدرس تازه می‌روند.</div>
+
 <h2>قدم‌به‌قدم</h2>
 <ol>
 <li>روی <span class="ui">دانلود فایل نمونه</span> بزنید و ساختار فایل را ببینید.</li>
@@ -1164,7 +1204,7 @@ th {
 <ul>
 <li><b>هدر:</b> نوار خبر فوری، نوار قیمت‌ها، حالت تیره، تغییر زبان.</li>
 <li><b>صفحه اصلی:</b> اسلایدر، پربازدیدترین‌ها، داغ‌ترین‌ها، نظرسنجی، خبرنامه.</li>
-<li><b>صفحه خبر:</b> نمایش نویسنده، تعداد بازدید، تاریخ، زمان مطالعه، تغییر اندازه‌ی قلم، نسخه‌ی چاپی، لینک کوتاه، دکمه‌های اشتراک‌گذاری، اخبار مرتبط، نظرات، زمان آخرین به‌روزرسانی.</li>
+<li><b>صفحه خبر:</b> نمایش نویسنده، تعداد بازدید، تاریخ، زمان مطالعه، تغییر اندازه‌ی قلم، نسخه‌ی چاپی، لینک کوتاه، دکمه‌های اشتراک‌گذاری، اخبار مرتبط، نظرات، زمان آخرین به‌روزرسانی سایت (هدر) و <b>نمایش زمان به‌روزرسانی خبر</b> («به‌روزرسانی: …» کنار تاریخ انتشار، فقط بعد از ویرایش محتوایی؛ روشن است).</li>
 <li><b>اعضا:</b> ثبت‌نام اعضا و ورود اعضا (خاموش بودن ورود، ثبت‌نام را هم می‌بندد).</li>
 <li><b>خودکارسازی:</b> دریافت خودکار قیمت، دریافت خودکار RSS، خط تولید هوش مصنوعی، خلاصه‌ی روزانه‌ی خبرنامه.</li>
 <li><b>عمومی:</b> جدول قیمت‌ها در صفحه‌ی اقتصاد، لینک شبکه‌های اجتماعی، نمایش تبلیغات.</li>
@@ -1236,6 +1276,8 @@ th {
 <tr><td>صفحه‌ی ورود پنل را پیدا نمی‌کنم</td><td>آدرس پنل را مدیر فنی به شما می‌دهد؛ آن را در مرورگر ذخیره کنید.</td></tr>
 <tr><td>رمزم را فراموش کردم</td><td>از مدیر کل بخواهید «رمز موقت» بسازد، بعد از ورود رمز را عوض کنید.</td></tr>
 <tr><td>نوشته «ورود تا … دقیقه‌ی دیگر بسته است»</td><td>چند بار رمز اشتباه زده شده است. صبر کنید یا از مدیر کل بخواهید «برداشتن قفل ورود» را بزند.</td></tr>
+<tr><td>زیر خبر «به‌روزرسانی: …» نیست</td><td>فقط وقتی نمایش داده می‌شود که خبر منتشرشده از نظر محتوا ویرایش شده و بیش از ۱۰ دقیقه از انتشارش گذشته باشد، و کلید «نمایش زمان به‌روزرسانی خبر» در مدیریت ویژگی‌ها روشن باشد.</td></tr>
+<tr><td>خبری با نشان «RSS» دیدم؛ از کجا آمده؟</td><td>از فید RSS با نامی که کنار نشان نوشته شده ساخته شده است. با فیلتر «منبع خبر» همه‌ی خبرهای یک فید را ببینید.</td></tr>
 <tr><td>وسط نوشتن خبر از پنل خارج شدم</td><td>دوباره وارد شوید و در پیام «پیش‌نویس ذخیره‌شده موجود است» روی «بازیابی پیش‌نویس» بزنید.</td></tr>
 <tr><td>بعد از ورود از من رمز تازه می‌خواهد</td><td>رمز فعلی شرط رمز قوی را ندارد؛ رمز ۱۲ نویسه‌ای با حرف و عدد بگذارید.</td></tr>
 <tr><td>«کد امنیتی اشتباه است»</td><td>روی «کد جدید» بزنید و عددها را با دقت بنویسید.</td></tr>

@@ -4,7 +4,8 @@
 
 - بند ۱ (زمان به‌روزرسانی خبر): انجام شد؛ ویژگی news_updated_at (پیش‌فرض روشن)، ستون content_updated_at با observer، ‌dateModified و sitemap، ورود از بکاپ و فرمان ava:import-backfill-updated-at (۲۶ خبر)؛ ۶ تست. commit 11c73f0
 - بند ۲ (نشان و فیلتر منبع خبر): انجام شد؛ ستون «منبع» با نشان RSS و نام فید در فهرست و صف تأیید، فیلتر «منبع خبر» (دستی، RSS با فید، بکاپ، اکسل)، «نوع منبع» در فرم، ستون news_import_id برای اکسل (خبرهای اکسلِ قبلی با بازه‌ی زمان ایمپورت و کاربر بازسازی شد)، کلاس NewsSource؛ ۴ تست. commit 91526d7
-- بند ۳ (راهنمای انتشار روی سرور): انجام شد؛ ۱۶ فصل، ۴۸ صفحه، docs/guide/ava-news-deploy-guide.pdf (منبع HTML در docs/guide/deploy)، deploy.sh در ریشه، build.mjs با آرگومان admin|deploy. باقی‌مانده: بند ۴ و پایان (کل تست‌ها، ci:check، push)
+- بند ۳ (راهنمای انتشار روی سرور): انجام شد؛ ۱۶ فصل، ۴۸ صفحه، docs/guide/ava-news-deploy-guide.pdf (منبع HTML در docs/guide/deploy)، deploy.sh در ریشه، build.mjs با آرگومان admin|deploy. commit ccec059
+- بند ۴ (راهنمای پنل): انجام شد؛ ۴۰ عکس تازه (کاربر موقت فقط local، حذف شد؛ ایمیل‌ها و نام‌ها پوشانده)، فصل‌های خبر، صف تأیید، ایمپورت، ویژگی‌ها و FAQ به‌روز شد؛ ۳۲ فصل، ۷۸ صفحه. باقی‌مانده: ci:check نهایی و push
 
 ## دانلود عکس از سایت قبلی (پس از بکاپ)
 
