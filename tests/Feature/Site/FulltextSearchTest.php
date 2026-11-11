@@ -109,8 +109,11 @@ class FulltextSearchTest extends TestCase
 
         $plan = DB::select("EXPLAIN SELECT id FROM news WHERE MATCH(search_title, search_lead) AGAINST ('+اقتصاد*' IN BOOLEAN MODE)");
 
-        // MySQL 8 طرح اجرا را به‌صورت درخت می‌دهد؛ باید «جستجوی ایندکس متن‌کامل» با همین ایندکس باشد، نه اسکن جدول
-        $this->assertStringContainsString('Full-text index search on news using news_search_fulltext', json_encode($plan, JSON_UNESCAPED_UNICODE));
+        // قالب EXPLAIN بین نسخه‌ها فرق دارد (MySQL 9: درخت «Full-text index search»؛ MySQL 8.4: ردیف جدولی با type=fulltext)؛
+        // در هر دو باید با همین ایندکس متن‌کامل باشد، نه اسکن جدول
+        $json = (string) json_encode($plan, JSON_UNESCAPED_UNICODE);
+        $this->assertStringContainsString('news_search_fulltext', $json);
+        $this->assertTrue(str_contains($json, 'Full-text index search') || str_contains($json, '"type":"fulltext"'), $json);
     }
 
     public function test_lead_is_searched_and_drafts_and_hidden_news_are_not(): void
