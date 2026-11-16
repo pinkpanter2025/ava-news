@@ -222,6 +222,8 @@ class BackupManagement extends Page
             'type' => $key,
             ...$destination,
             'enabled' => $destination['added'] ? $destination['enabled'] : true,
+            // مقصد SFTP تازه: ورود با کلید SSH (امن‌تر از رمز) پیش‌فرض است
+            'auth_type' => $destination['added'] ? ($destination['auth_type'] ?? 'key') : 'key',
             'copy_full' => (bool) ($schedule->job('full')['offsite'][$key] ?? true),
             'copy_db' => (bool) ($schedule->job('db')['offsite'][$key] ?? true),
             'copy_diff' => (bool) ($schedule->job('diff')['offsite'][$key] ?? true),
@@ -248,12 +250,12 @@ class BackupManagement extends Page
             TextInput::make('host')->label('میزبان (نام یا IP)')->maxLength(253)->extraInputAttributes(['dir' => 'ltr'])->visible($isSftp),
             TextInput::make('port')->label('پورت')->numeric()->integer()->minValue(1)->maxValue(65535)->default(22)->visible($isSftp),
             TextInput::make('username')->label('نام کاربری')->maxLength(64)->extraInputAttributes(['dir' => 'ltr', 'autocomplete' => 'off'])->visible($isSftp),
-            Select::make('auth_type')->label('ورود با')->options(['password' => 'رمز', 'key' => 'کلید خصوصی'])->native(false)->live()->visible($isSftp),
+            Select::make('auth_type')->label('ورود با')->options(['key' => 'کلید SSH (پیشنهادی)', 'password' => 'رمز عبور'])->native(false)->live()->visible($isSftp),
             TextInput::make('sftp_password')->label('رمز')->password()->revealable()->maxLength(400)
                 ->placeholder(fn (): string => $secrets->get('password') !== null ? 'تنظیم شده؛ برای تغییر مقدار تازه بنویسید' : '')
                 ->extraInputAttributes(['autocomplete' => 'new-password', 'dir' => 'ltr'])
                 ->visible(fn (Get $get): bool => $get('type') === 'sftp' && $get('auth_type') !== 'key'),
-            Textarea::make('sftp_private_key')->label('کلید خصوصی (OpenSSH یا PEM)')->rows(4)->maxLength(10000)
+            Textarea::make('sftp_private_key')->label('کلید خصوصی (OpenSSH یا PEM) — یا خالی بگذارید و بعد از ذخیره «ساخت جفت کلید SSH» را بزنید')->rows(4)->maxLength(10000)
                 ->placeholder(fn (): string => $secrets->get('private_key') !== null ? 'تنظیم شده؛ برای تغییر کلید تازه را بچسبانید' : '')
                 ->extraInputAttributes(['autocomplete' => 'off', 'dir' => 'ltr'])
                 ->visible(fn (Get $get): bool => $get('type') === 'sftp' && $get('auth_type') === 'key'),
@@ -309,7 +311,8 @@ class BackupManagement extends Page
                 abort_unless(self::canAccess() && array_key_exists((string) ($arguments['destination'] ?? ''), BackupSchedule::DESTINATIONS), 403);
 
                 $key = (string) $arguments['destination'];
-                app(BackupSchedule::class)->save(['destinations' => [$key => ['added' => false, 'enabled' => false]]]);
+                // SFTP: کلید عمومی و اثرانگشت هم پاک می‌شود تا افزودن دوباره از صفر و با تأیید تازه باشد
+                app(BackupSchedule::class)->save(['destinations' => [$key => ['added' => false, 'enabled' => false] + ($key === 'sftp' ? ['public_key' => '', 'host_fingerprint' => '', 'pending_fingerprint' => ''] : [])]]);
                 if ($key === 'sftp') {
                     foreach (SftpSecrets::FIELDS as $field) {
                         app(SftpSecrets::class)->forget($field);
@@ -364,14 +367,14 @@ class BackupManagement extends Page
         if ($destination === 'sftp') {
             $result = app(SftpDestination::class)->test();
 
-            if ($result['ok']) {
-                Notification::make()->success()->title('اتصال SFTP برقرار است')
-                    ->body($result['learned'] ? 'اثرانگشت کلید سرور ذخیره شد: '.$result['fingerprint'].' — اگر با اثرانگشت سرورتان نمی‌خواند، «پذیرفتن اثرانگشت جدید» و تنظیمات را اصلاح کنید.' : 'اثرانگشت کلید سرور با مقدار ذخیره‌شده یکی است.')->send();
-            } else {
-                Notification::make()->danger()->title('اتصال SFTP ناموفق بود')->body((string) $result['error'])->send();
-            }
-
-            $this->form->fill($this->formState());
+            match (true) {
+                $result['needs_confirmation'] => Notification::make()->warning()->title('اثرانگشت کلید سرور را تأیید کنید')
+                    ->body('اثرانگشت سرور: '.$result['fingerprint'].' — آن را با اثرانگشت واقعی سرورتان مقایسه کنید (روی سرور: ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub). اگر یکی است «تأیید اثرانگشت» را بزنید؛ تا تأیید هیچ رمز یا کلیدی فرستاده نمی‌شود.')
+                    ->persistent()->send(),
+                $result['ok'] => Notification::make()->success()->title('اتصال SFTP برقرار است')
+                    ->body('پوشه و فایل آزمایشی ساخته، خوانده و پاک شد. اثرانگشت کلید سرور با مقدار تأییدشده یکی است.')->send(),
+                default => Notification::make()->danger()->title('اتصال SFTP ناموفق بود')->body((string) $result['error'])->send(),
+            };
 
             return;
         }
@@ -382,6 +385,57 @@ class BackupManagement extends Page
             : Notification::make()->danger()->title('اتصال '.BackupSchedule::DESTINATIONS[$destination].' ناموفق بود')->body((string) $result['error'])->send();
     }
 
+    /** اثرانگشتی که «تست اتصال» دیده و منتظر تأیید است (برای صفحه) */
+    public function pendingSftpFingerprint(): ?string
+    {
+        $sftp = app(BackupSchedule::class)->destination('sftp');
+
+        return $sftp['host_fingerprint'] === '' && $sftp['pending_fingerprint'] !== '' ? (string) $sftp['pending_fingerprint'] : null;
+    }
+
+    /** کلید عمومی جفت‌کلید ساخته‌شده در پنل (عمومی است؛ برای کپی در authorized_keys) */
+    public function sftpPublicKey(): ?string
+    {
+        $key = (string) app(BackupSchedule::class)->destination('sftp')['public_key'];
+
+        return $key !== '' && app(SftpSecrets::class)->get('private_key') !== null ? $key : null;
+    }
+
+    /** مدیر کل اثرانگشت نمایش‌داده‌شده را تأیید می‌کند (فقط اگر هنوز همان باشد) */
+    public function confirmSftpFingerprint(string $fingerprint): void
+    {
+        abort_unless(self::canAccess(), 403);
+
+        if (! app(SftpDestination::class)->confirmFingerprint($fingerprint)) {
+            Notification::make()->danger()->title('اثرانگشت تأیید نشد')->body('اثرانگشت عوض شده یا منقضی است؛ دوباره «تست اتصال» را بزنید.')->send();
+
+            return;
+        }
+
+        activity('backups')->causedBy(Filament::auth()->user())->event('sftp_fingerprint_confirmed')->withProperties(['fingerprint' => $fingerprint])->log('تأیید اثرانگشت سرور SFTP');
+        Notification::make()->success()->title('اثرانگشت تأیید و ذخیره شد')->body('حالا دوباره «تست اتصال» را بزنید تا ورود، ساخت پوشه و نوشتن فایل آزمایش شود.')->send();
+    }
+
+    /** «ساخت جفت کلید SSH»: کلید خصوصی فقط رمزنگاری‌شده روی سرور می‌ماند؛ کلید عمومی برای کپی نمایش داده می‌شود */
+    public function generateSftpKeyAction(): Action
+    {
+        return Action::make('generateSftpKey')
+            ->label('ساخت جفت کلید SSH')
+            ->requiresConfirmation()
+            ->modalHeading('ساخت جفت کلید SSH؟')
+            ->modalDescription(fn (): string => app(SftpSecrets::class)->get('private_key') !== null
+                ? 'کلید خصوصی فعلی جایگزین می‌شود و کلید عمومی قبلی دیگر کار نمی‌کند؛ باید کلید عمومی تازه را در سرور مقصد بگذارید.'
+                : 'کلید خصوصی فقط روی همین سرور و رمزنگاری‌شده می‌ماند و هرگز نمایش داده نمی‌شود. کلید عمومی را در فایل authorized_keys سرور مقصد بگذارید.')
+            ->modalSubmitActionLabel('بساز')
+            ->action(function (): void {
+                abort_unless(self::canAccess(), 403);
+
+                app(SftpDestination::class)->generateKeyPair();
+                activity('backups')->causedBy(Filament::auth()->user())->event('sftp_key_generated')->log('ساخت جفت کلید SSH برای SFTP');
+                Notification::make()->success()->title('جفت کلید ساخته شد')->body('کلید عمومی زیر مقصد SFTP نمایش داده شد؛ آن را کپی و در سرور مقصد بگذارید.')->send();
+            });
+    }
+
     /** مدیر کل اثرانگشت جدید سرور SFTP را (بعد از اطمینان از تغییر سرور) می‌پذیرد */
     public function acceptSftpFingerprint(): void
     {
@@ -389,8 +443,7 @@ class BackupManagement extends Page
 
         app(SftpDestination::class)->acceptNewFingerprint();
         activity('backups')->causedBy(Filament::auth()->user())->event('sftp_fingerprint_reset')->log('پذیرفتن اثرانگشت جدید سرور SFTP');
-        Notification::make()->warning()->title('اثرانگشت قبلی پاک شد')->body('«تست اتصال SFTP» را بزنید تا اثرانگشت تازه ذخیره شود.')->send();
-        $this->form->fill($this->formState());
+        Notification::make()->warning()->title('اثرانگشت قبلی پاک شد')->body('«تست اتصال SFTP» را بزنید و اثرانگشت تازه را بعد از مقایسه تأیید کنید.')->send();
     }
 
     /** حالت فعال پشتیبان‌گیری (simple یا weekly_diff) */

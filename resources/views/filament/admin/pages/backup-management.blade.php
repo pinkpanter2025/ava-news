@@ -42,6 +42,15 @@
                     </div>
                 @endif
 
+                @if (($pendingFingerprint = $this->pendingSftpFingerprint()) !== null)
+                    <div style="border:2px solid #d97706;border-radius:.5rem;padding:.75rem 1rem;" data-sftp-pending>
+                        <strong>اثرانگشت کلید سرور SFTP منتظر تأیید شماست:</strong>
+                        <div dir="ltr" style="font-family:monospace;margin:.35rem 0;word-break:break-all;">{{ $pendingFingerprint }}</div>
+                        <div style="font-size:.85rem;">آن را با خروجی <code dir="ltr">ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub</code> روی سرور مقصد مقایسه کنید. تا تأیید، هیچ رمز یا کلیدی به آن سرور فرستاده نمی‌شود.</div>
+                        <div style="margin-top:.5rem;"><x-filament::button wire:click="confirmSftpFingerprint('{{ $pendingFingerprint }}')" color="warning" size="sm">تأیید اثرانگشت</x-filament::button></div>
+                    </div>
+                @endif
+
                 <fieldset style="border:1px solid rgba(128,128,128,.3);border-radius:.5rem;padding:.75rem 1rem;" data-destination-table>
                     <legend style="font-weight:700;padding:0 .5rem;">هر پشتیبان کجا ذخیره می‌شود؟</legend>
                     <table style="width:100%;border-collapse:collapse;font-size:.9rem;">
@@ -70,8 +79,17 @@
                             <div style="display:flex;flex-wrap:wrap;gap:.4rem;">
                                 <x-filament::button size="sm" color="gray" wire:click="testDestination('{{ $row['key'] }}')">تست اتصال</x-filament::button>
                                 <x-filament::button size="sm" color="gray" wire:click="mountAction('editDestination', { destination: '{{ $row['key'] }}' })">ویرایش</x-filament::button>
+                                @if ($row['key'] === 'sftp')
+                                    <x-filament::button size="sm" color="gray" wire:click="mountAction('generateSftpKey')" data-generate-key>ساخت جفت کلید SSH</x-filament::button>
+                                @endif
                                 <x-filament::button size="sm" color="danger" wire:click="mountAction('removeDestination', { destination: '{{ $row['key'] }}' })">حذف</x-filament::button>
                             </div>
+                            @if ($row['key'] === 'sftp' && ($publicKey = $this->sftpPublicKey()) !== null)
+                                <div style="flex-basis:100%;font-size:.85rem;" data-sftp-public-key>
+                                    کلید عمومی (این را در فایل <code dir="ltr">~/.ssh/authorized_keys</code> کاربر بکاپ روی سرور مقصد بگذارید؛ کلید خصوصی فقط رمزنگاری‌شده روی همین سرور است):
+                                    <textarea readonly dir="ltr" rows="2" onclick="this.select()" style="width:100%;font-family:monospace;font-size:.8rem;padding:.4rem;border:1px solid rgba(128,128,128,.4);border-radius:.4rem;margin-top:.25rem;">{{ $publicKey }}</textarea>
+                                </div>
+                            @endif
                         </div>
                     @empty
                         <p style="opacity:.8;">هنوز مقصدی اضافه نشده؛ پشتیبان‌ها فقط روی همین سرور می‌مانند.</p>

@@ -235,7 +235,7 @@ class BackupSchedule
             'destinations' => [
                 's3' => ['enabled' => (bool) $offsite['enabled'] && $offsite['disk'] === 's3', 'path' => (string) $offsite['path']] + $keep,
                 'ftp' => ['enabled' => (bool) $offsite['enabled'] && $offsite['disk'] === 'ftp', 'path' => (string) $offsite['path']] + $keep,
-                'sftp' => ['enabled' => false, 'host' => '', 'port' => 22, 'username' => '', 'auth_type' => 'password', 'host_fingerprint' => '', 'path' => (string) $offsite['path']] + $keep,
+                'sftp' => ['enabled' => false, 'host' => '', 'port' => 22, 'username' => '', 'auth_type' => 'password', 'host_fingerprint' => '', 'pending_fingerprint' => '', 'public_key' => '', 'path' => (string) $offsite['path']] + $keep,
             ],
         ];
     }
@@ -365,6 +365,8 @@ class BackupSchedule
         $host = strtolower(trim((string) ($value['host'] ?? $default['host'])));
         $username = trim((string) ($value['username'] ?? $default['username']));
         $fingerprint = trim((string) ($value['host_fingerprint'] ?? $default['host_fingerprint']));
+        $pending = trim((string) ($value['pending_fingerprint'] ?? $default['pending_fingerprint']));
+        $publicKey = trim((string) ($value['public_key'] ?? $default['public_key']));
 
         return $result + [
             // نام میزبان یا IP؛ نام نامعتبر هرگز ذخیره نمی‌شود
@@ -373,6 +375,10 @@ class BackupSchedule
             'username' => preg_match('/^[A-Za-z0-9_\-\.@]{1,64}$/', $username) === 1 ? $username : '',
             'auth_type' => ($value['auth_type'] ?? $default['auth_type']) === 'key' ? 'key' : 'password',
             'host_fingerprint' => preg_match('/^SHA256:[A-Za-z0-9+\/]{43}$/', $fingerprint) === 1 ? $fingerprint : '',
+            // اثرانگشتی که «تست اتصال» دیده و هنوز مدیر کل تأییدش نکرده (تا تأیید، هیچ رمزی به سرور نمی‌رود)
+            'pending_fingerprint' => preg_match('/^SHA256:[A-Za-z0-9+\/]{43}$/', $pending) === 1 ? $pending : '',
+            // کلید عمومیِ جفت‌کلیدی که پنل ساخته (عمومی است و برای کپی در authorized_keys نمایش داده می‌شود)
+            'public_key' => preg_match('/^ssh-ed25519 [A-Za-z0-9+\/=]{40,120}( [A-Za-z0-9_@.\-]{1,64})?$/', $publicKey) === 1 ? $publicKey : '',
         ];
     }
 

@@ -17,6 +17,7 @@ use League\Flysystem\Filesystem;
 use League\Flysystem\Local\LocalFilesystemAdapter;
 use Livewire\Livewire;
 use Mockery;
+use phpseclib3\Crypt\Common\PrivateKey;
 use phpseclib3\Net\SFTP;
 use Tests\Feature\Admin\InteractsWithAdminPanel;
 use Tests\TestCase;
@@ -164,13 +165,14 @@ class BackupDestinationsTest extends TestCase
     }
 
     /** @return SftpDestination مقصد با کلاینت ساختگی که کلید و نتیجه‌ی ورود را برمی‌گرداند */
-    private function destination(string $hostKey, bool $loginOk = true, ?array &$calls = null): SftpDestination
+    private function destination(string $hostKey, bool $loginOk = true, ?array &$calls = null, ?string &$root = null): SftpDestination
     {
-        $calls = ['login' => 0, 'connect' => 0];
+        $calls = ['login' => 0, 'connect' => 0, 'credential' => null];
         $client = Mockery::mock(SFTP::class);
         $client->shouldReceive('getServerPublicHostKey')->andReturn($hostKey);
-        $client->shouldReceive('login')->andReturnUsing(function () use (&$calls, $loginOk): bool {
+        $client->shouldReceive('login')->andReturnUsing(function (string $user, mixed $credential) use (&$calls, $loginOk): bool {
             $calls['login']++;
+            $calls['credential'] = $credential;
 
             return $loginOk;
         });
@@ -198,21 +200,81 @@ class BackupDestinationsTest extends TestCase
         app(SftpSecrets::class)->set('password', 'pw-123456');
     }
 
-    public function test_sftp_connection_test_learns_the_fingerprint_once_then_writes_and_deletes_a_probe_file(): void
+    public function test_first_connection_test_only_shows_the_fingerprint_and_sends_no_secret_until_the_admin_confirms(): void
     {
         $this->configureSftp();
-        $destination = $this->destination(self::HOST_KEY, calls: $calls);
-        $this->assertTrue($destination->configured());
+        $expected = SftpDestination::fingerprintOf(self::HOST_KEY);
 
-        $first = $destination->test();
-        $this->assertTrue($first['ok']);
-        $this->assertTrue($first['learned']);
-        $this->assertSame(SftpDestination::fingerprintOf(self::HOST_KEY), $this->schedule->destination('sftp')['host_fingerprint']);
+        $first = $this->destination(self::HOST_KEY, calls: $calls)->test();
+        $this->assertFalse($first['ok']);
+        $this->assertTrue($first['needs_confirmation']);
+        $this->assertSame($expected, $first['fingerprint']);
+        $this->assertSame(0, $calls['login'], 'پیش از تأیید هیچ رمزی فرستاده نمی‌شود');
+        $this->assertSame('', $this->schedule->destination('sftp')['host_fingerprint']);
+        $this->assertSame($expected, $this->schedule->destination('sftp')['pending_fingerprint']);
 
-        $second = $this->destination(self::HOST_KEY)->test();
+        // ارسال پشتیبان هم تا تأیید متوقف است
+        $name = $this->putBackup('db', '2026-11-10-03-00-00');
+        $this->app->instance(SftpDestination::class, $this->destination(self::HOST_KEY));
+        $this->assertFalse(app(OffsiteCopier::class)->copy($name));
+
+        // تأیید فقط با همان مقدارِ نمایش‌داده‌شده
+        $this->assertFalse($this->destination(self::HOST_KEY)->confirmFingerprint(SftpDestination::fingerprintOf(self::OTHER_KEY)));
+        $this->assertTrue($this->destination(self::HOST_KEY)->confirmFingerprint($expected));
+        $this->assertSame($expected, $this->schedule->destination('sftp')['host_fingerprint']);
+        $this->assertSame('', $this->schedule->destination('sftp')['pending_fingerprint']);
+
+        // بعد از تأیید: ورود، ساخت پوشه، نوشتن، خواندن و پاک کردن؛ چیزی روی مقصد نمی‌ماند
+        $second = $this->destination(self::HOST_KEY, calls: $calls, root: $root)->test();
         $this->assertTrue($second['ok']);
-        $this->assertFalse($second['learned']);
-        $this->assertNull($destination->alert());
+        $this->assertFalse($second['needs_confirmation']);
+        $this->assertSame(1, $calls['login']);
+        $this->assertSame(['.', '..'], scandir($root), 'پوشه و فایل آزمایشی پاک شده‌اند');
+    }
+
+    public function test_generated_key_pair_keeps_the_private_key_encrypted_and_logs_in_with_it(): void
+    {
+        $this->configureSftp(['auth_type' => 'password', 'host_fingerprint' => SftpDestination::fingerprintOf(self::HOST_KEY)]);
+        app(SftpSecrets::class)->set('passphrase', 'old-pass');
+
+        $publicKey = $this->destination(self::HOST_KEY)->generateKeyPair();
+
+        $this->assertMatchesRegularExpression('/^ssh-ed25519 [A-Za-z0-9+\/=]+ ava-news-backup$/', $publicKey);
+        $sftp = $this->schedule->destination('sftp');
+        $this->assertSame(['key', $publicKey], [$sftp['auth_type'], $sftp['public_key']]);
+        $private = (string) app(SftpSecrets::class)->get('private_key');
+        $this->assertStringContainsString('OPENSSH PRIVATE KEY', $private);
+        $this->assertNull(app(SftpSecrets::class)->get('passphrase'));
+        // کلید خصوصی فقط رمزنگاری‌شده در دیتابیس است و در هیچ فایل عمومی یا لاگ نیست
+        $this->assertStringNotContainsString('OPENSSH PRIVATE KEY', json_encode(DB::table('settings')->get()));
+        $this->assertStringNotContainsString(substr(trim(explode("\n", trim($private))[1]), 0, 30), json_encode(DB::table('activity_log')->get()));
+
+        // ورود با همان کلید ساخته‌شده انجام می‌شود (کلید عمومی‌اش همان است که نمایش داده شد)
+        $this->destination(self::HOST_KEY, calls: $calls)->test();
+        $this->assertSame(1, $calls['login']);
+        $this->assertInstanceOf(PrivateKey::class, $calls['credential']);
+        $this->assertSame(explode(' ', $publicKey)[1], explode(' ', trim($calls['credential']->getPublicKey()->toString('OpenSSH')))[1]);
+    }
+
+    public function test_panel_generates_key_shows_public_key_and_confirms_fingerprint(): void
+    {
+        $this->configureSftp(['added' => true, 'auth_type' => 'key']);
+        $this->app->instance(SftpDestination::class, $this->destination(self::HOST_KEY));
+        $this->actingAs($this->makePanelUser('super_admin'), 'admin');
+
+        $page = Livewire::test(BackupManagement::class)->call('showTab', 'destinations')
+            ->assertSee('ساخت جفت کلید SSH')
+            ->callAction('generateSftpKey')
+            ->assertNotified('جفت کلید ساخته شد');
+        $publicKey = $this->schedule->destination('sftp')['public_key'];
+        $page->assertSee($publicKey)->assertDontSee('PRIVATE KEY');
+
+        $page->call('testDestination', 'sftp')->assertNotified('اثرانگشت کلید سرور را تأیید کنید')
+            ->assertSee('تأیید اثرانگشت')->assertSee(SftpDestination::fingerprintOf(self::HOST_KEY));
+        $page->call('confirmSftpFingerprint', 'SHA256:wrong')->assertNotified('اثرانگشت تأیید نشد');
+        $page->call('confirmSftpFingerprint', SftpDestination::fingerprintOf(self::HOST_KEY))->assertNotified('اثرانگشت تأیید و ذخیره شد');
+        $this->assertSame(SftpDestination::fingerprintOf(self::HOST_KEY), $this->schedule->destination('sftp')['host_fingerprint']);
+        $page->call('testDestination', 'sftp')->assertNotified('اتصال SFTP برقرار است');
     }
 
     public function test_changed_host_fingerprint_stops_before_login_raises_an_alert_and_blocks_copying_until_accepted(): void
@@ -242,7 +304,7 @@ class BackupDestinationsTest extends TestCase
         $accept->acceptNewFingerprint();
         $this->assertNull($accept->alert());
         $this->assertSame('', $this->schedule->destination('sftp')['host_fingerprint']);
-        $this->assertTrue($this->destination(self::OTHER_KEY)->test()['learned']);
+        $this->assertTrue($this->destination(self::OTHER_KEY)->test()['needs_confirmation']);
     }
 
     public function test_sftp_login_failure_and_incomplete_settings_give_safe_persian_errors(): void
@@ -252,7 +314,7 @@ class BackupDestinationsTest extends TestCase
         $this->assertFalse($incomplete->configured());
         $this->assertFalse($incomplete->test()['ok']);
 
-        $this->configureSftp();
+        $this->configureSftp(['host_fingerprint' => SftpDestination::fingerprintOf(self::HOST_KEY)]);
         $failed = $this->destination(self::HOST_KEY, loginOk: false)->test();
         $this->assertFalse($failed['ok']);
         $this->assertStringNotContainsString('pw-123456', (string) $failed['error']);
