@@ -72,13 +72,36 @@ class NewsListTest extends TestCase
     public function test_columns_show_persian_status_breaking_and_date(): void
     {
         $editor = $this->makePanelUser('editor');
-        $this->makeNews($editor, NewsStatus::Published, ['is_breaking' => true, 'published_at' => now()->setDate(2026, 11, 2)->setTime(14, 30)]);
+        $news = $this->makeNews($editor, NewsStatus::Published, ['is_breaking' => true, 'published_at' => now()->setDate(2026, 11, 2)->setTime(14, 30)]);
         $this->actingAs($editor, 'admin');
 
         Livewire::test(ListNews::class)
             ->assertSee('منتشرشده')
-            ->assertSee('فوری')
             ->assertSee('۱۴۰۵/۰۸/۱۱ ۱۴:۳۰');
+
+        Livewire::test(ListNews::class)->assertTableColumnStateSet('is_breaking', 'فوری', $news);
+    }
+
+    public function test_news_list_hides_secondary_columns_by_default_but_keeps_them_selectable(): void
+    {
+        $editor = $this->makePanelUser('editor');
+        $this->makeNews($editor);
+        $this->actingAs($editor, 'admin');
+
+        $table = Livewire::test(ListNews::class)->instance()->getTable();
+        $visible = [];
+        $hidden = [];
+        foreach ($table->getColumns() as $column) {
+            $column->isToggledHiddenByDefault() ? $hidden[] = $column->getName() : $visible[] = $column->getName();
+        }
+
+        $this->assertSame(['thumb', 'title', 'status', 'published_at'], $visible);
+        $this->assertEqualsCanonicalizing(['raw_source', 'source', 'category', 'author.name', 'is_breaking', 'views_count', 'reject_reason'], $hidden);
+        foreach ($table->getColumns() as $column) {
+            if ($column->isToggledHiddenByDefault()) {
+                $this->assertTrue($column->isToggleable(), $column->getName());
+            }
+        }
     }
 
     public function test_list_query_count_does_not_grow_with_rows(): void

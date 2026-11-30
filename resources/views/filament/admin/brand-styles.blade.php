@@ -20,14 +20,15 @@
     :root { --ava-navy: #13213f; --ava-orange: #f27420; --ava-good: #1a7f4b; --ava-warn: #b4500c; --ava-bad: #c4202b; --ava-muted: #5a6178; --ava-line: #dde1e8; --ava-surface: #ffffff; --ava-subtle: #f6f7f9; }
     .dark { --ava-navy: #9db4ec; --ava-good: #4cc38a; --ava-warn: #ff9a4d; --ava-bad: #ff6b72; --ava-muted: #a3acc2; --ava-line: #2a3654; --ava-surface: #121b2e; --ava-subtle: #0b1220; }
 
-    /* صف تأیید در موبایل: هر خبر یک کارت (تصویر و تیتر و برچسب‌ها زیر هم) به‌جای جدول افقی */
+    /* فهرست اخبار و صف تأیید در موبایل: هر خبر یک کارت به‌جای جدول افقی */
     @media (max-width: 767px) {
-        .fi-resource-pending-news .fi-ta-table, .fi-resource-pending-news .fi-ta-table tbody { display: block; width: 100%; }
-        .fi-resource-pending-news .fi-ta-table thead { display: none; }
-        .fi-resource-pending-news .fi-ta-table tbody tr { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; margin: 0.5rem 0; padding: 0.75rem; border: 1px solid var(--ava-line); border-radius: 0.75rem; background: var(--ava-surface); }
-        .fi-resource-pending-news .fi-ta-table tbody td { display: block; width: auto; padding: 0; border: 0; }
-        .fi-resource-pending-news .fi-ta-table tbody td:has(.fi-ta-text) { flex: 1 1 100%; }
-        .fi-resource-pending-news .fi-ta-table tbody td:last-child { margin-inline-start: auto; }
+        .fi-resource-pending-news .fi-ta-table, .fi-resource-pending-news .fi-ta-table tbody,
+        .fi-resource-news .fi-ta-table, .fi-resource-news .fi-ta-table tbody { display: block; width: 100%; }
+        .fi-resource-pending-news .fi-ta-table thead, .fi-resource-news .fi-ta-table thead { display: none; }
+        .fi-resource-pending-news .fi-ta-table tbody tr, .fi-resource-news .fi-ta-table tbody tr { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; margin: 0.5rem 0; padding: 0.75rem; border: 1px solid var(--ava-line); border-radius: 0.75rem; background: var(--ava-surface); }
+        .fi-resource-pending-news .fi-ta-table tbody td, .fi-resource-news .fi-ta-table tbody td { display: block; width: auto; padding: 0; border: 0; }
+        .fi-resource-pending-news .fi-ta-table tbody td:has(.fi-ta-text), .fi-resource-news .fi-ta-table tbody td:has(.fi-ta-text) { flex: 1 1 100%; }
+        .fi-resource-pending-news .fi-ta-table tbody td:last-child, .fi-resource-news .fi-ta-table tbody td:last-child { margin-inline-start: auto; }
     }
 
     .ava-dash-cards { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }

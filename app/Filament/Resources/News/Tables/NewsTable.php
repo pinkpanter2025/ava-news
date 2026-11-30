@@ -60,7 +60,7 @@ class NewsTable
         return self::applyCommon($table)
             ->filters(self::filters())
             ->recordActions([
-                EditAction::make(),
+                EditAction::make()->iconButton()->tooltip('ویرایش خبر'),
                 ActionGroup::make([
                     NewsWorkflowActions::submit(),
                     NewsWorkflowActions::publish(),
@@ -98,8 +98,44 @@ class NewsTable
             ->paginated([10, 25, 50])
             ->defaultPaginationPageOption(self::PAGE_SIZE)
             ->recordUrl(fn (News $record): ?string => self::canEditRecord($record) ? NewsResource::getUrl('edit', ['record' => $record]) : null)
-            ->columns(self::columns())
+            ->columns(self::listingColumns())
             ->emptyStateHeading('خبری یافت نشد');
+    }
+
+    /**
+     * ستون‌های فرعی از ابتدا پنهان‌اند تا جدول در عرض صفحه جا شود؛ مدیر همچنان می‌تواند آن‌ها را از انتخاب ستون فعال کند.
+     *
+     * @return list<mixed>
+     */
+    private static function listingColumns(): array
+    {
+        $hiddenByDefault = ['raw_source', 'source', 'category', 'author.name', 'is_breaking', 'views_count', 'reject_reason'];
+        $columns = self::columns();
+
+        foreach ($columns as $column) {
+            $name = $column->getName();
+
+            if ($name === 'title') {
+                // اطلاعات تکمیلی زیر تیتر می‌آید تا برای دیدن آن‌ها ستون پهن جدا لازم نباشد
+                $column->limit(90)->description(function (News $record): string {
+                    $details = [
+                        $record->category?->getTranslation('name', 'fa'),
+                        NewsSource::of($record) !== NewsSource::MANUAL ? NewsSource::label($record) : null,
+                        $record->is_auto_generated ? 'تولید خودکار' : null,
+                        $record->is_raw_source ? 'متن خام منبع – نیاز به بازنویسی' : null,
+                        $record->status === NewsStatus::Rejected ? $record->reject_reason : null,
+                    ];
+
+                    return implode(' · ', array_filter($details));
+                });
+            }
+
+            if (in_array($name, $hiddenByDefault, true)) {
+                $column->toggleable(isToggledHiddenByDefault: true);
+            }
+        }
+
+        return $columns;
     }
 
     /** @return list<mixed> */
