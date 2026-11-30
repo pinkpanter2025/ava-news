@@ -37,7 +37,8 @@ export default function Listing({
                   ? `${t('listing.archive')} ${heading}`
                   : heading;
 
-    const showSide = ad !== null || price_table.length > 0;
+    const showSide =
+        kind === 'category' || ad !== null || price_table.length > 0;
     // «خبر برتر»: اولین خبر صفحه‌ی اول دسته بزرگ‌تر نشان داده می‌شود
     const featured =
         kind === 'category' && pagination.current === 1 ? items[0] : undefined;

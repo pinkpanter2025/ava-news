@@ -116,6 +116,16 @@ class AdsTest extends TestCase
         $this->get('/category/'.$category->getTranslation('slug', 'fa'))->assertInertia(fn (Assert $page) => $page->where('ad.type', 'code'));
     }
 
+    public function test_category_listing_reserves_sidebar_without_ads_or_price_table(): void
+    {
+        $source = (string) file_get_contents(resource_path('js/pages/site/listing.tsx'));
+
+        $this->assertStringContainsString(
+            "kind === 'category' || ad !== null || price_table.length > 0",
+            $source,
+        );
+    }
+
     public function test_inactive_expired_and_disabled_feature_hide_ads(): void
     {
         $this->slot('home_sidebar', ['type' => AdSlotType::Code, 'code' => self::CODE, 'ends_at' => now()->subMinute()]);
