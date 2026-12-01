@@ -7,9 +7,9 @@
     use App\Support\PersianFormat;
 @endphp
 
-<div dir="rtl" data-seo-bar="{{ $locale }}" data-seo-state="{{ $enabled && $report !== null ? 'ready' : 'disabled' }}" style="position:sticky;top:1rem;border:1px solid rgba(128,128,128,.35);border-radius:.5rem;padding:1rem;">
+<div dir="rtl" data-seo-bar="{{ $locale }}" data-seo-state="{{ $enabled && $report !== null ? 'ready' : 'disabled' }}" data-seo-scope="{{ $scope ?? '' }}" style="position:sticky;top:1rem;border:1px solid rgba(128,128,128,.35);border-radius:.5rem;padding:1rem;">
     <div style="font-weight:700;margin-bottom:.5rem;">
-        سئوی {{ $locale === 'fa' ? 'فارسی' : 'انگلیسی' }}
+        سئوی {{ $locale === 'fa' ? 'فارسی' : 'انگلیسی' }}{{ filled($scope ?? null) ? ' · '.$scope : '' }}
     </div>
 
     @if (! $enabled || $report === null)

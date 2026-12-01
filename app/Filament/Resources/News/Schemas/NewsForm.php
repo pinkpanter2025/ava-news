@@ -18,6 +18,7 @@ use App\Services\News\CategoryOptions;
 use App\Services\News\NewsFormData;
 use App\Services\News\TagService;
 use App\Services\Seo\NewsSeoInputFactory;
+use App\Services\Seo\NewsSettingsSeoAnalyzer;
 use App\Services\Seo\SeoAnalyzer;
 use App\Support\NewsSource;
 use App\Support\Slug;
@@ -207,6 +208,27 @@ class NewsForm
                     'locale' => $locale,
                     'enabled' => $enabled,
                     'report' => $enabled ? app(SeoAnalyzer::class)->analyze(app(NewsSeoInputFactory::class)->fromFormState(self::formState($get), $locale)) : null,
+                    'scope' => '',
+                ];
+            });
+    }
+
+    /** نوار تنظیمات فقط فیلدهایی را می‌سنجد که روی داده‌ی ساختاریافته، برچسب یا تصویر اثر دارند. */
+    private static function settingsSeoBar(string $locale): View
+    {
+        return View::make('filament.admin.seo-bar')
+            ->viewData(function (Get $get) use ($locale): array {
+                $enabled = $locale === 'fa' || (bool) $get('en_enabled');
+                $state = self::formState($get);
+                foreach (['category_id', 'type', 'status', 'author_id', 'published_at'] as $field) {
+                    $state[$field] = $get($field);
+                }
+
+                return [
+                    'locale' => $locale,
+                    'enabled' => $enabled,
+                    'report' => $enabled ? app(NewsSettingsSeoAnalyzer::class)->analyze($state, $locale) : null,
+                    'scope' => 'تنظیمات',
                 ];
             });
     }
@@ -237,7 +259,7 @@ class NewsForm
     /** @return list<mixed> */
     private static function settingsFields(): array
     {
-        return [
+        $fields = [
             Text::make(fn (?News $record): string => 'وضعیت فعلی: '.($record?->status->label() ?? 'پیش‌نویس (پس از ذخیره)')),
             // نوع منبع (دستی، RSS با نام فید، بکاپ، اکسل)؛ خبر جدید هنوز ذخیره نشده و دستی است
             Text::make(fn (?News $record): string => 'نوع منبع: '.($record?->exists ? NewsSource::labelFor($record) : NewsSource::options()[NewsSource::MANUAL])),
@@ -256,6 +278,7 @@ class NewsForm
             Select::make('category_id')
                 ->label('دسته')
                 ->required()
+                ->live()
                 ->searchable()
                 ->options(fn (?News $record): array => app(CategoryOptions::class)->forSelect($record?->category_id)),
             Select::make('tags')
@@ -307,6 +330,7 @@ class NewsForm
                 ->label('نوع محتوا')
                 ->options(NewsType::options())
                 ->default(NewsType::Text->value)
+                ->live()
                 ->required()
                 ->native(false),
             Toggle::make('is_breaking')
@@ -361,15 +385,10 @@ class NewsForm
                 ->maxLength(255)
                 ->extraInputAttributes(['dir' => 'ltr'])
                 ->disabled(fn (Get $get): bool => ! self::canEditFeaturedAlt($get('featured_image'))),
-            Grid::make(['default' => 1, 'lg' => 2])
-                ->columnSpanFull()
-                ->schema([
-                    Group::make([self::seoBar('fa')]),
-                    Group::make([self::seoBar('en')]),
-                ]),
             DateTimePicker::make('published_at')
                 ->label('تاریخ و ساعت انتشار')
                 ->jalali()
+                ->live()
                 ->seconds(false)
                 ->visible(fn (): bool => self::managesAll())
                 ->rules([
@@ -400,8 +419,19 @@ class NewsForm
                 )
                 ->searchable()
                 ->preload()
+                ->live()
                 ->default(fn () => Filament::auth()->id())
                 ->visible(fn (): bool => self::managesAll()),
+        ];
+
+        return [
+            Grid::make(['default' => 1, 'lg' => 3])->schema([
+                Group::make($fields)->columnSpan(['lg' => 2]),
+                Group::make([
+                    self::settingsSeoBar('fa'),
+                    self::settingsSeoBar('en'),
+                ])->columnSpan(['lg' => 1]),
+            ]),
         ];
     }
 

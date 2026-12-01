@@ -12,6 +12,7 @@ use App\Models\Revision;
 use App\Models\Tag;
 use App\Services\News\RevisionRestorer;
 use App\Services\Seo\NewsSeoScorer;
+use App\Services\Seo\NewsSettingsSeoAnalyzer;
 use App\Services\Seo\SeoAnalyzer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -205,16 +206,48 @@ class NewsSeoTest extends TestCase
 
         $this->assertSame(2, substr_count($html, 'data-seo-bar="fa"'));
         $this->assertSame(2, substr_count($html, 'data-seo-bar="en"'));
+        $this->assertSame(2, substr_count($html, 'data-seo-scope="تنظیمات"'));
+        $this->assertStringNotContainsString('data-seo-check="settings_title_length"', $html);
 
         $component->set('data.tags', [$first->id, $second->id]);
         $html = $component->html();
 
-        // نسخه‌ی انگلیسی تا روشن‌شدن en_enabled امتیاز نمی‌گیرد؛ دو نوار فارسی باید با برچسب‌ها تازه شوند
-        $this->assertSame(2, substr_count($html, 'data-seo-check="tags" data-passed="1"'));
+        // نسخه‌ی انگلیسی تا روشن‌شدن en_enabled امتیاز نمی‌گیرد؛ نوار تنظیمات فارسی با برچسب‌ها تازه می‌شود
+        $this->assertSame(1, substr_count($html, 'data-seo-check="settings_tags" data-passed="1"'));
 
         $component->set('data.en_enabled', true);
 
-        $this->assertSame(4, substr_count($component->html(), 'data-seo-check="tags" data-passed="1"'));
+        $this->assertSame(2, substr_count($component->html(), 'data-seo-check="settings_tags" data-passed="1"'));
+    }
+
+    public function test_settings_seo_analyzer_only_scores_settings_fields_used_by_article_metadata(): void
+    {
+        $state = [
+            'title' => '',
+            'lead' => '',
+            'body' => [],
+            'category_id' => 1,
+            'tags' => [1, 2],
+            'type' => 'text',
+            'featured_image' => 'news/cover.webp',
+            'featured_alt' => ['fa' => 'تصویر خبر', 'en' => 'News image'],
+            'author_id' => 1,
+            'status' => NewsStatus::Scheduled->value,
+            'published_at' => now(),
+        ];
+
+        $report = app(NewsSettingsSeoAnalyzer::class)->analyze($state, 'fa');
+
+        $this->assertSame([
+            'settings_category',
+            'settings_tags',
+            'settings_image',
+            'settings_image_alt',
+            'settings_type',
+            'settings_author',
+            'settings_published_at',
+        ], array_map(fn ($check): string => $check->key, $report->checks));
+        $this->assertSame(100, $report->score);
     }
 
     public function test_english_bar_is_hidden_until_english_version_is_on(): void
