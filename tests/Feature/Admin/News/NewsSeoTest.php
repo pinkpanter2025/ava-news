@@ -193,6 +193,30 @@ class NewsSeoTest extends TestCase
             ->assertSeeHtml('data-seo-check="keyword_in_title" data-passed="1"');
     }
 
+    public function test_settings_tab_has_live_seo_bars_that_update_for_shared_tag_settings(): void
+    {
+        $editor = $this->makePanelUser('editor');
+        $this->actingAs($editor, 'admin');
+        $first = $this->tag('برچسب اول');
+        $second = $this->tag('برچسب دوم');
+
+        $component = Livewire::test(CreateNews::class);
+        $html = $component->html();
+
+        $this->assertSame(2, substr_count($html, 'data-seo-bar="fa"'));
+        $this->assertSame(2, substr_count($html, 'data-seo-bar="en"'));
+
+        $component->set('data.tags', [$first->id, $second->id]);
+        $html = $component->html();
+
+        // نسخه‌ی انگلیسی تا روشن‌شدن en_enabled امتیاز نمی‌گیرد؛ دو نوار فارسی باید با برچسب‌ها تازه شوند
+        $this->assertSame(2, substr_count($html, 'data-seo-check="tags" data-passed="1"'));
+
+        $component->set('data.en_enabled', true);
+
+        $this->assertSame(4, substr_count($component->html(), 'data-seo-check="tags" data-passed="1"'));
+    }
+
     public function test_english_bar_is_hidden_until_english_version_is_on(): void
     {
         $editor = $this->makePanelUser('editor');

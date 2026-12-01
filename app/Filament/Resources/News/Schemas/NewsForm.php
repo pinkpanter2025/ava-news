@@ -361,6 +361,12 @@ class NewsForm
                 ->maxLength(255)
                 ->extraInputAttributes(['dir' => 'ltr'])
                 ->disabled(fn (Get $get): bool => ! self::canEditFeaturedAlt($get('featured_image'))),
+            Grid::make(['default' => 1, 'lg' => 2])
+                ->columnSpanFull()
+                ->schema([
+                    Group::make([self::seoBar('fa')]),
+                    Group::make([self::seoBar('en')]),
+                ]),
             DateTimePicker::make('published_at')
                 ->label('تاریخ و ساعت انتشار')
                 ->jalali()
