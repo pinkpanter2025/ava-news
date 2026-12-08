@@ -104,6 +104,25 @@ class BackupDestinationsTest extends TestCase
         $this->assertTrue(Storage::disk('s3')->exists("a/{$name}.zip"));
     }
 
+    public function test_sftp_destination_directory_is_created_before_backup_upload(): void
+    {
+        $this->configureSftp(['host_fingerprint' => SftpDestination::fingerprintOf(self::HOST_KEY)]);
+        $client = Mockery::mock(SFTP::class);
+        $client->shouldReceive('getServerPublicHostKey')->once()->andReturn(self::HOST_KEY);
+        $client->shouldReceive('login')->once()->andReturnTrue();
+        $disk = Mockery::mock(FilesystemAdapter::class);
+        $disk->shouldReceive('makeDirectory')->once()->with('');
+        $destination = new SftpDestination(
+            $this->schedule,
+            app(SftpSecrets::class),
+            app(SettingService::class),
+            fn (string $host, int $port, int $timeout): SFTP => $client,
+            fn () => $disk,
+        );
+
+        $destination->disk();
+    }
+
     public function test_nothing_is_copied_when_no_destination_is_enabled_or_ticked(): void
     {
         Storage::fake('s3');
@@ -176,7 +195,6 @@ class BackupDestinationsTest extends TestCase
 
             return $loginOk;
         });
-
         $root = storage_path('framework/testing/sftp-'.bin2hex(random_bytes(3)));
         mkdir($root, 0777, true);
         $adapter = new LocalFilesystemAdapter($root);

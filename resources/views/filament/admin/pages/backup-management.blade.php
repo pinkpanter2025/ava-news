@@ -147,10 +147,10 @@
                     <div style="display:flex;flex-wrap:wrap;gap:.5rem;">
                         @if (count($backup['parts']) > 1)
                             @foreach ($backup['parts'] as $part)
-                                <x-filament::button wire:click="download('{{ $backup['name'] }}', '{{ $part }}')" color="gray" size="sm">دانلود تکه {{ $loop->iteration }}</x-filament::button>
+                                <x-filament::button tag="a" :href="route('filament.admin.backups.download', ['name' => $backup['name'], 'part' => $part])" color="gray" size="sm">دانلود تکه {{ $loop->iteration }}</x-filament::button>
                             @endforeach
                         @else
-                            <x-filament::button wire:click="download('{{ $backup['name'] }}')" color="gray" size="sm">دانلود</x-filament::button>
+                            <x-filament::button tag="a" :href="route('filament.admin.backups.download', ['name' => $backup['name'], 'part' => $backup['parts'][0] ?? null])" color="gray" size="sm">دانلود</x-filament::button>
                         @endif
                         @unless ($backup['legacy'])
                             <x-filament::button wire:click="verify('{{ $backup['name'] }}')" color="gray" size="sm">بررسی سلامت</x-filament::button>

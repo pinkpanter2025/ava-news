@@ -187,15 +187,54 @@ class BackupManagementTest extends TestCase
     {
         $this->actingAs($this->makePanelUser('super_admin'), 'admin');
 
-        Livewire::test(BackupManagement::class)->call('download', self::OLD)->assertFileDownloaded(self::OLD);
+        $response = $this->get(route('filament.admin.backups.download', ['name' => self::OLD]));
+
+        $response->assertOk()->assertDownload(self::OLD)->assertStreamedContent('1990');
 
         $this->assertDatabaseHas('activity_log', ['log_name' => 'backups', 'event' => 'backup_downloaded']);
+    }
+
+    public function test_each_backup_part_downloads_directly_outside_the_livewire_response(): void
+    {
+        $name = 'ava-news-full-2026-12-08-10-00-00';
+        $parts = [$name.'.part01.zip', $name.'.part02.zip'];
+        $disk = Storage::disk(BackupCatalog::DISK);
+        $disk->put(BackupCatalog::DIRECTORY.'/'.$parts[0], 'first part');
+        $disk->put(BackupCatalog::DIRECTORY.'/'.$parts[1], 'second part');
+        $disk->put(BackupCatalog::DIRECTORY.'/'.$name.'.meta.json', json_encode([
+            'type' => 'full',
+            'created_at' => now()->toIso8601String(),
+            'parts' => $parts,
+        ]));
+        $this->actingAs($this->makePanelUser('super_admin'), 'admin');
+
+        $page = Livewire::test(BackupManagement::class);
+        foreach ($parts as $index => $part) {
+            $url = route('filament.admin.backups.download', ['name' => $name, 'part' => $part]);
+            $page->assertSee($url, false);
+
+            $this->get($url)
+                ->assertOk()
+                ->assertDownload($part)
+                ->assertStreamedContent($index === 0 ? 'first part' : 'second part');
+        }
+
+        $page->assertDontSee('wire:click="download(', false);
+    }
+
+    public function test_direct_backup_download_is_restricted_to_super_admins(): void
+    {
+        $this->actingAs($this->makePanelUser('editor'), 'admin');
+
+        $this->get(route('filament.admin.backups.download', ['name' => self::OLD]))->assertForbidden();
     }
 
     public function test_download_refuses_names_that_are_not_listed_backups(): void
     {
         Storage::disk(BackupCatalog::DISK)->put('secret.zip', 'x');
         $this->actingAs($this->makePanelUser('super_admin'), 'admin');
+
+        $this->get(route('filament.admin.backups.download', ['name' => 'secret.zip']))->assertNotFound();
 
         foreach (['../secret.zip', '../../.env', 'secret.zip', 'nope.zip', '', self::OLD.'/../../secret.zip'] as $name) {
             Livewire::test(BackupManagement::class)->call('download', $name)->assertNotified('این پشتیبان پیدا نشد')->assertNoFileDownloaded();

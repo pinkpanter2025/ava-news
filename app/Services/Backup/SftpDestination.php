@@ -128,7 +128,15 @@ class SftpDestination
      */
     public function disk(): FilesystemAdapter
     {
-        return $this->makeDisk($this->connect()['client']);
+        $connection = $this->connect();
+        $disk = $this->makeDisk($connection['client']);
+        $path = (string) $this->schedule->destination('sftp')['path'];
+
+        if ($path !== '') {
+            $disk->makeDirectory('');
+        }
+
+        return $disk;
     }
 
     private function makeDisk(SFTP $client): FilesystemAdapter

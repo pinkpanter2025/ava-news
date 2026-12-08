@@ -7,6 +7,7 @@ use App\Filament\Pages\Auth\Login;
 use App\Filament\Pages\Auth\MyProfile;
 use App\Filament\Resources\News\NewsResource;
 use App\Filament\Resources\PendingNews\PendingNewsResource;
+use App\Http\Controllers\Admin\BackupDownloadController;
 use App\Http\Controllers\Admin\CaptchaImageController;
 use App\Http\Controllers\Admin\FormDraftController;
 use App\Http\Controllers\Admin\SessionKeepAliveController;
@@ -155,6 +156,10 @@ class AdminPanelProvider extends PanelProvider
                 Route::post('session/keepalive', [SessionKeepAliveController::class, 'keepAlive'])->middleware('throttle:30,1')->name('session.keepalive');
                 Route::get('session/token', [SessionKeepAliveController::class, 'token'])->middleware('throttle:30,1')->name('session.token');
                 Route::post('drafts', [FormDraftController::class, 'store'])->middleware('throttle:20,1')->name('drafts.store');
+                Route::get('backups/download/{name}/{part?}', BackupDownloadController::class)
+                    ->where('name', '[^/]+')
+                    ->where('part', '[^/]+')
+                    ->name('backups.download');
             })
             // اسکریپت خروج خودکار هوشمند، هشدار پیش از خروج، ورود دوباره بدون از دست رفتن فرم و ذخیره‌ی خودکار پیش‌نویس
             ->renderHook(PanelsRenderHook::BODY_END, fn (): string => self::sessionGuard())
