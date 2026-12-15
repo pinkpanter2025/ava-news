@@ -97,7 +97,8 @@ class MenuResource extends Resource
                     ->state(fn (Menu $record): string => PersianFormat::number((int) $record->getAttribute('items_count'))),
             ])
             ->recordActions([
-                EditAction::make()->label('ویرایش آیتم‌ها'),
+                EditAction::make()->label('ویرایش آیتم‌ها')
+                    ->mutateRecordDataUsing(fn (array $data, Menu $record): array => ['title' => $record->getTranslations('title')] + $data),
             ])
             ->recordUrl(fn (Menu $record): string => static::getUrl('edit', ['record' => $record]));
     }

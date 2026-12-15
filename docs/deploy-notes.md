@@ -65,6 +65,29 @@ server {
 }
 ```
 
+## دانلود مستقیم بکاپ با nginx (رفع نهایی ۵۰۲ برای تکه‌های بسیار بزرگ)
+
+اگر این بلوک را اضافه کنید، فایل‌های بکاپ مستقیماً از nginx سرو می‌شوند و PHP-FPM در مسیر دانلود نیست.
+در `.env` سرور مقدار `BACKUP_XACCEL_PREFIX=/protected-backups` را تنظیم کنید:
+
+```nginx
+location ^~ /protected-backups/ {
+    internal;
+    alias /var/www/ava-news/storage/app/backups/;
+}
+```
+
+`internal` دسترسی مستقیم وب به این مسیر را می‌بندد؛ فقط هدر `X-Accel-Redirect` لاراول می‌تواند nginx را وادار به سرو فایل کند.
+پس از تغییر، `sudo nginx -t && sudo systemctl reload nginx` را اجرا و دانلود را آزمایش کنید.
+
+## عیب‌یابی ۵۰۲ دانلود بکاپ
+
+1. **PHP-FPM حین دانلود کشته می‌شود:** در `/etc/php/8.5/fpm/pool.d/*.conf` مقدار `request_terminate_timeout` را بررسی کنید. برای دانلودهای بزرگ، `BACKUP_XACCEL_PREFIX` را فعال کنید.
+2. **nginx پاسخ را بافر می‌کند:** کد هدر `X-Accel-Buffering: no` را می‌فرستد؛ اگر پراکسی آن را حذف می‌کند، `fastcgi_buffering off;` را در بلوک PHP سایت اضافه کنید.
+3. **پراکسی یا CDN اتصال را قطع می‌کند:** دانلود را بدون CDN یا با درخواست `Range` آزمایش کنید.
+4. **لاگ‌ها را بررسی کنید:** `upstream prematurely closed` در `/var/log/nginx/error.log` معمولاً یعنی FPM وسط دانلود بسته شده؛ خطاهای لاراول در `storage/logs/laravel.log` هستند.
+5. پس از تغییر `php.ini` یا تنظیمات pool، `sudo systemctl reload php8.5-fpm` را اجرا کنید.
+
 ## زمان‌بندی انتشار خبر
 
 روی سرور باید فقط یک cron داشته باشید:

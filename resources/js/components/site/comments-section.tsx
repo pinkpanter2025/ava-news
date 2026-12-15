@@ -105,7 +105,15 @@ export function CommentsSection({
                                 onChange={(event) =>
                                     form.setData('name', event.target.value)
                                 }
+                                aria-invalid={
+                                    form.errors.name ? true : undefined
+                                }
                             />
+                            {form.errors.name ? (
+                                <p className="s-error" role="alert">
+                                    {form.errors.name}
+                                </p>
+                            ) : null}
                         </div>
                         <div className="s-form__cell">
                             <label htmlFor="c-email" className="s-label">

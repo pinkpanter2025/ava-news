@@ -24,6 +24,13 @@ class CategoryShareChartWidget extends ChartWidget
     /** رنگ‌های برند و مکمل؛ ترتیب ثابت تا هر دسته همیشه همان رنگ را بگیرد */
     private const COLORS = ['#f27420', '#13213f', '#1d3461', '#ff9a4d', '#1a7f4b', '#5a6178', '#c4202b'];
 
+    /**
+     * کش سری داده در طول یک رندر؛ توضیح و نمودار باید از همان نتیجه استفاده کنند.
+     *
+     * @var array{labels: list<string>, data: list<int>}|null
+     */
+    private ?array $seriesCache = null;
+
     public static function canView(): bool
     {
         return static::audience()->seesSiteWideStats();
@@ -31,7 +38,7 @@ class CategoryShareChartWidget extends ChartWidget
 
     public function getDescription(): ?string
     {
-        return array_sum(app(DashboardInsights::class)->categoryShare()['data']) === 0 ? 'داده‌ای ثبت نشده' : null;
+        return array_sum($this->categoryShare()['data']) === 0 ? 'داده‌ای ثبت نشده' : null;
     }
 
     protected function getType(): string
@@ -42,11 +49,17 @@ class CategoryShareChartWidget extends ChartWidget
     /** @return array<string, mixed> */
     protected function getData(): array
     {
-        $share = app(DashboardInsights::class)->categoryShare();
+        $share = $this->categoryShare();
 
         return [
             'datasets' => [['label' => 'بازدید', 'data' => $share['data'], 'backgroundColor' => array_slice(self::COLORS, 0, max(1, count($share['data'])))]],
             'labels' => $share['labels'],
         ];
+    }
+
+    /** @return array{labels: list<string>, data: list<int>} */
+    private function categoryShare(): array
+    {
+        return $this->seriesCache ??= app(DashboardInsights::class)->categoryShare();
     }
 }

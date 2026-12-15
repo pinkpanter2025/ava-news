@@ -13,6 +13,7 @@ use App\Services\Cache\SiteCache;
 use App\Services\FeatureService;
 use App\Services\Prices\EffectivePrice;
 use App\Support\PersianFormat;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Support\Carbon;
 
 /**
@@ -52,7 +53,8 @@ class SiteShell
             'locale' => $locale,
             'dir' => $locale === 'en' ? 'ltr' : 'rtl',
             'date_label' => $locale === 'fa' ? PersianFormat::date($now, 'l j F Y') : $now->englishDayOfWeek.', '.$now->englishMonth.' '.$now->day.', '.$now->year,
-            'last_updated' => $this->lastUpdated($locale),
+            // کلید مدیریت ویژگی‌ها باید واقعاً خاموش‌کننده‌ی زمان آخرین به‌روزرسانی باشد.
+            'last_updated' => $this->features->isEnabled('last_updated') ? $this->lastUpdated($locale) : null,
             'breaking' => $this->features->isEnabled('breaking_ticker') ? $this->breaking($locale) : [],
             'prices' => $this->features->isEnabled('price_ticker') ? $this->prices($locale) : [],
             'menus' => [
@@ -79,6 +81,8 @@ class SiteShell
         return $this->cache->remember(SiteCache::GROUP_BREAKING, 'shell:'.$locale, self::BREAKING_TTL, function () use ($locale): array {
             return News::query()
                 ->breakingActive()
+                // دسته‌ی غیرفعال یا دارای والد غیرفعال در صفحه‌ی خبر ۴۰۴ می‌شود و نباید در نوار فوری بماند.
+                ->whereIn('category_id', Category::query()->publiclyVisible()->select('id'))
                 ->when($locale === 'en', fn ($query) => $query->where('en_enabled', true))
                 ->orderByDesc('published_at')
                 ->limit(self::BREAKING_LIMIT)
@@ -166,7 +170,7 @@ class SiteShell
             $items = MenuItem::query()
                 ->where('menu_id', $menu->id)
                 ->where('is_active', true)
-                ->with('linkable')
+                ->with(['linkable' => fn (MorphTo $morphTo) => $morphTo->morphWith([Category::class => ['parent']])])
                 ->orderBy('sort_order')->orderBy('id')
                 ->get();
 
@@ -252,11 +256,16 @@ class SiteShell
                 return $url;
             }
 
+            // مسیرهای عضویت فقط فارسی دارند؛ پیشوند /en آن‌ها را به لینک ۴۰۴ تبدیل می‌کرد.
+            if (in_array($url, ['/login', '/register', '/profile', '/saved'], true)) {
+                return $url;
+            }
+
             return ($this->prefix($locale).($url === '/' ? '' : $url)) ?: '/';
         }
 
         return match (true) {
-            $target instanceof Category => $target->is_active ? $this->prefix($locale).'/category/'.rawurlencode($this->localized($target, 'slug', $locale)) : null,
+            $target instanceof Category => $target->isPubliclyVisible() ? $this->prefix($locale).'/category/'.rawurlencode($this->localized($target, 'slug', $locale)) : null,
             $target instanceof Page => $this->prefix($locale).'/page/'.rawurlencode($this->localized($target, 'slug', $locale)),
             default => null,
         };

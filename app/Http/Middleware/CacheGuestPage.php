@@ -124,6 +124,8 @@ class CacheGuestPage
             $request->headers->has('X-Inertia') ? 'inertia:'.$request->header('X-Inertia-Version') : 'html',
             // فقط سه مقدار شناخته‌شده؛ مقدار دلخواه کوکی نباید کلیدهای کش را بی‌پایان کند
             in_array($request->cookie('appearance'), ['dark', 'system'], true) ? $request->cookie('appearance') : 'light',
+            // دامنه بخشی از canonical و Open Graph است؛ کش میان دو دامنه نباید مشترک شود.
+            $request->getHost(),
             $request->getPathInfo(),
             http_build_query($params),
         ];

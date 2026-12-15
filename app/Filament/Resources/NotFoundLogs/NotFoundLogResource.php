@@ -69,6 +69,10 @@ class NotFoundLogResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->addSelect([
+                // یک زیرکوئری برای کل فهرست، نه exists جداگانه برای هر ردیف ۴۰۴.
+                'redirect_exists' => Redirect::query()->selectRaw('count(*)')->whereColumn('from_path', 'not_found_logs.path'),
+            ]))
             ->defaultSort('hits', 'desc')
             ->paginated([25, 50, 100])
             ->columns([
@@ -81,7 +85,7 @@ class NotFoundLogResource extends Resource
                 TextColumn::make('has_redirect')
                     ->label('ریدایرکت')
                     ->badge()
-                    ->state(fn (NotFoundLog $record): string => Redirect::query()->where('from_path', $record->path)->exists() ? 'دارد' : 'ندارد')
+                    ->state(fn (NotFoundLog $record): string => (int) $record->getAttribute('redirect_exists') > 0 ? 'دارد' : 'ندارد')
                     ->color(fn (string $state): string => $state === 'دارد' ? 'success' : 'gray'),
             ])
             ->filters([
@@ -121,7 +125,7 @@ class NotFoundLogResource extends Resource
                 $user = Filament::auth()->user();
 
                 return $user instanceof User && $user->can('create', Redirect::class)
-                    && ! Redirect::query()->where('from_path', $record->path)->exists();
+                    && (int) $record->getAttribute('redirect_exists') === 0;
             })
             ->action(function (NotFoundLog $record, array $data, Action $action): void {
                 try {

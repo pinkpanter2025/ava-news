@@ -149,6 +149,14 @@ class PageMetaTest extends TestCase
         $this->actingAs(User::factory()->create())->get('/profile')->assertInertia(fn (Assert $page) => $page->where('seo.robots', 'noindex,follow'));
     }
 
+    public function test_archive_canonical_keeps_the_selected_date(): void
+    {
+        $date = '1404-08-12';
+
+        $this->get('/archive?date='.$date)->assertInertia(fn (Assert $page) => $page
+            ->where('seo.canonical', url('/archive?date='.$date)));
+    }
+
     public function test_static_page_and_tag_meta(): void
     {
         Page::create(['title' => ['fa' => 'درباره ما', 'en' => 'About'], 'body' => ['fa' => '<p>متن</p>', 'en' => '<p>text</p>'], 'slug' => ['fa' => 'darbare', 'en' => 'about'], 'seo_description' => ['fa' => 'توضیح درباره'], 'is_active' => true]);

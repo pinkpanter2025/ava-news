@@ -1,6 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
 import { ChevronDown, Menu, X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from '@/hooks/use-translation';
 
 /** مسیر فعلی بدون پارامتر کوئری، برای تشخیص آیتم فعال */
@@ -19,6 +19,12 @@ export function MainNav() {
     const path = currentPath(page.url);
     const [open, setOpen] = useState(false);
     const [openSub, setOpenSub] = useState<number | null>(null);
+
+    // با جابه‌جایی صفحه منوی موبایل بسته شود تا روی مقصد باز نماند.
+    useEffect(() => {
+        setOpen(false);
+        setOpenSub(null);
+    }, [page.url]);
 
     if (items.length === 0) {
         return null;

@@ -156,7 +156,8 @@ class PageResource extends Resource
                 TrashedFilter::make()->label('حذف‌شده‌ها')->visible(fn (): bool => self::userCan('restoreAny')),
             ])
             ->recordActions([
-                EditAction::make(),
+                EditAction::make()
+                    ->url(fn (Page $record): string => PageResource::getUrl('edit', ['record' => $record])),
                 DeleteAction::make()->modalDescription('صفحه حذف نرم می‌شود و نامکش اشغال می‌ماند؛ قابل بازگردانی است.'),
                 RestoreAction::make(),
             ])

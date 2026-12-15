@@ -142,6 +142,13 @@ class SitemapAndFeedTest extends TestCase
         $this->assertContains(url('/en'), $pages);
     }
 
+    public function test_pages_sitemap_omits_newsletter_when_feature_is_disabled(): void
+    {
+        $this->setFeature('newsletter', false);
+
+        $this->assertNotContains(url('/newsletter'), $this->locs($this->xml('/sitemap-pages.xml')));
+    }
+
     public function test_google_news_sitemap_only_has_the_last_48_hours(): void
     {
         $fresh = $this->published(['published_at' => now()->subHours(5), 'en_enabled' => true]);

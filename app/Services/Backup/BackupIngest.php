@@ -29,8 +29,31 @@ class BackupIngest
 
         $manifest = $this->manifestOf($real);
         $name = (string) ($manifest['name'] ?? '');
-        if ($manifest === null || preg_match('/^ava-news-(full|db|safety)-[0-9-]+$/', $name) !== 1) {
+        if (
+            $manifest === null
+            || preg_match('/^ava-news-(full|db|safety|diff)-[0-9-]+$/', $name, $nameMatch) !== 1
+            || ($manifest['type'] ?? null) !== $nameMatch[1]
+        ) {
             throw new RuntimeException('این zip فهرست (manifest) پشتیبان ندارد؛ پشتیبان قدیمی را از راه پنل بازگردانید.');
+        }
+
+        $parts = array_values(array_map('strval', (array) ($manifest['parts'] ?? [])));
+        if ($parts === [] || count($parts) !== count(array_unique($parts))) {
+            throw new RuntimeException('فهرست تکه‌های پشتیبان معتبر نیست.');
+        }
+
+        foreach ($parts as $part) {
+            if (
+                basename($part) !== $part
+                || ($part !== $name.'.zip' && preg_match('/^'.preg_quote($name, '/').'\.part\d{2,}\.zip$/', $part) !== 1)
+                || ! is_file(dirname($real).DIRECTORY_SEPARATOR.$part)
+            ) {
+                throw new RuntimeException('تکه‌ی پشتیبان معتبر یا موجود نیست: '.$part);
+            }
+        }
+
+        if (! in_array(basename($real), $parts, true)) {
+            throw new RuntimeException('فایل انتخاب‌شده جزو تکه‌های این پشتیبان نیست.');
         }
 
         if ($this->catalog->exists($name)) {
@@ -41,17 +64,20 @@ class BackupIngest
         $directory = BackupCatalog::DIRECTORY;
         $source = dirname($real);
 
-        foreach ((array) $manifest['parts'] as $part) {
+        foreach ($parts as $part) {
             $file = $source.DIRECTORY_SEPARATOR.$part;
-            if (! is_file($file)) {
-                throw new RuntimeException('تکه‌ی پشتیبان کنار فایل نیست: '.$part);
-            }
-
             $stream = fopen($file, 'rb');
-            if ($stream === false || ! $disk->writeStream($directory.'/'.$part, $stream)) {
+            if ($stream === false) {
                 throw new RuntimeException('کپی تکه‌ی پشتیبان ممکن نشد: '.$part);
             }
-            is_resource($stream) && fclose($stream);
+
+            try {
+                if (! $disk->writeStream($directory.'/'.$part, $stream)) {
+                    throw new RuntimeException('کپی تکه‌ی پشتیبان ممکن نشد: '.$part);
+                }
+            } finally {
+                fclose($stream);
+            }
         }
 
         $disk->put($directory.'/'.$name.'.manifest.json', (string) json_encode($manifest, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
@@ -63,6 +89,7 @@ class BackupIngest
             'parts' => $manifest['parts'],
             'counts' => $manifest['counts'] ?? [],
             'database' => ['name' => $manifest['database']['name'] ?? '', 'size' => $manifest['database']['size'] ?? 0],
+            'base' => $manifest['base'] ?? null,
         ], JSON_UNESCAPED_UNICODE));
 
         return $name;

@@ -79,7 +79,7 @@ class RedirectService
      *   پشت یک ریدایرکت پنهان می‌ماند و حلقه می‌ساخت.
      * - خودِ ساخت از قواعد دستی عبور نمی‌کند (آدرس سیستمی است) ولی حلقه را با همین منطق بررسی می‌کند.
      */
-    public function handleSlugChange(News $news, string $oldSlug, string $newSlug): ?Redirect
+    public function handleSlugChange(News $news, string $oldSlug, string $newSlug, string $prefix = ''): ?Redirect
     {
         $oldSlug = trim($oldSlug);
         $newSlug = trim($newSlug);
@@ -88,7 +88,7 @@ class RedirectService
             return null;
         }
 
-        return $this->handlePathChange('/news/'.$news->getKey().'/'.$oldSlug, '/news/'.$news->getKey().'/'.$newSlug);
+        return $this->handlePathChange($prefix.'/news/'.$news->getKey().'/'.$oldSlug, $prefix.'/news/'.$news->getKey().'/'.$newSlug);
     }
 
     /**

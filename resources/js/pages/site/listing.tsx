@@ -57,7 +57,7 @@ export default function Listing({
 
             <header className="s-listing__head">
                 <h1 className="s-listing__title">
-                    {kind === 'search' && !query
+                    {kind === 'search' && (!query || query.trim().length < 2)
                         ? t('header.search_button')
                         : title}
                 </h1>
@@ -106,7 +106,8 @@ export default function Listing({
                 <div className="s-listing__main">
                     {items.length === 0 ? (
                         <p className="s-empty">
-                            {kind === 'search' && !query
+                            {kind === 'search' &&
+                            (!query || query.trim().length < 2)
                                 ? t('listing.search_empty_term')
                                 : t('listing.empty')}
                         </p>

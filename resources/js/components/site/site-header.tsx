@@ -1,6 +1,6 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import { Moon, Search, Sun, User } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { SiteLogo } from '@/components/site/site-logo';
 import { SocialIcon } from '@/components/site/social-icon';
@@ -11,11 +11,23 @@ import { localePrefix } from '@/lib/site';
 /** هدر: لوگو، تاریخ شمسی، آخرین بروزرسانی، جستجو، شبکه‌های اجتماعی، حالت تاریک و دکمه‌ی زبان */
 export function SiteHeader() {
     const { t, locale } = useTranslation();
-    const { site, features, settings, auth } = usePage().props;
+    const page = usePage();
+    const { site, features, settings, auth, seo } = page.props;
     const { resolvedAppearance, updateAppearance } = useAppearance();
     const [searchOpen, setSearchOpen] = useState(false);
     const [query, setQuery] = useState('');
     const isDark = resolvedAppearance === 'dark';
+    // بعد از رفتن به صفحه‌ی نتیجه‌ی جستجو، پنل جستجو بسته شود.
+    useEffect(() => {
+        setSearchOpen(false);
+    }, [page.url]);
+
+    // hreflang آدرس معادل همین صفحه را می‌دهد؛ در نبود آن به خانه‌ی زبان مقصد می‌رویم.
+    const switchHref =
+        locale === 'fa'
+            ? (seo?.alternates?.en ?? '/en')
+            : (seo?.alternates?.fa ?? '/');
+
     // هدر فقط شبکه‌هایی را نشان می‌دهد که لینک دارند (جای کم هدر برای آیکون غیرفعال نیست)
     const socialLinks = features.social_links
         ? (settings.social_links ?? []).filter((link) => link.url)
@@ -96,20 +108,25 @@ export function SiteHeader() {
                     </>
                 ) : null}
 
-                {/* عضو: پروفایل؛ مهمان: ورود (مسیرهای عضو فقط فارسی‌اند) */}
-                {features.member_login === false ? null : auth.user ? (
-                    <Link
-                        href="/profile"
-                        className="s-iconbtn"
-                        aria-label={t('header.profile')}
-                    >
-                        <User className="s-icon" aria-hidden="true" />
-                    </Link>
-                ) : (
-                    <Link href="/login" className="s-iconbtn s-iconbtn--text">
-                        {t('header.login')}
-                    </Link>
-                )}
+                {/* مسیرهای عضویت فقط در فارسی وجود دارند؛ نسخه‌ی انگلیسی لینک ۴۰۴ نشان نمی‌دهد. */}
+                {locale === 'fa' && features.member_login !== false ? (
+                    auth.user ? (
+                        <Link
+                            href="/profile"
+                            className="s-iconbtn"
+                            aria-label={t('header.profile')}
+                        >
+                            <User className="s-icon" aria-hidden="true" />
+                        </Link>
+                    ) : (
+                        <Link
+                            href="/login"
+                            className="s-iconbtn s-iconbtn--text"
+                        >
+                            {t('header.login')}
+                        </Link>
+                    )
+                ) : null}
 
                 {features.dark_mode ? (
                     <button
@@ -136,7 +153,7 @@ export function SiteHeader() {
                 {features.language_switch ? (
                     // لینک ساده (نه Inertia): جهت و زبان کل صفحه عوض می‌شود
                     <a
-                        href={locale === 'fa' ? '/en' : '/'}
+                        href={switchHref}
                         className="s-iconbtn s-iconbtn--text"
                         hrefLang={locale === 'fa' ? 'en' : 'fa'}
                         lang={locale === 'fa' ? 'en' : 'fa'}

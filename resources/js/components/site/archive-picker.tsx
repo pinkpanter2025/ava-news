@@ -23,13 +23,17 @@ export function ArchivePicker({
         { length: 6 },
         (_, index) => archive.current_year - index,
     );
-    // شمسی: ۶ ماه اول ۳۱ روز و بقیه ۳۰ روز (اسفند حداکثر ۳۰ برای سال کبیسه)؛ میلادی: طول واقعی ماه
+    // اسفند فقط در سال کبیسه ۳۰ روز دارد؛ میلادی طول واقعی ماه را می‌گیرد.
     const daysInMonth =
         archive.calendar === 'gregorian'
             ? new Date(year, month, 0).getDate()
-            : month <= 6
-              ? 31
-              : 30;
+            : month === 12
+              ? archive.leap_year
+                  ? 30
+                  : 29
+              : month <= 6
+                ? 31
+                : 30;
 
     const submit = (event: FormEvent) => {
         event.preventDefault();

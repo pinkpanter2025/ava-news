@@ -106,7 +106,7 @@ export default function Home({
                         >
                             <FrameHeading
                                 title={t('home.latest')}
-                                href={`${prefix}/search`}
+                                href={`${prefix}/archive`}
                                 more={t('home.all_news')}
                             />
                             <div className="s-latest__row">

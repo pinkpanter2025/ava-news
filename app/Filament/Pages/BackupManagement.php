@@ -7,6 +7,8 @@ use App\Jobs\RunBackupJob;
 use App\Jobs\VerifyBackupJob;
 use App\Models\User;
 use App\Services\Backup\BackupCatalog;
+use App\Services\Backup\BackupDownloader;
+use App\Services\Backup\BackupIngest;
 use App\Services\Backup\BackupSchedule;
 use App\Services\Backup\OffsiteCopier;
 use App\Services\Backup\RestoreService;
@@ -20,6 +22,7 @@ use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\CheckboxList;
+use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -33,8 +36,10 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
+use RuntimeException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use UnitEnum;
+use ZipArchive;
 
 /**
  * پشتیبان‌گیری و بازگردانی (فقط مدیر کل).
@@ -88,7 +93,161 @@ class BackupManagement extends Page
 
     public function showTab(string $tab): void
     {
-        $this->tab = in_array($tab, ['schedule', 'destinations'], true) ? $tab : 'backups';
+        $this->tab = in_array($tab, ['schedule', 'destinations', 'restore'], true) ? $tab : 'backups';
+    }
+
+    /** بنر تب بازگردانی؛ کش به‌جای polling مستقیم از دیتابیس خوانده می‌شود. */
+    public function restoreRunning(): bool
+    {
+        return (bool) Cache::get('ava:backup:restore-running');
+    }
+
+    /** @return list<Action> افزودن پشتیبان بیرونی از بالای صفحه */
+    protected function getHeaderActions(): array
+    {
+        return [
+            $this->uploadBackupsAction(),
+            $this->ingestPathAction(),
+        ];
+    }
+
+    /**
+     * ثبت zip یا تکه‌های آپلودشده از رایانه؛ فایل بزرگ‌تر باید با SFTP روی سرور گذاشته شود.
+     */
+    public function uploadBackupsAction(): Action
+    {
+        return Action::make('uploadBackups')
+            ->label('افزودن پشتیبان از فایل')
+            ->icon(Heroicon::OutlinedArrowDownTray)
+            ->color('gray')
+            ->modalHeading('افزودن پشتیبان از فایل‌های رایانه')
+            ->modalDescription('فایل zip پشتیبان یا همه‌ی تکه‌های آن را با هم انتخاب کنید. برای فایل‌های بزرگ‌تر از سقف آپلود سرور، از «افزودن پشتیبان از مسیر سرور» استفاده کنید.')
+            ->schema([
+                FileUpload::make('files')
+                    ->label('فایل‌های پشتیبان (zip)')
+                    ->multiple()
+                    ->minFiles(1)
+                    ->maxFiles(50)
+                    ->acceptedFileTypes(['application/zip', 'application/x-zip-compressed'])
+                    ->disk(BackupCatalog::DISK)
+                    ->directory('incoming')
+                    ->visibility('private')
+                    ->maxSize((int) config('ava-backup.upload_max_mb', 512) * 1024)
+                    ->helperText('برای پشتیبان چندتکه، تکه‌ی اول و همه‌ی تکه‌های بعدی را انتخاب کنید.')
+                    ->required(),
+            ])
+            ->action(function (array $data): void {
+                abort_unless(self::canAccess(), 403);
+
+                $disk = Storage::disk(BackupCatalog::DISK);
+                $relativePaths = array_values((array) ($data['files'] ?? []));
+                $paths = array_map(fn (string $relative): string => $disk->path($relative), $relativePaths);
+                $source = $this->pickIngestSource($paths);
+
+                if ($source === null) {
+                    Notification::make()->danger()->title('تکه‌ی اول پشتیبان پیدا نشد')
+                        ->body('فهرست داخل فایل پیدا نشد؛ تکه‌ی اول و همه‌ی تکه‌های پشتیبان را انتخاب کنید.')->send();
+
+                    return;
+                }
+
+                if ($this->ingest($source) !== null) {
+                    foreach ($relativePaths as $relative) {
+                        $disk->delete($relative);
+                    }
+                }
+            });
+    }
+
+    /** ثبت پشتیبان بزرگی که مدیر با SFTP یا ابزار دیگری در مسیر خصوصی سرور گذاشته است. */
+    public function ingestPathAction(): Action
+    {
+        return Action::make('ingestPath')
+            ->label('افزودن پشتیبان از مسیر سرور')
+            ->icon(Heroicon::OutlinedFolderOpen)
+            ->color('gray')
+            ->modalHeading('افزودن پشتیبان از مسیر سرور')
+            ->modalDescription('مسیر کامل فایل zip را وارد کنید. برای پشتیبان چندتکه، مسیر تکه‌ی اول را بدهید و همه‌ی تکه‌ها را در همان پوشه قرار دهید.')
+            ->schema([
+                TextInput::make('path')
+                    ->label('مسیر فایل روی سرور')
+                    ->required()
+                    ->maxLength(500)
+                    ->extraInputAttributes(['dir' => 'ltr', 'autocomplete' => 'off']),
+            ])
+            ->action(function (array $data): void {
+                abort_unless(self::canAccess(), 403);
+
+                $path = trim((string) ($data['path'] ?? ''));
+                $real = realpath($path);
+                $public = realpath(public_path());
+
+                if ($real === false || ! is_file($real) || ! str_ends_with(strtolower($real), '.zip')
+                    || ($public !== false && $this->isPathInside($real, $public))) {
+                    Notification::make()->danger()->title('فایل پیدا نشد یا مسیر مجاز نیست')
+                        ->body('فایل باید zip باشد و بیرون از پوشه‌ی public قرار داشته باشد.')->send();
+
+                    return;
+                }
+
+                $this->ingest($real);
+            });
+    }
+
+    /** @return string|null نام پشتیبان ثبت‌شده */
+    private function ingest(string $source): ?string
+    {
+        try {
+            $name = app(BackupIngest::class)->register($source);
+        } catch (RuntimeException $exception) {
+            Notification::make()->danger()->title('ثبت پشتیبان انجام نشد')->body($exception->getMessage())->send();
+
+            return null;
+        }
+
+        activity('backups')->causedBy(Filament::auth()->user())->event('backup_ingested')
+            ->withProperties(['backup' => $name])->log('ثبت پشتیبان بیرونی در فهرست');
+        Notification::make()->success()->title('پشتیبان ثبت شد')->body('«'.$name.'» اکنون در فهرست بازگردانی است.')->send();
+
+        return $name;
+    }
+
+    /**
+     * @param  list<string>  $paths
+     */
+    private function pickIngestSource(array $paths): ?string
+    {
+        foreach ($paths as $path) {
+            if (! is_file($path) || ! str_ends_with(strtolower($path), '.zip')) {
+                continue;
+            }
+
+            $zip = new ZipArchive;
+            if ($zip->open($path) !== true) {
+                continue;
+            }
+
+            $manifest = json_decode((string) $zip->getFromName('manifest.json'), true);
+            $zip->close();
+            $parts = is_array($manifest) && is_array($manifest['parts'] ?? null) ? $manifest['parts'] : [];
+            $first = (string) ($parts[0] ?? '');
+
+            if ($first !== '' && basename($path) === $first) {
+                return $path;
+            }
+        }
+
+        return null;
+    }
+
+    private function isPathInside(string $path, string $directory): bool
+    {
+        $prefix = rtrim($directory, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR;
+        if (DIRECTORY_SEPARATOR === '\\') {
+            return str_starts_with(strtolower($path), strtolower($prefix));
+        }
+
+        return str_starts_with($path, $prefix);
     }
 
     public function form(Schema $schema): Schema
@@ -637,10 +796,17 @@ class BackupManagement extends Page
         }
 
         $file = $part !== '' ? $part : basename($catalog->diskPath($name));
+        $path = BackupCatalog::DIRECTORY.'/'.$file;
+        $disk = Storage::disk(BackupCatalog::DISK);
+        if (! $disk->exists($path)) {
+            Notification::make()->danger()->title('این پشتیبان پیدا نشد')->send();
+
+            return null;
+        }
 
         activity('backups')->causedBy(Filament::auth()->user())->event('backup_downloaded')->withProperties(['backup' => $name, 'part' => $file])->log('دانلود پشتیبان');
 
-        return Storage::disk(BackupCatalog::DISK)->download(BackupCatalog::DIRECTORY.'/'.$file, $file);
+        return app(BackupDownloader::class)->stream($path, (int) $disk->size($path), false, $file);
     }
 
     public function startRestore(string $name): void
@@ -655,6 +821,7 @@ class BackupManagement extends Page
 
         $this->restoreTarget = $name;
         $this->confirmWord = '';
+        $this->tab = 'restore';
     }
 
     public function cancelRestore(): void

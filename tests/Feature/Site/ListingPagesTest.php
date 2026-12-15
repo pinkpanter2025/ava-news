@@ -179,4 +179,10 @@ class ListingPagesTest extends TestCase
         $past = Jalalian::fromCarbon(Carbon::instance(now()->subDays(3)))->format('Y-m-d');
         $this->get('/archive?date='.$past)->assertInertia(fn (Assert $page) => $page->has('items', 1)->where('items.0.id', fn (int $id): bool => $id !== $today->id));
     }
+
+    public function test_archive_marks_jalali_leap_years_for_the_date_picker(): void
+    {
+        $this->get('/archive?date=1403-12-29')->assertInertia(fn (Assert $page) => $page->where('archive.leap_year', true));
+        $this->get('/archive?date=1404-12-29')->assertInertia(fn (Assert $page) => $page->where('archive.leap_year', false));
+    }
 }

@@ -125,7 +125,12 @@ class SitemapBuilder
     {
         return $this->cached('pages', function (): string {
             $entries = [];
-            foreach (self::STATIC_PATHS as $path) {
+            // خبرنامه در حالت خاموش ۴۰۴ است؛ نقشه‌ی سایت نباید آدرس ناموجود را تبلیغ کند.
+            $staticPaths = feature('newsletter')
+                ? self::STATIC_PATHS
+                : array_filter(self::STATIC_PATHS, fn (string $path): bool => $path !== '/newsletter');
+
+            foreach ($staticPaths as $path) {
                 $entries[] = [url($path), $path === '/' ? url('/en') : url('/en'.$path), null];
             }
             foreach (Page::query()->where('is_active', true)->orderBy('id')->get(['id', 'slug_fa', 'slug_en', 'updated_at']) as $page) {

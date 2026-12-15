@@ -24,6 +24,12 @@ return [
     // حداکثر حجم هر تکه (مگابایت). پشتیبان بزرگ‌تر به چند فایل zip کوچک‌تر تقسیم می‌شود.
     'chunk_mb' => (float) env('BACKUP_CHUNK_MB', 500),
 
+    // مسیر داخلی nginx برای دانلود مستقیم بکاپ؛ خالی = استریم PHP-FPM.
+    'xaccel_prefix' => env('BACKUP_XACCEL_PREFIX', ''),
+
+    // سقف حجم هر فایل در فرم افزودن پشتیبان (مگابایت)؛ محدودیت واقعی PHP ممکن است کمتر باشد.
+    'upload_max_mb' => (float) env('BACKUP_UPLOAD_MAX_MB', 512),
+
     // نگهداری: چند پشتیبان از هر نوع نگه داشته شود (جدیدترین‌ها). ava:backup-clean روزانه اجرا می‌شود.
     'keep_daily' => (int) env('BACKUP_KEEP_DAILY', 7),
     'keep_weekly' => (int) env('BACKUP_KEEP_WEEKLY', 4),

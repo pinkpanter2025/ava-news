@@ -60,7 +60,8 @@ class NewsTable
         return self::applyCommon($table)
             ->filters(self::filters())
             ->recordActions([
-                EditAction::make()->iconButton()->tooltip('ویرایش خبر'),
+                EditAction::make()->iconButton()->tooltip('ویرایش خبر')
+                    ->url(fn (News $record): string => NewsResource::getUrl('edit', ['record' => $record])),
                 ActionGroup::make([
                     NewsWorkflowActions::submit(),
                     NewsWorkflowActions::publish(),

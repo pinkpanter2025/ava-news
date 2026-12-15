@@ -202,7 +202,7 @@ class ArticlePageTest extends TestCase
 
         $this->get($this->path())->assertInertia(fn (Assert $page) => $page
             ->where('poll.voted', true)
-            ->where('poll.options.0.percent', 100));
+            ->where('poll.options.0.percent', '۱۰۰'));
 
         // رأی دوم از همان آی‌پی رد می‌شود
         $this->post('/polls/'.$poll->id.'/vote', ['option' => $a->id])->assertSessionHasErrors('option');

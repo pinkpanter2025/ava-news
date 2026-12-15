@@ -14,6 +14,7 @@ use App\Services\Backup\PostRestoreTasks;
 use App\Services\Backup\RestoreService;
 use App\Services\Backup\SiteBackupBuilder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -182,5 +183,53 @@ class BackupPanelAndRestoreServiceTest extends TestCase
             ->call('startRestore', $name)
             ->assertSee('بازگردانی، داده‌ی فعلی را جایگزین می‌کند')
             ->assertSee('دیتابیس و همه‌ی فایل‌ها');
+    }
+
+    public function test_ingest_from_server_path_registers_backup_in_panel_list(): void
+    {
+        $name = app(SiteBackupBuilder::class)->build('db');
+        $catalog = app(BackupCatalog::class);
+        $disk = Storage::disk(BackupCatalog::DISK);
+        $part = $catalog->find($name)['parts'][0];
+        $external = $this->sandbox.'/external';
+        File::ensureDirectoryExists($external);
+        File::copy($disk->path(BackupCatalog::DIRECTORY.'/'.$part), $external.'/'.$part);
+
+        foreach ($catalog->filesOf($name) as $path) {
+            $disk->delete($path);
+        }
+
+        $this->actingAs($this->makePanelUser('super_admin'), 'admin');
+        Livewire::test(BackupManagement::class)
+            ->assertActionExists('ingestPath')
+            ->assertActionVisible('ingestPath')
+            ->callAction('ingestPath', data: ['path' => $external.'/'.$part])
+            ->assertHasNoActionErrors()
+            ->assertNotified('پشتیبان ثبت شد');
+
+        $this->assertTrue($catalog->exists($name));
+    }
+
+    public function test_ingest_rejects_paths_under_public_directory(): void
+    {
+        $this->actingAs($this->makePanelUser('super_admin'), 'admin');
+        $before = app(BackupCatalog::class)->names();
+
+        Livewire::test(BackupManagement::class)
+            ->callAction('ingestPath', data: ['path' => public_path('nope.zip')])
+            ->assertNotified();
+
+        $this->assertSame($before, app(BackupCatalog::class)->names());
+    }
+
+    public function test_restore_running_flag_is_reflected_in_the_panel(): void
+    {
+        $this->actingAs($this->makePanelUser('super_admin'), 'admin');
+        Cache::put('ava:backup:restore-running', true, now()->addMinutes(5));
+
+        Livewire::test(BackupManagement::class)->assertSee('بازگردانی هم‌اکنون در حال اجراست');
+
+        Cache::forget('ava:backup:restore-running');
+        Livewire::test(BackupManagement::class)->assertDontSee('بازگردانی هم‌اکنون در حال اجراست');
     }
 }

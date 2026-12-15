@@ -9,7 +9,15 @@
             <x-filament::button wire:click="showTab('backups')" :color="$tab === 'backups' ? 'primary' : 'gray'" size="sm" data-tab="backups">پشتیبان‌ها</x-filament::button>
             <x-filament::button wire:click="showTab('schedule')" :color="$tab === 'schedule' ? 'primary' : 'gray'" size="sm" data-tab="schedule">زمان‌بندی</x-filament::button>
             <x-filament::button wire:click="showTab('destinations')" :color="$tab === 'destinations' ? 'primary' : 'gray'" size="sm" data-tab="destinations">مقصدها</x-filament::button>
+            <x-filament::button wire:click="showTab('restore')" :color="$tab === 'restore' ? 'danger' : 'gray'" size="sm" data-tab="restore">بازگردانی</x-filament::button>
         </div>
+
+        @if (in_array($tab, ['backups', 'restore'], true) && $this->restoreRunning())
+            <div style="border:2px solid #d97706;border-radius:.5rem;padding:.75rem 1rem;background:rgba(217,119,6,.08);" data-restore-running>
+                <strong>بازگردانی هم‌اکنون در حال اجراست.</strong>
+                تا پایان، سایت می‌تواند کند شود و داده‌ها در حال جایگزینی‌اند. این صفحه را نبندید؛ گزارش پس از پایان تازه می‌شود.
+            </div>
+        @endif
 
         @if ($tab === 'schedule')
             <div style="display:grid;gap:1rem;" data-schedule-tab>
@@ -99,6 +107,78 @@
                     @endif
                 </fieldset>
             </div>
+        @elseif ($tab === 'restore')
+            <div style="display:grid;gap:1rem;" data-restore-tab>
+                <p style="opacity:.85;">
+                    بازگردانی، داده‌ی فعلی را با محتوای پشتیبان جایگزین می‌کند: <strong>دیتابیس</strong> همیشه برمی‌گردد و در پشتیبان
+                    «کامل» یا «تغییرات»، <strong>همه‌ی فایل‌ها</strong> (تصویرها، رسانه‌ها، لوگو و…) هم برمی‌گردند.
+                    پیش از شروع، سایت یک <strong>پشتیبان ایمنی</strong> می‌گیرد و اگر بازگردانی خراب شود همان برمی‌گردد.
+                    اجرا در صف است؛ worker صف باید روشن باشد. پشتیبان خراب بازگردانده نمی‌شود.
+                </p>
+
+                <fieldset wire:poll.15s style="border:1px solid rgba(128,128,128,.3);border-radius:.5rem;padding:.75rem 1rem;">
+                    <legend style="font-weight:700;padding:0 .5rem;">پشتیبان‌های قابل بازگردانی</legend>
+                    @forelse ($this->backups() as $backup)
+                        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.75rem;padding:.5rem 0;border-bottom:1px solid rgba(128,128,128,.15);" data-restore-row="{{ $backup['name'] }}">
+                            <div>
+                                <strong dir="ltr">{{ $backup['name'] }}</strong>
+                                <div style="opacity:.75;font-size:.85rem;">
+                                    {{ $backup['type_label'] }} — {{ $backup['date'] }} — <span dir="ltr">{{ $backup['size'] }}</span>
+                                    @if ($backup['base'] !== null) — بر پایه‌ی کامل: <span dir="ltr">{{ $backup['base'] }}</span> @endif
+                                </div>
+                                <div style="font-size:.85rem;" data-restore-health="{{ $backup['health'] }}">
+                                    سلامت: <strong style="color:{{ $backup['health'] === 'healthy' ? '#16a34a' : ($backup['health'] === 'damaged' ? '#dc2626' : 'inherit') }};">{{ $backup['health_label'] }}</strong>
+                                </div>
+                            </div>
+                            <x-filament::button wire:click="startRestore('{{ $backup['name'] }}')" color="danger" size="sm">
+                                {{ $backup['legacy'] || $backup['type'] === 'db' ? 'بازگردانی دیتابیس' : 'بازگردانی کامل' }}
+                            </x-filament::button>
+                        </div>
+                    @empty
+                        <p style="opacity:.8;">پشتیبانی ثبت نشده است. از دکمه‌های بالای صفحه، فایل یا مسیر سرور را اضافه کنید.</p>
+                    @endforelse
+                </fieldset>
+
+                @if ($restoreTarget !== '')
+                    <fieldset style="border:2px solid #dc2626;border-radius:.5rem;padding:.75rem 1rem;display:grid;gap:.75rem;">
+                        <legend style="font-weight:700;padding:0 .5rem;color:#dc2626;">تأیید بازگردانی</legend>
+                        <p style="color:#dc2626;font-weight:700;">هشدار: بازگردانی، داده‌ی فعلی را جایگزین می‌کند.</p>
+                        <p>
+                            @if ($restoreSet !== null && ! $restoreSet['legacy'] && $restoreSet['type'] !== 'db')
+                                <strong>دیتابیس و همه‌ی فایل‌ها</strong> (تصویرها و رسانه‌ها) از پشتیبان <strong dir="ltr">{{ $restoreTarget }}</strong> برگردانده می‌شود.
+                                هر خبر، نظر و تغییری که بعد از آن پشتیبان ثبت شده از دیتابیس برمی‌گردد. فایل‌های فعلی که در پشتیبان نیستند پاک نمی‌شوند.
+                                نسخه‌های گم‌شده‌ی WebP از روی اصل تصویر ساخته می‌شود، و فهرست خبرها و ایندکس جستجو تازه می‌شود.
+                            @else
+                                فقط <strong>دیتابیس</strong> از پشتیبان <strong dir="ltr">{{ $restoreTarget }}</strong> برگردانده می‌شود و هر چه بعد از آن ثبت شده از دیتابیس برمی‌گردد (فایل‌های رسانه دست نمی‌خورند).
+                            @endif
+                            قبل از شروع، یک پشتیبان ایمنی تازه ساخته می‌شود و اگر کار خراب شود، همان برگردانده می‌شود. پشتیبان خراب بازگردانده نمی‌شود.
+                        </p>
+                        <label style="display:grid;gap:.25rem;max-width:22rem;">
+                            <span>برای ادامه، کلمه‌ی «بازگردانی» را تایپ کنید</span>
+                            <input type="text" wire:model="confirmWord" autocomplete="off" style="padding:.5rem;border:1px solid rgba(128,128,128,.4);border-radius:.5rem;">
+                        </label>
+                        <div style="display:flex;gap:.5rem;">
+                            <x-filament::button wire:click="confirmRestore" color="danger">شروع بازگردانی</x-filament::button>
+                            <x-filament::button wire:click="cancelRestore" color="gray">انصراف</x-filament::button>
+                        </div>
+                    </fieldset>
+                @endif
+
+                @if ($report !== null)
+                    <fieldset style="border:1px solid rgba(128,128,128,.3);border-radius:.5rem;padding:.75rem 1rem;" data-last-restore>
+                        <legend style="font-weight:700;padding:0 .5rem;">گزارش آخرین بازگردانی</legend>
+                        <div style="display:grid;gap:.25rem;">
+                            <div>پشتیبان: <strong dir="ltr">{{ $report['backup'] }}</strong> — مدت: {{ $report['duration_seconds'] }} ثانیه</div>
+                            <div>تعداد خبر: <strong>{{ $report['news'] }}</strong> — تعداد رسانه: <strong>{{ $report['media'] }}</strong></div>
+                            <div>فایل بازگردانده‌شده: {{ $report['files']['restored'] ?? 0 }}، بدون تغییر: {{ $report['files']['skipped_same'] ?? 0 }}، ناموفق: {{ count($report['files']['failed'] ?? []) }}</div>
+                            <div>خبرهایی که فایل تصویرشان پیدا نشد: <strong>{{ $report['missing_news_images']['count'] ?? 0 }}</strong>
+                                @if (! empty($report['missing_news_images']['ids'])) (شناسه: <span dir="ltr">{{ implode(', ', array_slice($report['missing_news_images']['ids'], 0, 10)) }}</span>) @endif
+                            </div>
+                            <div>ساخت دوباره‌ی WebP در صف: {{ $report['regeneration_queued'] ?? 0 }}</div>
+                        </div>
+                    </fieldset>
+                @endif
+            </div>
         @else
         <p style="opacity:.8;">
             پشتیبان <strong>کامل</strong> (دیتابیس + همه‌ی تصویرها و رسانه‌ها، لوگو و واترمارک) و پشتیبان <strong>فقط دیتابیس</strong> طبق «زمان‌بندی» (تب کناری) خودکار گرفته می‌شود.
@@ -163,45 +243,6 @@
             @endforelse
         </fieldset>
 
-        @if ($restoreTarget !== '')
-            <fieldset style="border:2px solid #dc2626;border-radius:.5rem;padding:.75rem 1rem;display:grid;gap:.75rem;">
-                <legend style="font-weight:700;padding:0 .5rem;color:#dc2626;">تأیید بازگردانی</legend>
-                <p style="color:#dc2626;font-weight:700;">هشدار: بازگردانی، داده‌ی فعلی را جایگزین می‌کند.</p>
-                <p>
-                    @if ($restoreSet !== null && ! $restoreSet['legacy'] && $restoreSet['type'] !== 'db')
-                        <strong>دیتابیس و همه‌ی فایل‌ها</strong> (تصویرها و رسانه‌ها) از پشتیبان <strong dir="ltr">{{ $restoreTarget }}</strong> برگردانده می‌شود.
-                        هر خبر، نظر و تغییری که بعد از آن پشتیبان ثبت شده از دیتابیس برمی‌گردد. فایل‌های فعلی که در پشتیبان نیستند پاک نمی‌شوند.
-                        نسخه‌های گم‌شده‌ی WebP از روی اصل تصویر ساخته می‌شود، و فهرست خبرها و ایندکس جستجو تازه می‌شود.
-                    @else
-                        فقط <strong>دیتابیس</strong> از پشتیبان <strong dir="ltr">{{ $restoreTarget }}</strong> برگردانده می‌شود و هر چه بعد از آن ثبت شده از دیتابیس برمی‌گردد (فایل‌های رسانه دست نمی‌خورند).
-                    @endif
-                    قبل از شروع، یک پشتیبان ایمنی تازه ساخته می‌شود و اگر کار خراب شود، همان برگردانده می‌شود. پشتیبان خراب بازگردانده نمی‌شود.
-                </p>
-                <label style="display:grid;gap:.25rem;max-width:22rem;">
-                    <span>برای ادامه، کلمه‌ی «بازگردانی» را تایپ کنید</span>
-                    <input type="text" wire:model="confirmWord" autocomplete="off" style="padding:.5rem;border:1px solid rgba(128,128,128,.4);border-radius:.5rem;">
-                </label>
-                <div style="display:flex;gap:.5rem;">
-                    <x-filament::button wire:click="confirmRestore" color="danger">شروع بازگردانی</x-filament::button>
-                    <x-filament::button wire:click="cancelRestore" color="gray">انصراف</x-filament::button>
-                </div>
-            </fieldset>
-        @endif
-
-        @if ($report !== null)
-            <fieldset style="border:1px solid rgba(128,128,128,.3);border-radius:.5rem;padding:.75rem 1rem;" data-last-restore>
-                <legend style="font-weight:700;padding:0 .5rem;">گزارش آخرین بازگردانی</legend>
-                <div style="display:grid;gap:.25rem;">
-                    <div>پشتیبان: <strong dir="ltr">{{ $report['backup'] }}</strong> — مدت: {{ $report['duration_seconds'] }} ثانیه</div>
-                    <div>تعداد خبر: <strong>{{ $report['news'] }}</strong> — تعداد رسانه: <strong>{{ $report['media'] }}</strong></div>
-                    <div>فایل بازگردانده‌شده: {{ $report['files']['restored'] ?? 0 }}، بدون تغییر: {{ $report['files']['skipped_same'] ?? 0 }}، ناموفق: {{ count($report['files']['failed'] ?? []) }}</div>
-                    <div>خبرهایی که فایل تصویرشان پیدا نشد: <strong>{{ $report['missing_news_images']['count'] ?? 0 }}</strong>
-                        @if (! empty($report['missing_news_images']['ids'])) (شناسه: <span dir="ltr">{{ implode(', ', array_slice($report['missing_news_images']['ids'], 0, 10)) }}</span>) @endif
-                    </div>
-                    <div>ساخت دوباره‌ی WebP در صف: {{ $report['regeneration_queued'] ?? 0 }}</div>
-                </div>
-            </fieldset>
-        @endif
         @endif
     </div>
     <x-filament-actions::modals />

@@ -25,6 +25,13 @@ class VisitsChartWidget extends ChartWidget
 
     public ?string $filter = '7';
 
+    /**
+     * کش سری داده برای جلوگیری از اجرای کوئری جداگانه در توضیح و نمودار.
+     *
+     * @var array{labels: list<string>, data: list<int>}|null
+     */
+    private ?array $seriesCache = null;
+
     public static function canView(): bool
     {
         return static::audience()->seesSiteWideStats();
@@ -69,6 +76,6 @@ class VisitsChartWidget extends ChartWidget
     /** @return array{labels: list<string>, data: list<int>} */
     private function series(): array
     {
-        return app(DashboardInsights::class)->visitsSeries($this->filter === '30' ? 30 : 7);
+        return $this->seriesCache ??= app(DashboardInsights::class)->visitsSeries($this->filter === '30' ? 30 : 7);
     }
 }

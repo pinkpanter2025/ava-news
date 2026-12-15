@@ -74,7 +74,7 @@ class ActivityLogResource extends Resource
     /** عامل رویداد یک‌جا با کوئری اصلی خوانده می‌شود (بدون N+1) */
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->with(['causer', 'subject']);
+        return parent::getEloquentQuery()->with('causer');
     }
 
     public static function table(Table $table): Table
@@ -159,7 +159,7 @@ class ActivityLogResource extends Resource
     /** همان برگرداندن صفحه‌ی «جایگزینی متن»؛ فقط روی ردیف «اجرا شد» و تا وقتی چیزی برای برگرداندن مانده */
     private static function revertTextReplacementAction(): Action
     {
-        $run = fn (Activity $record): ?TextReplacementRun => $record->event === 'text_replaced' && $record->subject instanceof TextReplacementRun ? $record->subject : null;
+        $run = fn (Activity $record): bool => $record->event === 'text_replaced' && $record->subject_type === (new TextReplacementRun)->getMorphClass();
 
         return Action::make('revertTextReplacement')
             ->label('برگرداندن این جایگزینی')
@@ -167,15 +167,26 @@ class ActivityLogResource extends Resource
             ->color('warning')
             ->visible(function (Activity $record) use ($run): bool {
                 $user = Filament::auth()->user();
+                if (! $user instanceof User || ! $user->hasRole('super_admin') || ! $run($record)) {
+                    return false;
+                }
 
-                return $user instanceof User && $user->hasRole('super_admin') && ($run($record)?->canBeReverted() ?? false);
+                $record->loadMissing('subject');
+
+                return $record->subject instanceof TextReplacementRun && $record->subject->canBeReverted();
             })
             ->requiresConfirmation()
             ->modalDescription('همه‌ی فیلدهایی که این اجرا عوض کرد به متن قبلی برمی‌گردند؛ فیلدی که بعداً دستی ویرایش شده دست نمی‌خورد.')
             ->action(function (Activity $record) use ($run): void {
                 $user = Filament::auth()->user();
-                $target = $run($record);
+                $record->loadMissing('subject');
+                $target = $run($record) && $record->subject instanceof TextReplacementRun ? $record->subject : null;
                 abort_unless($user instanceof User && $user->hasRole('super_admin') && $target !== null, 403);
+                if (! $target->canBeReverted()) {
+                    Notification::make()->warning()->title('این جایگزینی دیگر قابل برگشت نیست.')->send();
+
+                    return;
+                }
 
                 try {
                     $result = app(TextReplaceService::class)->revert($target, $user);

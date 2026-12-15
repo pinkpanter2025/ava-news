@@ -116,7 +116,19 @@ class ListingController extends Controller
             $meta['noindex'] = true;
         }
 
-        if ($meta !== []) {
+        // آرشیو و چندرسانه‌ای فیلترشده URL یکتا دارند؛ canonical باید پارامترهای محتوایی را نگه دارد.
+        if (in_array($kind, ['archive', 'multimedia'], true)) {
+            $params = [];
+            foreach (['date', 'type', 'page'] as $name) {
+                $value = request()->query($name);
+                if (is_string($value) && $value !== '') {
+                    $params[$name] = $value;
+                }
+            }
+            $meta['canonical'] = url(request()->path().($params === [] ? '' : '?'.http_build_query($params)));
+        }
+
+        if ($meta !== [] || in_array($kind, ['archive', 'multimedia'], true)) {
             $this->meta->set($meta);
         }
     }

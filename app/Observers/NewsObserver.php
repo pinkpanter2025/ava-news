@@ -130,7 +130,8 @@ class NewsObserver
         }
 
         foreach (['fa', 'en'] as $locale) {
-            $this->redirects->handleSlugChange($news, (string) ($old[$locale] ?? ''), $news->getTranslation('slug', $locale, false));
+            // نسخه‌ی انگلیسی زیر /en است؛ بدون پیشوند، مسیر هر دو زبان یکی می‌شد.
+            $this->redirects->handleSlugChange($news, (string) ($old[$locale] ?? ''), $news->getTranslation('slug', $locale, false), $locale === 'en' ? '/en' : '');
         }
     }
 

@@ -144,6 +144,33 @@ class SiteShellTest extends TestCase
         });
     }
 
+    public function test_breaking_news_and_menu_hide_child_categories_with_inactive_parents(): void
+    {
+        $parent = $this->makeCategory('والد غیرفعال', null, false);
+        $child = $this->makeCategory('فرزند فعال', $parent->id);
+        $this->makeNews($this->author, NewsStatus::Published, [
+            'category_id' => $child->id,
+            'is_breaking' => true,
+            'published_at' => now()->subHour(),
+        ]);
+
+        $menu = Menu::query()->where('location', 'header')->firstOrFail();
+        MenuItem::create([
+            'menu_id' => $menu->id,
+            'title' => ['fa' => 'زیردسته‌ی پنهان'],
+            'linkable_type' => Category::class,
+            'linkable_id' => $child->id,
+            'sort_order' => 90,
+        ]);
+        Cache::flush();
+
+        $this->get('/')->assertInertia(function (Assert $page): void {
+            $props = $page->toArray()['props'];
+            $this->assertSame([], $props['site']['breaking']);
+            $this->assertNotContains('/category/'.rawurlencode('فرزند فعال'), array_column($props['site']['menus']['header'], 'url'));
+        });
+    }
+
     public function test_shell_queries_do_not_grow_with_menu_size(): void
     {
         $menu = Menu::query()->where('location', 'header')->firstOrFail();

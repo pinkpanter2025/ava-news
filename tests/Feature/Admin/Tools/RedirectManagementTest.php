@@ -273,7 +273,7 @@ class RedirectManagementTest extends TestCase
 
         $fa = Redirect::query()->where('from_path', "/news/{$news->id}/قدیمی")->firstOrFail();
         $this->assertSame(["/news/{$news->id}/جدید", 301], [$fa->to_path, $fa->status_code]);
-        $this->assertSame("/news/{$news->id}/new-en", Redirect::query()->where('from_path', "/news/{$news->id}/old-en")->firstOrFail()->to_path);
+        $this->assertSame("/en/news/{$news->id}/new-en", Redirect::query()->where('from_path', "/en/news/{$news->id}/old-en")->firstOrFail()->to_path);
     }
 
     public function test_the_old_url_really_redirects_over_http(): void

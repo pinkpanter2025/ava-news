@@ -6,6 +6,7 @@ use App\Services\AdminActionException;
 use App\Services\Backup\RestoreService;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * بازگردانی دیتابیس در صف (کار طولانی است). فقط یک بار تلاش می‌شود؛
@@ -23,10 +24,17 @@ class RestoreDatabaseJob implements ShouldQueue
 
     public function handle(RestoreService $service): void
     {
+        // بنر پنل باید تا پایان بازگردانی (حتی در خطا) وضعیت درستی نشان دهد.
+        Cache::put('ava:backup:restore-running', true, now()->addHours(3));
+
         try {
-            $service->restore($this->backupName, $this->userId);
-        } catch (AdminActionException) {
-            // پیام و لاگ را خود سرویس ثبت کرده است؛ job با خطا تمام نمی‌شود تا تکرار نشود
+            try {
+                $service->restore($this->backupName, $this->userId);
+            } catch (AdminActionException) {
+                // پیام و لاگ را خود سرویس ثبت کرده است؛ job با خطا تمام نمی‌شود تا تکرار نشود
+            }
+        } finally {
+            Cache::forget('ava:backup:restore-running');
         }
     }
 }

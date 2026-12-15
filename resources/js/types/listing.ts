@@ -37,5 +37,6 @@ export type ListingPageProps = {
         day: number;
         current_year: number;
         months: string[];
+        leap_year?: boolean;
     };
 };

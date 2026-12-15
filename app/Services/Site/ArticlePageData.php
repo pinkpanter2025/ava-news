@@ -295,7 +295,11 @@ class ArticlePageData
                 return [
                     'id' => $option->id,
                     'title' => $this->text($option, 'title', $locale),
-                    'percent' => $showResults ? ($total > 0 ? round($votes / $total * 100) : 0) : null,
+                    'percent' => $showResults
+                        ? ($total > 0
+                            ? ($locale === 'fa' ? PersianFormat::number(round($votes / $total * 100)) : (string) round($votes / $total * 100))
+                            : ($locale === 'fa' ? PersianFormat::number(0) : '0'))
+                        : null,
                 ];
             })->values()->all(),
         ];

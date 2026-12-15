@@ -283,6 +283,8 @@ class ListingPageData
                 'year' => $gregorian ? $day->year : $jalali->getYear(),
                 'month' => $gregorian ? $day->month : $jalali->getMonth(),
                 'day' => $gregorian ? $day->day : $jalali->getDay(),
+                // ساخت روز سی‌ام اسفند تنها در سال کبیسه معتبر است.
+                'leap_year' => ! $gregorian && $this->jalaliIsLeap($jalali->getYear()),
                 'current_year' => $gregorian ? MutableCarbon::now()->year : Jalalian::now()->getYear(),
                 'months' => $gregorian
                     ? ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
@@ -326,6 +328,18 @@ class ListingPageData
     private function jalaliString(MutableCarbon $day): string
     {
         return Jalalian::fromCarbon($day)->format('Y-m-d');
+    }
+
+    /** سال کبیسه ۳۰ روز در اسفند دارد؛ اعتبار روز سی‌ام را خود کتابخانه تعیین می‌کند. */
+    private function jalaliIsLeap(int $year): bool
+    {
+        try {
+            new Jalalian($year, 12, 30);
+
+            return true;
+        } catch (\Throwable) {
+            return false;
+        }
     }
 
     /**
