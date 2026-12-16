@@ -93,7 +93,7 @@ location ^~ /protected-backups/ {
 فرم «افزودن پشتیبان از فایل» هر تکه را تا سقف ۵۱۲ مگابایت می‌پذیرد. Livewire مسیر آپلود را با پیشوند هش‌دار می‌سازد؛ برای جلوگیری از بالا بردن سقف همه‌ی درخواست‌های سایت، Nginx فقط endpoint آپلود را سقف‌گذاری می‌کند. این بلوک را داخل `server` قرار دهید:
 
 ```nginx
-location ~ ^/livewire-[a-f0-9]{8}/upload-file$ {
+location ~ "^/livewire-[a-f0-9]{8}/upload-file$" {
     client_max_body_size 520m;
     client_body_timeout 600s;
     try_files $uri $uri/ /index.php?$query_string;
