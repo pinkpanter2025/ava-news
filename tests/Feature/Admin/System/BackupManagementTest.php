@@ -16,6 +16,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Livewire\Features\SupportFileUploads\FileUploadConfiguration;
 use Livewire\Livewire;
 use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -179,6 +180,13 @@ class BackupManagementTest extends TestCase
         foreach ($sources as $source) {
             $this->assertStringNotContainsString('backups', (string) $source);
         }
+    }
+
+    public function test_temporary_upload_limit_accepts_backup_parts_and_allows_slow_uploads(): void
+    {
+        $this->assertSame(['required', 'file', 'max:524288'], FileUploadConfiguration::rules());
+        $this->assertSame(60, FileUploadConfiguration::maxUploadTime());
+        $this->assertSame(512, (int) config('ava-backup.upload_max_mb'));
     }
 
     // ---- دانلود ----

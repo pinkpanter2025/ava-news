@@ -88,6 +88,30 @@ location ^~ /protected-backups/ {
 4. **لاگ‌ها را بررسی کنید:** `upstream prematurely closed` در `/var/log/nginx/error.log` معمولاً یعنی FPM وسط دانلود بسته شده؛ خطاهای لاراول در `storage/logs/laravel.log` هستند.
 5. پس از تغییر `php.ini` یا تنظیمات pool، `sudo systemctl reload php8.5-fpm` را اجرا کنید.
 
+## آپلود تکه‌های بزرگ بکاپ از پنل
+
+فرم «افزودن پشتیبان از فایل» هر تکه را تا سقف ۵۱۲ مگابایت می‌پذیرد. برای جلوگیری از بالا بردن سقف همه‌ی درخواست‌های سایت، Nginx فقط برای endpoint آپلود موقت Livewire سقف ۵۲۰ مگابایت دارد؛ این بلوک را داخل `server` و پیش از `location /` قرار دهید:
+
+```nginx
+location = /livewire/upload-file {
+    client_max_body_size 520m;
+    client_body_timeout 600s;
+    try_files $uri $uri/ /index.php?$query_string;
+}
+```
+
+در `/etc/php/8.5/fpm/conf.d/99-ava-news-large-uploads.ini`:
+
+```ini
+upload_max_filesize = 512M
+post_max_size = 520M
+max_input_time = 600
+max_execution_time = 600
+max_file_uploads = 50
+```
+
+سپس `nginx -t` را بررسی و Nginx و PHP-FPM را reload کنید. سقف Livewire در `config/livewire.php` نیز ۵۱۲ مگابایت است و URL موقت آپلود ۶۰ دقیقه اعتبار دارد. فضای آزاد `/tmp` و مسیر موقت بدنه‌ی Nginx را پیش از آپلود بررسی کنید؛ برای فایل‌های بزرگ‌تر از سقف، از «افزودن پشتیبان از مسیر سرور» استفاده کنید.
+
 ## زمان‌بندی انتشار خبر
 
 روی سرور باید فقط یک cron داشته باشید:
